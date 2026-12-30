@@ -22,8 +22,9 @@ const VOICES: usize = 8;
 const MAX_HITS: usize = 48;
 /// The mix's level (about -16 LUFS over the opening).
 const MASTER: f32 = 0.74;
-/// The loudest a sample may be (-4 dBFS), leaving the output filter's overshoot room under -3 dB.
-const CEILING: f32 = 0.63;
+/// The loudest a sample may be (-5.5 dBFS), so with the output filter's and the encoder's overshoot
+/// the film still peaks under -4 dB.
+const CEILING: f32 = 0.53;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Hit {

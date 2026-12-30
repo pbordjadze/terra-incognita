@@ -82,6 +82,9 @@ pub struct Vent {
     pub seed: u32,
     /// the vent is dying (a newer one took its heat): its gas fades
     pub dying: bool,
+    /// how much room it opened with (0.3..1): a vent that opens crowded among towers gets less of the
+    /// heat and builds slower and shorter
+    pub room: f64,
 }
 
 impl Vent {
@@ -103,6 +106,7 @@ impl Vent {
             },
             seed,
             dying: false,
+            room: 1.0,
         }
     }
     /// The cave's centre and half-size.
@@ -291,10 +295,27 @@ impl World {
                 self.vents.remove(k);
             }
         }
+        // crowded among towers, it opens with less room: it builds slower and goes over shorter, and the
+        // towers beside it lean away from its heat as they grow on
+        let gap = self
+            .vents
+            .iter()
+            .filter(|v| !v.dying)
+            .map(|v| (v.x - x).abs())
+            .fold(9.0, f64::min);
+        let room = ((gap - 1.0) / 3.5).clamp(0.3, 1.0);
+        for v in self.vents.iter_mut().filter(|v| !v.dying) {
+            let d = v.x - x;
+            if d.abs() < 4.0 {
+                v.tower.lean = (v.tower.lean + d.signum() * 0.025).clamp(-0.06, 0.06);
+            }
+        }
         let s = self.seed();
         let mut v = Vent::new(x, 0.55 + 0.25 * self.rng.unit(), s, &mut self.rng);
         v.push = 1.0;
         v.flux = 1.0;
+        v.room = room;
+        v.tower.fall_at = 2.5 + (v.tower.fall_at - 2.5) * room;
         self.vents.push(v);
         self.events.push(Event::Opened { x });
         self.vents.len() - 1
@@ -354,10 +375,10 @@ impl World {
     fn tower_step(&mut self, i: usize, dt: f64, wind: f64) {
         let freeze = self.on[FREEZE];
         let fall = self.on[FALL];
-        let (flux, x) = (self.vents[i].flux, self.vents[i].x);
+        let (flux, x, room) = (self.vents[i].flux, self.vents[i].x, self.vents[i].room);
         let t = &mut self.vents[i].tower;
         if freeze && flux > 0.05 {
-            t.dep += flux * GROW * dt;
+            t.dep += flux * GROW * dt * (0.15 + 0.85 * room * room);
             t.wear = 0.0;
             if t.dep >= LAYER && t.layers.len() < MAX_LAYERS {
                 t.dep -= LAYER;

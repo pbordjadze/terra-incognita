@@ -68,7 +68,7 @@ pub fn summit(b: &mut Brush, plume: &Plume) {
             mix([0.05, 0.05, 0.12], [0.1, 0.06, 0.11], warm)
         },
     );
-    // the gullies: snow in the cone's furrows, a little paler than the rock, cut clean
+    // the gullies: snow in a few of the cone's furrows, only a little paler than the rock, cut clean
     let mut rng = Rng::new(23);
     let mut x = l - 0.5;
     while x < r + 0.5 {
@@ -76,12 +76,12 @@ pub fn summit(b: &mut Brush, plume: &Plume) {
         let mut p = [x, cone(x) - 0.25 - rng.unit() * 0.4];
         let len = 2.0 + 4.0 * rng.unit();
         let w = 0.04 + 0.06 * rng.unit();
-        let c = scale([0.17, 0.15, 0.3], 0.6 + 0.4 * rng.unit());
+        let c = scale([0.11, 0.1, 0.21], 0.75 + 0.25 * rng.unit());
         let mut done = 0.0;
         while done < len && p[1] > HORIZON {
             let dx = 0.5 / (1.0 + slope * slope).sqrt();
             let q = [
-                p[0] - dx * slope.signum() + rng.signed() * 0.06,
+                p[0] - dx * slope.signum() + rng.signed() * 0.02,
                 p[1] - (dx * slope).abs().max(0.25),
             ];
             // a gully is cut in the cone, so it stops short of the skyline
@@ -92,7 +92,7 @@ pub fn summit(b: &mut Brush, plume: &Plume) {
             p = q;
             done += 0.5;
         }
-        x += 0.45 + 0.35 * rng.unit();
+        x += 1.1 + 0.9 * rng.unit();
     }
     // the skyline toward the sun, lit from behind: a rim of gold
     let mut x = l - 0.5;

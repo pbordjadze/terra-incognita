@@ -13,7 +13,7 @@ const ICE: [f64; 3] = [0.55, 0.72, 0.95];
 /// the towers' card: blue ice seen against the light, a shade for each layer
 const TOWER: [f64; 3] = [0.1, 0.15, 0.3];
 const FRESH: [f64; 3] = [0.3, 0.34, 0.48];
-const HOLLOW: [f64; 3] = [0.022, 0.032, 0.07];
+const HOLLOW: [f64; 3] = [0.035, 0.05, 0.105];
 const STEAM_LIT: [f64; 3] = [1.0, 0.82, 0.6];
 const STEAM_SHADE: [f64; 3] = [0.5, 0.55, 0.72];
 
@@ -31,13 +31,19 @@ pub fn caves(b: &mut Brush, w: &World, t: f64) {
     while x < x1 {
         let xn = x + step;
         if let (Some((lo, hi)), Some((lo2, hi2))) = (hollow(w, x), hollow(w, xn)) {
-            let c = inside(w, x);
-            if hi - lo > 2.0 * e {
-                b.card([x, lo + e], [x, hi - e], step * 0.62, c);
+            // the hollow's column, cut card shaded down its height: a band at a time, each covering the
+            // one below it, so the shading stays inside the cut
+            let band = 0.07;
+            let mut y = lo + e;
+            while y < hi - e {
+                let yn = (y + band).min(hi - e);
+                b.card([x, y], [x, yn], step * 0.62, inside(w, x, y, hi));
+                y = yn;
             }
+            let (cl, ch) = (inside(w, x, lo, hi), inside(w, x, hi, hi));
             // the cut edges, run along the roof and the floor so they are smooth, not stepped
-            b.card([x, hi - e], [xn, hi2 - e], e, c);
-            b.card([x, lo + e], [xn, lo2 + e], e, c);
+            b.card([x, hi - e], [xn, hi2 - e], e, ch);
+            b.card([x, lo + e], [xn, lo2 + e], e, cl);
         }
         x = xn;
     }
@@ -95,7 +101,7 @@ fn one_hollow(v: &Vent, x: f64) -> Option<(f64, f64)> {
         v.floor + height * 0.3 * (1.0 - round) + 0.04 * (u * 11.0 + hash(v.seed, 3) * 6.0).sin();
     let arch = round.powf(0.22) * (1.0 - 0.12 * u * u);
     let dome = v.floor + height * arch + lobes * (1.0 - u * u);
-    let funnel = (s - ((x - v.x).abs() - throat(v)).max(0.0) * 3.0).min(s);
+    let funnel = (s - ((x - v.x).abs() - throat(v)).max(0.0) * 1.7).min(s);
     // the roof runs up into the throat in one curve, not a corner
     let k = 0.2;
     let roof = (k * ((dome / k).exp() + (funnel / k).exp()).ln()).max(floor);
@@ -110,52 +116,55 @@ fn hollow(w: &World, x: f64) -> Option<(f64, f64)> {
         .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
 }
 
-/// The hollow's own dark at `x`: the far wall of ice seen through it, warmer near a vent.
-fn inside(w: &World, x: f64) -> [f64; 3] {
+/// The hollow's own light at `(x, y)`, its roof at `hi`: the dark of the far wall of ice seen through
+/// it, the blue of the ice glowing down from the roof where it is thin, and the vents' warm light thrown
+/// on the floor and up the walls near each one, fading into the hall.
+fn inside(w: &World, x: f64, y: f64, hi: f64) -> [f64; 3] {
+    let thin = (0.7 / (surface(x) - hi).max(0.35)).min(1.6) / 1.6;
+    let roof = (-(hi - y).max(0.0) / 0.5).exp() * (0.6 + 0.4 * thin);
     let warm: f64 = w
         .vents
         .iter()
-        .map(|v| v.flux * (-((x - v.x) / v.cave[0].max(0.3)).powi(2) * 2.0).exp())
+        .map(|v| {
+            let dx = (x - v.x) / (0.6 + v.cave[0] * 0.85);
+            let dy = (y - v.floor - 0.1) / 0.95;
+            v.flux * (-(dx * dx + dy * dy)).exp()
+        })
         .sum();
-    mix(HOLLOW, [0.07, 0.035, 0.03], (warm * 0.35).min(0.6))
+    let c = mix(HOLLOW, scale(ICE, 0.36), roof * 0.8);
+    mix(c, [0.42, 0.2, 0.09], (warm * 0.5).min(0.75))
 }
 
-/// The light along the hollow's edges: the ice's light through the roof, brightest where it is thin;
-/// the throats' walls catching the light from the holes above; frost on the roof; the warm floor.
+/// The roof's cut edge, pale where the light comes through thin ice (opaque card, so it runs on without
+/// beads), and a fringe of frost on it.
 fn cave_light(b: &mut Brush, w: &World, x0: f64, x1: f64) {
-    let step = 0.14;
+    let step = 0.1;
     let mut x = x0;
     while x < x1 {
         let xn = x + step;
-        if let (Some((lo, hi)), Some((lo2, hi2))) = (hollow(w, x), hollow(w, xn)) {
+        if let (Some((_, hi)), Some((_, hi2))) = (hollow(w, x), hollow(w, xn)) {
             let s = surface(x);
             let thin = (0.7 / (s - hi).max(0.35)).min(1.6);
-            b.rim(
+            // the roof's cut edge, pale where it is thin: opaque card, so it runs on without beads
+            b.card(
                 [x, hi - 0.03],
                 [xn, hi2 - 0.03],
-                0.016,
-                scale(ICE, 0.45 * thin),
-            );
-            let warm: f64 = w
-                .vents
-                .iter()
-                .map(|v| v.flux * (-((x - v.x) / v.cave[0].max(0.3)).powi(2) * 3.0).exp())
-                .sum();
-            b.rim(
-                [x, lo + 0.03],
-                [xn, lo2 + 0.03],
-                0.02,
-                scale([1.0, 0.5, 0.25], 0.06 + 0.3 * warm.min(1.5)),
+                0.013,
+                mix(
+                    inside(w, x, hi, hi),
+                    scale(ICE, 0.5),
+                    0.35 + 0.3 * (thin / 1.6),
+                ),
             );
             // a fringe of hoarfrost where the moist air meets the cold roof: short, fine
             let k = (x * 40.0) as i64 as u32;
-            if hi < s - 0.3 && hash(k, 5) > 0.55 {
+            if hi < s - 0.3 && hash(k, 5) > 0.6 {
                 let len = 0.03 + 0.06 * hash(k, 6);
                 b.rim(
                     [x, hi - 0.05],
                     [x + 0.01, hi - 0.05 - len],
                     0.007,
-                    scale([0.85, 0.97, 1.2], 0.25),
+                    scale([0.85, 0.97, 1.2], 0.2),
                 );
             }
         }
@@ -425,30 +434,53 @@ pub fn steam(b: &mut Brush, w: &World) {
 }
 
 /// The chunks of a fallen tower, tumbling, skittering on the snow, then lying there until the drift
-/// buries them: each a piece of the tower's card, lit on the edge toward the sun.
+/// buries them: each a broken block of the tower's ice, its corners sharp, cut in facets that take the
+/// light differently (the one turned up toward the sun pale), its broken face raw.
 pub fn pieces(b: &mut Brush, w: &World) {
     for p in &w.pieces {
         let fade = (1.0 - (p.age - 6.0) / 3.0).clamp(0.0, 1.0);
-        let len = p.size * 0.5 * fade;
-        let r = LAYER * 0.8 * fade;
-        if r < 0.02 {
+        let size = p.size * 0.55 * fade;
+        if size < 0.04 {
             continue;
         }
-        let d = [p.turn.cos(), p.turn.sin()];
-        let a = [p.p[0] - d[0] * len, p.p[1] - d[1] * len];
-        let e = [p.p[0] + d[0] * len, p.p[1] + d[1] * len];
-        let shade = 0.8 + 0.4 * hash(p.seed, 3);
-        b.card(a, e, r, scale(TOWER, shade));
-        // the side facing up and toward the sun catches it
-        let n = if d[0] >= 0.0 {
-            [-d[1], d[0]]
-        } else {
-            [d[1], -d[0]]
-        };
-        let off = |q: [f64; 2]| [q[0] + n[0] * r * 0.75, q[1] + n[1] * r * 0.75];
-        b.rim(off(a), off(e), 0.018, scale(ICE_LIT, 0.7 * shade));
-        // the broken ends, raw and pale
-        b.rim(a, a, 0.04, scale(ICE, 0.3));
+        shard(b, p.p, p.turn, size, p.seed);
+    }
+}
+
+/// A block of broken ice at `c`, turned by `turn`, about `size` m across: five corners at their own
+/// distances, filled facet by facet from its middle with fine strokes, so the edges are straight cuts and
+/// the corners points, not a pill's round ends.
+fn shard(b: &mut Brush, c: [f64; 2], turn: f64, size: f64, seed: u32) {
+    let n = 5;
+    let (st, ct) = turn.sin_cos();
+    let corner = |k: usize| {
+        let a = (k as f64 + 0.35 * hash(seed, 40 + k as u32)) * std::f64::consts::TAU / n as f64;
+        let r = size * (0.65 + 0.45 * hash(seed, 50 + k as u32));
+        // longer along the tower's axis than across it: a block of a column
+        let (u, v) = (r * a.cos() * 1.3, r * a.sin() * 0.75);
+        [c[0] + u * ct - v * st, c[1] + u * st + v * ct]
+    };
+    let fine = (size * 0.06).max(0.012);
+    for k in 0..n {
+        let (p, q) = (corner(k), corner((k + 1) % n));
+        // the facet's face toward the sun (up and to the left) takes the light
+        let mid = [(p[0] + q[0]) * 0.5 - c[0], (p[1] + q[1]) * 0.5 - c[1]];
+        let len = (mid[0] * mid[0] + mid[1] * mid[1]).sqrt().max(1e-6);
+        let lit = ((-mid[0] * 0.6 + mid[1] * 0.8) / len).clamp(-1.0, 1.0);
+        let shade = mix(
+            TOWER,
+            ICE,
+            0.18 + 0.22 * (lit * 0.5 + 0.5) + 0.1 * hash(seed, 60 + k as u32),
+        );
+        let steps = ((size / fine) as usize).clamp(3, 14);
+        for j in 0..=steps {
+            let u = j as f64 / steps as f64;
+            let e = [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+            b.card(c, e, fine, shade);
+        }
+        if lit > 0.3 {
+            b.rim(p, q, 0.012, scale(ICE_LIT, 0.45 * lit));
+        }
     }
 }
 

@@ -69,3 +69,34 @@ What the maker did:
 GPU once left: `tests/left.rs` opens the toy at 1179 x 2556, plays and draws it, lets it go and reads the
 GPU's live bytes: 12.0 MB before (the target), 35.1 MB open (23 MB of it the float negative), 12.0 MB once
 left. It keeps nothing, and no static holds any of its state.
+
+## Round 3 (Dec 30)
+
+Verdict: ship: yes; Paul could show it without a caveat. Weakest: the ice caves still read as a flat black
+slab hanging under the snow with a dotted orange bottom edge (a tabletop's or lily pad's underside, not a
+hollow lit inside the ice); under the tall tower, still a separate black dome on a short neck.
+
+Ranked fixes: (1) give the caves inner light, the ice's blue glowing through the thin roof and the vents'
+warm light on the walls, so the hollow reads as space; soften or drop the dotted orange floor rim;
+(2) under a held finger, new towers came up evenly in a row (four same-height towers shoulder to shoulder
+at 13.5 s): a new vent should push its neighbours apart or come up shorter; (3) the mountain's diagonal
+gully strokes read as scratchy lines over the card: fewer and quieter; (4) the fallen chunks looked like
+blue pills with white bars: make them read as ice. Also the hold film peaked at -2.6 dB, over the
+-4 dBFS target.
+
+What the maker did:
+1. The hollow is shaded down its height, still cut card, a band at a time so the shading stays inside
+   the cut: the ice's blue glowing down from the roof (most where the roof is thin) into the far wall's
+   dark, and each vent's warm light thrown across the floor and up the walls near it, fading into the
+   hall. The dotted orange floor rim is gone; the roof's pale edge is now opaque card, so it runs on
+   without beads. The roof flares more gently up into each tower's foot, so the hollow under the tall
+   tower is a bell in the ice, not a dome on a neck.
+2. A vent that opens crowded among towers gets less of the heat: it builds slower (to about a third of
+   the rate at the hold film's gap) and goes over shorter, and the towers within 4 m of it lean away from
+   it as they grow on. At 13.5 s the held finger's tower stands about half as tall as its neighbours.
+3. The gullies are about half as many, nearer the rock's shade, and run straighter.
+4. A fallen chunk is a block of broken ice: five corners, straight cut edges, faceted, the facet turned
+   up toward the sun pale with a lit edge. The pill and its white bars are gone.
+Sound: the limiter's ceiling is down to -5.5 dBFS, so the films peak under -4 dB after encoding.
+
+This was the last round: the critic said ship, and the loop closes here.
