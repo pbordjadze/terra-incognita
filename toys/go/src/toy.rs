@@ -382,10 +382,10 @@ impl Toy for Go {
 
     fn rules(&self) -> Option<Words> {
         Some(Words::lines(&[
-            "Go by the Nihon Ki-in's rules: take turns to set a stone on a point; a chain with no empty point beside it is taken.",
-            "To pass, tap the other player's lid. After two passes, tap any stones you call dead. Prisoners fill the other side's territory, the stones go home, and what territory is left is laid across the board in rows of ten; White's row begins with six and a half coins, komi for moving second. The longer row wins.",
-            "The paper arm is the computer. The sticks in its incense are how strongly it plays, one to three: tap the incense for another stick. Past three it goes out and that side is yours; or just play its stone on its turn.",
-            "The three little boards by Black's bowl choose 9, 13 or 19 lines. The rules are above.",
+            "Japanese rules: set stones in turn; a chain with no empty point beside it is taken.",
+            "Tap the other player's lid to pass. After two passes, tap dead stones; each side's territory is then laid out in rows, White's after komi's six and a half coins. Longer row wins.",
+            "The paper arm is the computer; its incense sticks show its strength. Tap for more. Past three it goes out: that side is yours.",
+            "Little boards choose 9, 13 or 19 lines. The rules are above.",
         ]))
     }
 
