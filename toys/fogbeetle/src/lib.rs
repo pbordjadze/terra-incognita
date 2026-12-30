@@ -53,6 +53,8 @@ struct Shot {
     catching: f64,
     sip: f64,
     sip_drops: f64,
+    /// The next gust's front: how long before it reaches the beetle (s), and how strong.
+    front: Option<(f64, f64)>,
     number: i64,
 }
 
@@ -166,7 +168,11 @@ impl FogBeetle {
             0.0
         };
         e.facing.set(facing.min(1.0) as f32);
-        e.gust.set(d.gust as f32);
+        // a gust is heard coming over the dunes before it arrives
+        let coming = d.gust_front().map_or(0.0, |(until, peak)| {
+            peak * (1.0 - until / dune::GUST_LEAD).clamp(0.0, 1.0)
+        });
+        e.gust.set(d.gust.max(0.4 * coming) as f32);
         let speed = if dt > 0.0 {
             (d.angle - self.last_angle).abs() / dt / 90.0
         } else {
@@ -219,6 +225,7 @@ impl FogBeetle {
             catching: d.catching,
             sip: d.sip,
             sip_drops: d.sip_drops,
+            front: d.gust_front(),
             number: n,
         });
     }
@@ -389,6 +396,9 @@ impl Toy for FogBeetle {
             view.dune_y(view.stand()) - self.dune.lift() * view.length(),
         ];
         puppet::motes(p, &view, middle, &s.air, &s.motes, s.blown);
+        if let Some((until, peak)) = s.front {
+            puppet::squall(p, &view, middle, until, peak, s.air.fog);
+        }
         // the beetles kept at the dune's foot, in front of the fog on their own small lamps
         let showing = match self.dune.phase {
             Phase::Show(at) if self.dune.t - at < 5.2 => self.dune.player,

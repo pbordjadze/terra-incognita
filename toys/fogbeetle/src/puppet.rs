@@ -369,6 +369,33 @@ pub fn motes(
     }
 }
 
+/// A gust coming in the fog: a front of thicker fog rolling in from upwind (the left), leaning ahead
+/// at the top where the wind is freest, reaching the beetle `until` s from now and passing on; `peak` its strength.
+pub fn squall(p: &mut Painter, view: &View, middle: [f64; 2], until: f64, peak: f64, fog: f64) {
+    let l = view.length();
+    let x = -until * dune::FRONT_SPEED;
+    // it thickens as it nears, and thins once it has passed
+    let a = (peak * fog.clamp(0.0, 1.0)) as f32
+        * (1.0 - smooth(dune::GUST_LEAD * 0.6, dune::GUST_LEAD, until)) as f32
+        * (1.0 - smooth(-0.3, -1.5, until)) as f32;
+    if a <= 0.01 {
+        return;
+    }
+    for k in 0..14 {
+        let y = -0.3 + k as f64 * 0.13;
+        let h = (k as f64 * 0.618_034).fract();
+        // the front leans ahead where the wind is freest, high over the dune, and billows
+        let lean = 0.28 * y + 0.1 * (y * 3.1 + until * 2.0).sin() + (h - 0.5) * 0.12;
+        let high = (1.0 - smooth(0.6, 1.5, y)) as f32;
+        // the billow at its edge, and the thicker fog it drives, behind it
+        for (back, size, alpha) in [(0.0, 0.3, 0.17), (0.45, 0.42, 0.09), (0.95, 0.5, 0.05)] {
+            let at = [middle[0] + (x + lean - back) * l, middle[1] - y * l];
+            let r = (l * (size + 0.08 * h)) as f32;
+            p.disc(f(at), r, r, [0.95, 0.96, 0.97, alpha * a * high]);
+        }
+    }
+}
+
 /// A kept beetle at its place by the dune's foot, its joints in its player's enamel and its belly as full
 /// as it drank: swollen round with dark honey-glass water and shining if it drank well, a flat line of
 /// plates under its cases if it didn't. Each has its own small lamp, so they stay lit as the set dims.

@@ -47,6 +47,10 @@ pub const FULL: f64 = 30.0;
 const CATCH_WELL: f64 = 9.0;
 /// How much the wind's drag on a bead counts against the back's slope (degrees, in the steady wind).
 const WIND_PUSH: f64 = 9.0;
+/// How long (s) a gust is seen coming in the fog before it reaches the beetle, and its front's speed
+/// across the picture (lengths a second): faster than the fog it drives.
+pub const GUST_LEAD: f64 = 2.5;
+pub const FRONT_SPEED: f64 = 0.75;
 /// How often (s) the beetle left alone bows its head for a moment.
 const PILOT_EVERY: f64 = 11.0;
 
@@ -261,6 +265,16 @@ impl Dune {
     /// Whether it stands on the crest, answering its angle (not climbing, tumbling or shown).
     pub fn standing(&self) -> bool {
         self.phase == Phase::Bask && self.tumble.is_none()
+    }
+
+    /// The next gust as it comes over the dunes: how long (s) before its front reaches the beetle (as it
+    /// rises; less than 0 once it has passed on) and how strong it will be. None with none on the way.
+    pub fn gust_front(&self) -> Option<(f64, f64)> {
+        if !self.on[1] || self.fog() <= 0.0 || self.phase != Phase::Bask {
+            return None;
+        }
+        let until = self.gust_at + self.gust_len * 0.2 - self.t;
+        (until > -1.5 && until < GUST_LEAD).then_some((until, self.gust_peak))
     }
 
     fn gusts(&mut self, dt: f64) {
