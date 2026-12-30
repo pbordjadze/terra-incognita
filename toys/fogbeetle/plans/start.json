@@ -1,0 +1,11 @@
+{"audio": true, "film": {"from": 0, "to": 48, "every": 0.0333}, "size": [432, 936], "ppp": 1.1, "seconds": 48, "fps": 30, "events": [
+    {"t": 0.0, "gravity": [0, -0.6, -0.8]},
+    {"t": 1.5, "gravity": [-0.26, -0.6, -0.76], "for": 0.6},
+    {"t": 29.0, "gravity": [-0.45, -0.6, -0.66], "for": 0.6},
+    {"t": 33.0, "gravity": [-0.26, -0.6, -0.76], "for": 0.5}], "shots": [
+    {"t": 1.0, "name": "opening"},
+    {"t": 8.0, "name": "drinking"},
+    {"t": 31.0, "name": "tumble"},
+    {"t": 27.0, "name": "sunrise"},
+    {"t": 38.0, "name": "full"},
+    {"t": 46.0, "name": "next"}], "_": "A real round played by tilting, from the opening (the beetle on the crest in the fog, the pilot's beads on its back). A tip of the phone to the left claims it for the first player (its knees enamelled yellow) and stands it on its head into the fog wind near the studied angle; beads gather and run down its back, pooling at the front of its back and carried one drop at a time, slowly, over its head to its mouth, and its belly swells. Gusts are seen coming in the fog. Tipped too far at 29 s, it tumbles down the slip face and climbs back. The sun rises, the fog lifts, and it comes forward with its belly as full as it drank (swollen with clear water, its surface level inside), then goes to its place at the dune's foot; the next morning is the next player's."}
