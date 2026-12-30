@@ -17,6 +17,7 @@ pub mod doors;
 mod earth;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod finger_tests;
+mod flight;
 mod keep;
 mod mixer;
 pub mod notes;
@@ -35,6 +36,7 @@ use toy_kit::sound::{pentatonic, Bells, Note};
 use toy_kit::{Assets, Camera, Ctx, Globe, Label, MemoryAssets, Phase, PointerEvent, Synth, Toy};
 
 use doors::Life;
+use flight::{ease, Flight};
 use rooms::{Room, Shared};
 use veil::Veil;
 
@@ -120,15 +122,6 @@ fn under_reduce_motion_the_card_never_slides() {
 /// lights' stir are over by then.
 const CALM_AFTER: f64 = 2.0;
 
-/// The camera on its way somewhere (a light brought above its card, a gathering come down toward).
-#[derive(Clone, Copy)]
-struct Flight {
-    from: Camera,
-    to: Camera,
-    t0: f64,
-    dur: f64,
-}
-
 pub struct Terra {
     globe: Globe,
     painter: Painter,
@@ -179,39 +172,6 @@ pub struct Terra {
     tally: tally::Tallies,
     /// The tagline at the top of the Earth while it is left alone (`words::Taglines`).
     tagline: words::Taglines,
-}
-
-fn ease(u: f64) -> f64 {
-    card::ease(u)
-}
-
-/// A camera on the way from `a` to `b` (`u` 0..1, eased): the centre along the great circle, the zoom
-/// in its logarithm.
-fn fly(a: Camera, b: Camera, u: f64) -> Camera {
-    let e = ease(u);
-    let (pa, pb) = (
-        toy_kit::LonLat::new(a.lon, a.lat).to_xyz(),
-        toy_kit::LonLat::new(b.lon, b.lat).to_xyz(),
-    );
-    let w = (pa[0] * pb[0] + pa[1] * pb[1] + pa[2] * pb[2])
-        .clamp(-1.0, 1.0)
-        .acos();
-    let ll = if w < 1e-6 {
-        toy_kit::LonLat::new(b.lon, b.lat)
-    } else {
-        let (sa, sb) = (((1.0 - e) * w).sin() / w.sin(), (e * w).sin() / w.sin());
-        toy_kit::LonLat::from_xyz([
-            pa[0] * sa + pb[0] * sb,
-            pa[1] * sa + pb[1] * sb,
-            pa[2] * sa + pb[2] * sb,
-        ])
-    };
-    Camera {
-        lon: ll.lon,
-        lat: ll.lat,
-        zoom: (a.zoom.ln() * (1.0 - e) + b.zoom.ln() * e).exp(),
-        roll: a.roll * (1.0 - e) + b.roll * e,
-    }
 }
 
 impl Terra {

@@ -5,7 +5,8 @@
 use toy_kit::{Camera, Ctx, Disc, LonLat, Phase, PointerEvent};
 
 use crate::doors::Hit;
-use crate::{card, ease, fly, Flight, State, Terra, Up};
+use crate::flight::{ease, fly, Flight};
+use crate::{card, State, Terra, Up};
 
 /// A swipe down this far (points) on the card puts it away.
 const SWIPE_AWAY: f64 = 60.0;
