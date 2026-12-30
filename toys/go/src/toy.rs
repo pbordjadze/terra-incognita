@@ -3,7 +3,7 @@
 
 use crate::camera::Camera;
 use crate::cut::Stand;
-use crate::game::{Color, Game, Move, Rules};
+use crate::game::{Color, Move};
 use crate::layout::{Layout, Thing};
 use crate::scene::Shot;
 use crate::sound::Sound;
@@ -23,7 +23,7 @@ const OPENING: [&str; 6] = ["E5", "C4", "G6", "C6", "F3", "D7"];
 /// A finger moving less than this (points) is still a tap; past it, the stone rides ahead of the finger.
 const TAP_PT: f64 = 12.0;
 
-fn match_rules() -> rounds::Rules {
+pub(crate) fn match_rules() -> rounds::Rules {
     rounds::Rules {
         players: 2,
         play: Play::Turns,
@@ -48,18 +48,6 @@ pub struct Go {
     /// The demo's own game ended this long ago (it starts another).
     demo_over: f64,
     events: Vec<Event>,
-}
-
-#[derive(serde::Serialize, serde::Deserialize)]
-struct Saved {
-    lines: usize,
-    moves: String,
-    sides: [Side; 2],
-    ko: bool,
-    no_suicide: bool,
-    komi: bool,
-    demo: bool,
-    play: String,
 }
 
 impl Go {
@@ -349,52 +337,14 @@ impl Toy for Go {
     }
 
     fn save(&self) -> Option<String> {
-        let r = self.table.game.rules;
-        serde_json::to_string(&Saved {
-            lines: self.table.game.size(),
-            moves: self.table.game.line(),
-            sides: self.table.sides,
-            ko: r.ko,
-            no_suicide: r.no_suicide,
-            komi: self.table.komi,
-            demo: self.table.demo,
-            play: self.play.save(),
-        })
-        .ok()
+        crate::keep::save(&self.table, &self.play)
     }
 
     fn restore(&mut self, ctx: &mut Ctx, saved: &str) {
-        let Ok(s) = serde_json::from_str::<Saved>(saved) else {
-            return;
-        };
-        if ![9, 13, 19].contains(&s.lines) || s.moves.len() > 8 * crate::game::MOST_MOVES {
-            return;
+        let size = [ctx.width as f64 / ctx.ppp, ctx.height as f64 / ctx.ppp];
+        if crate::keep::restore(&mut self.table, &mut self.play, size, saved) {
+            self.laid = None;
         }
-        let rules = Rules {
-            ko: s.ko,
-            no_suicide: s.no_suicide,
-        };
-        let Some(game) = Game::from_moves_line(s.lines, rules, &s.moves) else {
-            return;
-        };
-        let sides = s.sides.map(|x| match x {
-            Side::Engine(l) => Side::Engine(l.min(2)),
-            p => p,
-        });
-        self.table.at = Self::layout(ctx, s.lines);
-        self.table.new_game(s.lines);
-        self.table.game = game;
-        self.table.sides = sides;
-        self.table.komi = s.komi;
-        self.table.demo = s.demo;
-        if let Some(m) = Match::restored(&s.play) {
-            self.play = m;
-        }
-        if self.table.game.phase() == crate::game::Phase::Stopped {
-            // a stopped game comes back to its agreement
-            self.table.stop();
-        }
-        self.laid = None;
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {

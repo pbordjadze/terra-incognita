@@ -12,6 +12,7 @@ pub mod cut;
 pub mod engine;
 pub mod game;
 pub mod hand;
+pub mod keep;
 pub mod layout;
 pub mod scene;
 pub mod sound;
