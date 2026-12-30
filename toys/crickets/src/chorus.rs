@@ -522,9 +522,10 @@ impl Chorus {
     }
 }
 
-/// The order leaves are given out in: from the middle outward, alternating sides, so a few players stand
-/// apart, each colour comes once before any comes twice (`cel::coat`).
-pub const SLOT_ORDER: [usize; PLAYERS] = [7, 3, 11, 5, 9, 1, 13, 6, 8, 2, 12, 4, 10, 0, 14];
+/// The order leaves are given out in: the middle, then a leaf well out either side on the near vine, then
+/// between, so the first few players stand well apart along the vines; each colour comes once before any comes twice
+/// (`cel::coat`).
+pub const SLOT_ORDER: [usize; PLAYERS] = [7, 2, 12, 4, 10, 1, 13, 5, 9, 3, 11, 6, 8, 0, 14];
 
 #[cfg(test)]
 mod tests {

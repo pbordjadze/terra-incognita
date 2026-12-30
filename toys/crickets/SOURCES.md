@@ -127,9 +127,12 @@ released November 27, 1936. Wikipedia, *Fleischer Studios*: in New York on Broad
    legs are jointed; the hoses are the cartoon's), the body squashed wide and stretched thin with its
    volume kept, the antennae flung down a drawing after it lands. The dance is a cycle of six drawings a
    beat, held between, as the crowd's below is: contact and squash on the beat, rebound, stretch, the top,
-   the fall, down to meet it; a chirp squashes it one drawing deep. Every cricket in the field is on the
-   same drawing, as a Fleischer crowd is, and the field dances bigger, and the leaves dip with it, the more
-   of the room is in time.
+   the fall, down to meet it; a chirp squashes it a drawing deep, then pops it up off its feet stretched for
+   a drawing, the antennae snapped up straight. Every cricket in the field is on the same drawing, as a
+   Fleischer crowd is, standing on the hanging vines, each its own size; the field dances bigger, and the
+   vines' leaves dip with it, the more of the room is in time, and with players in time the foreground lamps
+   catch the field's crickets in moon-gold on the beat (a lamp's pool and a lit rim are ours) and their
+   chirps grow louder: the whole field joins the room.
 6. Three-strip Technicolor printed by dye transfer: three records, impure dyes, a hair's misregistration,
    the gate's weave, grain and dust.
 

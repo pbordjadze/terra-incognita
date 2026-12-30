@@ -177,6 +177,8 @@ pub struct Pose {
     pub swing: f32,
     /// seconds since its last chirp began (the squash each chirp gives it)
     pub since: f32,
+    /// asleep: eyes shut, antennae hanging, wings folded (a phone waiting for its screen)
+    pub asleep: bool,
 }
 
 impl Pose {
@@ -193,6 +195,7 @@ impl Pose {
             bounce: None,
             swing: 1.0,
             since: 99.0,
+            asleep: false,
         }
     }
 }
@@ -202,7 +205,7 @@ impl Pose {
 /// Each is (how high, in lengths; the squash: + flattened and spread, − stretched tall and thin).
 const DANCE: [(f32, f32); 6] = [
     // the contact on the beat: down, squashed wide, legs bowed out
-    (0.0, 0.30),
+    (0.0, 0.40),
     // the rebound
     (0.03, 0.08),
     // up, stretched thin, the legs straightened under it
@@ -218,23 +221,24 @@ const DANCE: [(f32, f32); 6] = [
 /// How high the body stands on its legs (lengths): a rubber-hose figure stands on long limbs.
 const RISE: f32 = 0.15;
 
-/// The dance's drawing at `ph` of the beat, `swing` its size, and the squash a chirp gives (one drawing
-/// down, as an accent). Returns (how high, the squash).
+/// The dance's drawing at `ph` of the beat, `swing` its size, and what a chirp gives as an accent: a
+/// drawing squashed flat, then one popped up off its feet and stretched (the antennae snap up with it).
+/// Returns (how high, the squash).
 pub fn bounce(ph: Option<f32>, swing: f32, since: f32) -> (f32, f32) {
-    let kick = if (0.0..0.09).contains(&since) {
-        0.13
-    } else if (0.09..0.17).contains(&since) {
-        -0.05
+    let (pop, kick) = if (0.0..0.09).contains(&since) {
+        (0.0, 0.22)
+    } else if (0.09..0.19).contains(&since) {
+        (0.07, -0.12)
     } else {
-        0.0
+        (0.0, 0.0)
     };
     let Some(ph) = ph else {
-        return (0.0, kick);
+        return (pop, kick);
     };
     let d = ((ph.rem_euclid(1.0) * DANCE.len() as f32) as usize).min(DANCE.len() - 1);
     let (hop, sq) = DANCE[d];
     let s = swing.clamp(0.0, 1.0);
-    (hop * s, (sq * s + kick).clamp(-0.2, 0.38))
+    (hop * s + pop, (sq * s + kick).clamp(-0.24, 0.48))
 }
 
 /// A rubber-hose limb: one even tube from `hip` to `foot`, no knee, bowing out toward `side` (a unit normal)
@@ -370,23 +374,37 @@ fn head(cel: &mut Cel, k: &Pose, at: &dyn Fn(f32, f32) -> V2, squash: f32) {
         0.052 * l,
         [0.98, 0.98, 0.94],
     );
-    cel.touch(at(0.327, -0.058), at(0.327, -0.058), 0.034 * l, INK, 1.0);
-    cel.touch(
-        at(0.32, -0.075),
-        at(0.32, -0.075),
-        0.011 * l,
-        [1.0, 1.0, 1.0],
-        1.0,
-    );
-    // antennae, longer than the body, swaying, flung down as it lands (the follow-through)
+    if k.asleep {
+        // shut: the lid down over it, its lashes one inked curve
+        cel.part(at(0.31, -0.06), at(0.31, -0.06), 0.054 * l, BODY);
+        cel.inked(at(0.28, -0.05), at(0.31, -0.035), 0.007 * l + 0.4, 1.0);
+        cel.inked(at(0.31, -0.035), at(0.345, -0.05), 0.007 * l + 0.4, 1.0);
+    } else {
+        cel.touch(at(0.327, -0.058), at(0.327, -0.058), 0.034 * l, INK, 1.0);
+        cel.touch(
+            at(0.32, -0.075),
+            at(0.32, -0.075),
+            0.011 * l,
+            [1.0, 1.0, 1.0],
+            1.0,
+        );
+    }
+    // antennae, longer than the body, swaying, flung down as it lands (the follow-through) and snapped up
+    // straight as a chirp pops it off its feet; asleep, they hang
+    let snap = if (0.09..0.19).contains(&k.since) {
+        -0.45
+    } else {
+        0.0
+    };
+    let (snap, sway_by) = if k.asleep { (0.75, 0.2) } else { (snap, 1.0) };
     for (j, lift) in [(0.0f32, 0.0f32), (1.0, 0.12)] {
         let mut prev = at(0.32, -0.12);
         for i in 1..=12 {
             let s = i as f32 / 12.0;
-            let sway = (k.t * 1.7 + j * 1.3).sin() * 0.06 * s * s;
+            let sway = (k.t * 1.7 + j * 1.3).sin() * 0.06 * s * s * sway_by;
             let p = at(
                 0.32 + s * (1.15 - lift * 0.4),
-                -0.12 - s * (0.36 + lift) + s * s * (0.40 + sway + squash * 0.9),
+                -0.12 - s * (0.36 + lift) + s * s * (0.40 + sway + squash * 0.9 + snap),
             );
             cel.inked(prev, p, (0.011 - 0.005 * s) * l + 0.5, 1.0);
             prev = p;
@@ -557,24 +575,4 @@ pub fn vine(cel: &mut Cel, pts: &[V2], r: f32) {
     for s in pts.windows(2) {
         cel.part(s[0], s[1], r, STEM);
     }
-}
-
-/// Grape vine leaves (three lobes) hanging from the top, a cricket's perch: `at` its middle, `len` across.
-pub fn grape_leaf(cel: &mut Cel, at: V2, len: f32, turn: f32) {
-    let (s, c) = turn.sin_cos();
-    let pt = |x: f32, y: f32| -> V2 {
-        [
-            at[0] + (x * c - y * s) * len,
-            at[1] + (x * s + y * c) * len * 0.5,
-        ]
-    };
-    for (x, y, r) in [
-        (-0.28, 0.05, 0.25),
-        (0.28, 0.05, 0.25),
-        (0.0, -0.12, 0.28),
-        (0.0, 0.12, 0.22),
-    ] {
-        cel.part(pt(x, y), pt(x, y), r * len * 0.8, LEAF);
-    }
-    cel.touch(pt(-0.3, -0.12), pt(0.2, -0.2), 0.05 * len, LEAF_LIT, 0.6);
 }

@@ -301,11 +301,15 @@ impl Crickets {
         )
     }
 
-    /// The field's chirps (and this device's own, sounded already at the touch) to the sound.
+    /// The field's chirps (and this device's own, sounded already at the touch) to the sound, louder the more
+    /// of the room is in time.
     fn sound_chirps(&mut self) {
         let air = self.chorus.air;
         let n = self.layout.perches.len();
         let w = self.size[0] as f32;
+        // the field swells as the players keep time with it: the whole field joins in
+        let (here, keeping) = self.chorus.room(self.t);
+        let swell = 1.0 + 0.5 * keeping as f32 / here.max(1) as f32;
         for ch in self.chorus.take_chirps() {
             let Who::Field(i) = ch.who else {
                 continue;
@@ -320,7 +324,7 @@ impl Crickets {
                 pulses: ch.pulses,
                 rate: pulse_rate(air),
                 tone: tone(air) + ((i * 37) % 9) as f32 * 11.0 - 44.0,
-                amp,
+                amp: amp * swell,
                 pan,
                 far: false,
             });
@@ -414,18 +418,14 @@ impl Crickets {
     /// The phone's words: its cricket's name (its colour and mark), and one line at the bottom.
     fn pad_words(&self, ctx: &Ctx) -> (Option<String>, String) {
         let away = ctx.together.screen().is_none() || self.t - self.pad.heard_at > 3.0;
+        // before a leaf, its cricket sleeps (pad.rs): no words
         let Some(w) = self.pad.world.as_ref() else {
-            return (None, "Waiting for the big screen".into());
+            return (None, String::new());
         };
         let part = self.my_seat.and_then(|s| w.part(s));
         let held = self.pad.leaf.map(|l| (l as u8, 0, 0));
         let Some((slot, streak, _)) = part.or(held) else {
-            let wait = if away {
-                "Waiting for the big screen"
-            } else {
-                "Finding you a leaf"
-            };
-            return (None, wait.into());
+            return (None, String::new());
         };
         let (_, colour, mark) = stage::coat_of(slot as usize);
         let name = Some(format!("{colour} {}", mark.name()));

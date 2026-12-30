@@ -6,7 +6,7 @@
 use crate::cel::{self, Cel, Pose};
 use crate::chorus::SLOT_ORDER;
 use crate::letters;
-use crate::stage::{buzz, coat_of, lamp, Layout, Slot};
+use crate::stage::{self, buzz, coat_of, lamp, Layout, Slot};
 use toy_kit::paint::Painter;
 
 /// What a phone round a big screen shows.
@@ -39,14 +39,7 @@ pub fn draw_pad(p: &mut Painter, l: &Layout, m: &PadMoment) {
     for v in &l.hanging {
         cel::vine(&mut c, v, (0.006 * l.w).max(1.5));
     }
-    for (i, pr) in l.perches.iter().enumerate() {
-        cel::grape_leaf(
-            &mut c,
-            [pr.at[0], pr.at[1] + pr.len * 0.22],
-            pr.len * 1.25,
-            0.25 * (i as f32 - 1.0),
-        );
-    }
+    stage::hanging_leaves(&mut c, l, 0.0);
     let slot = m.slot.unwrap_or(SLOT_ORDER[0]);
     let sl = l.slots[slot];
     cel::leaf(
@@ -67,8 +60,10 @@ pub fn draw_pad(p: &mut Painter, l: &Layout, m: &PadMoment) {
             k.wing += 0.28 * k.buzz;
             k.since = since as f32;
             k.bounce = Some(ph);
-            // the field dances big with a phone in time, small without
-            k.swing = if m.in_time && m.ago < 2.0 { 1.0 } else { 0.3 };
+            // the field dances big with a phone in time, small without, and the lamps catch it gold
+            let with = m.in_time && m.ago < 2.0;
+            k.swing = if with { 1.0 } else { 0.3 };
+            k.glow = if with { 0.8 } else { 0.0 };
         }
         cel::cricket(&mut c, &k);
         c.flush(p);
@@ -128,9 +123,10 @@ fn own(p: &mut Painter, l: &Layout, m: &PadMoment, c: &mut Cel, sl: Slot, slot: 
         p.glow(at, at, sl.len * (0.45 + 0.3 * s), sl.len * 0.35, col);
     }
     let b = buzz(m.ago, m.dur);
-    let resting = m.ago > 8.0;
+    let resting = m.ago > 8.0 || !known;
     let mut k = Pose::new(at, sl.len, 1.0, m.t as f32);
     k.coat = known.then_some(colour);
+    k.asleep = !known;
     if !resting {
         k.buzz = b;
         k.wing = 0.72 + 0.28 * b;
@@ -156,6 +152,9 @@ fn own(p: &mut Painter, l: &Layout, m: &PadMoment, c: &mut Cel, sl: Slot, slot: 
         );
     }
     let size = l.w * 0.085;
+    if !known {
+        snores(p, l, at, sl.len, m.t);
+    }
     if let Some(name) = m.name {
         let fill = [colour[0], colour[1], colour[2], 1.0];
         letters::centred(
@@ -184,6 +183,9 @@ fn own(p: &mut Painter, l: &Layout, m: &PadMoment, c: &mut Cel, sl: Slot, slot: 
         );
         return;
     }
+    if m.bottom.is_empty() {
+        return;
+    }
     let s2 = size * 0.8;
     for (i, line) in letters::wrap(m.bottom, s2, l.w * 0.88).iter().enumerate() {
         letters::centred(
@@ -195,5 +197,21 @@ fn own(p: &mut Painter, l: &Layout, m: &PadMoment, c: &mut Cel, sl: Slot, slot: 
             WHITE,
             INK,
         );
+    }
+}
+
+/// A sleeping cricket's snores: Z after Z drifting up from its head and growing as each fades, the
+/// cartoon's own way of saying "waiting".
+fn snores(p: &mut Painter, l: &Layout, at: [f32; 2], len: f32, t: f64) {
+    const EVERY: f64 = 1.1;
+    for k in 0..3 {
+        let s = (t / EVERY + k as f64 / 3.0).fract() as f32;
+        let size = l.w * (0.06 + 0.08 * s);
+        let x = at[0] + len * (0.42 + 0.3 * s) + len * 0.05 * (s * 6.0).sin();
+        let y = at[1] - len * (0.42 + 0.7 * s);
+        let a = (s / 0.15).min(1.0) * (1.0 - s);
+        let fill = [WHITE[0], WHITE[1], WHITE[2], a];
+        let ink = [INK[0], INK[1], INK[2], a];
+        letters::centred(p, "Z", x, y, size, fill, ink);
     }
 }

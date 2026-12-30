@@ -65,6 +65,16 @@ fn hang(from: V2, to: V2, sag: f32, n: usize) -> Vec<V2> {
         .collect()
 }
 
+/// A field cricket standing on the hanging vine `v` at its point `i`, its feet on the stem (`r` its radius),
+/// `len` long: each its own size, as nearer and farther.
+fn perch(v: &[V2], i: usize, face: f32, len: f32, r: f32) -> Perch {
+    Perch {
+        at: [v[i][0], v[i][1] - 0.2 * len - r * 0.8],
+        len,
+        face,
+    }
+}
+
 fn creep(y: f32, w: f32, amp: f32, phase: f32) -> Vec<V2> {
     (0..=24)
         .map(|i| {
@@ -123,19 +133,15 @@ impl Layout {
             14,
         );
         let b = hang([x(0.30), 0.03 * k], [x(hw + 0.02), 0.02 * k], 0.15 * k, 10);
-        let pick = |v: &Vec<V2>, i: usize, face: f32| Perch {
-            at: [v[i][0], v[i][1] - 0.035 * k],
-            len: fl,
-            face,
-        };
+        let vr = 0.006 * k;
         let perches = vec![
-            pick(&a, 3, 1.0),
-            pick(&a, 6, -1.0),
-            pick(&a, 9, 1.0),
-            pick(&a, 12, 1.0),
-            pick(&b, 2, -1.0),
-            pick(&b, 5, 1.0),
-            pick(&b, 8, -1.0),
+            perch(&a, 3, 1.0, fl * 1.05, vr),
+            perch(&a, 6, -1.0, fl * 0.82, vr),
+            perch(&a, 9, 1.0, fl * 0.95, vr),
+            perch(&a, 12, 1.0, fl * 0.78, vr),
+            perch(&b, 2, -1.0, fl * 0.86, vr),
+            perch(&b, 5, 1.0, fl * 1.08, vr),
+            perch(&b, 8, -1.0, fl * 0.9, vr),
         ];
         let tw = 0.042 * k;
         Layout {
@@ -161,12 +167,13 @@ impl Layout {
         let slots = vec![me; PLAYERS];
         let a = hang([-0.06 * w, 0.05 * h], [1.06 * w, 0.10 * h], 0.20 * h, 12);
         let fl = 0.19 * w;
-        let pick = |i: usize, face: f32| Perch {
-            at: [a[i][0], a[i][1] - 0.012 * h],
-            len: fl,
-            face,
-        };
-        let perches = vec![pick(2, 1.0), pick(5, 1.0), pick(8, -1.0), pick(10, -1.0)];
+        let vr = (0.006 * h.min(w * 1.8)).max(1.5);
+        let perches = vec![
+            perch(&a, 2, 1.0, fl, vr),
+            perch(&a, 5, 1.0, fl * 0.84, vr),
+            perch(&a, 8, -1.0, fl * 1.06, vr),
+            perch(&a, 10, -1.0, fl * 0.88, vr),
+        ];
         let tw = 0.09 * w;
         Layout {
             framing: Framing::Tall,
@@ -194,17 +201,17 @@ impl Layout {
         slots[slot.min(PLAYERS - 1)] = me;
         let a = hang([-0.05 * w, 0.27 * h], [1.05 * w, 0.29 * h], 0.08 * h, 12);
         let fl = 0.2 * w;
-        let pick = |i: usize, face: f32| Perch {
-            at: [a[i][0], a[i][1] - 0.014 * h],
-            len: fl,
-            face,
-        };
+        let vr = (0.006 * w).max(1.5);
         Layout {
             framing: Framing::Pad,
             w,
             h,
             slots,
-            perches: vec![pick(3, 1.0), pick(6, -1.0), pick(9, -1.0)],
+            perches: vec![
+                perch(&a, 3, 1.0, fl, vr),
+                perch(&a, 6, -1.0, fl * 0.86, vr),
+                perch(&a, 9, -1.0, fl * 1.05, vr),
+            ],
             hanging: vec![a],
             creeping: vec![
                 creep(0.80 * h, w, 0.01 * h, 0.3),
@@ -313,42 +320,83 @@ pub fn in_step(m: &Moment) -> f32 {
     }
 }
 
-/// The field's crickets on the hanging vine, dancing on the chorus's one beat, all on the same drawing as
-/// a Fleischer crowd, and the bigger the more of the room is in time: the whole field joins in.
+/// The hanging vines' leaves, each drooping from its node, dipping on the beat (`dip`, in lengths).
+pub fn hanging_leaves(c: &mut Cel, l: &Layout, dip: f32) {
+    let size = l.perches.first().map_or(0.1 * l.h, |p| p.len) * 0.62;
+    for (j, v) in l.hanging.iter().enumerate() {
+        for (i, q) in v.iter().enumerate().skip(1).take(v.len().saturating_sub(2)) {
+            let face = if (i + j) % 2 == 0 { 1.0 } else { -1.0 };
+            let wob = ((i * 5 + j * 3) as f32 * 1.9).sin();
+            let tilt = face * (1.15 + 0.3 * wob);
+            let len = size * (0.8 + 0.3 * ((i * 11 + j) as f32 * 0.7).cos());
+            let (sn, cs) = tilt.sin_cos();
+            let at = [
+                q[0] + 0.4 * len * face * cs,
+                q[1] + 0.4 * len * face * sn + dip * len,
+            ];
+            if i % 3 == 1 {
+                cel::leaf_dark(c, at, len, face, tilt);
+            } else {
+                cel::leaf(c, at, len, face, tilt);
+            }
+        }
+    }
+}
+
+/// How much of the players are in time (0..1), and nothing with no one playing or by day.
+pub fn players_in_step(m: &Moment) -> f32 {
+    let (here, keeping) = m.chorus.room(m.t);
+    if m.chorus.day() || here == 0 {
+        0.0
+    } else {
+        keeping as f32 / here as f32
+    }
+}
+
+/// The moon-gold the lamps put on the field's crickets as the room keeps time with them.
+const FIELD_GLOW: Rgb = [1.0, 0.86, 0.48];
+
+/// The field's crickets standing on the hanging vines, dancing on the chorus's one beat, all on the same
+/// drawing as a Fleischer crowd, and the bigger the more of the room is in time; with the players in time
+/// the lamps catch them too, pulsing on the beat, and each chirp rings out gold: the whole field joins in.
 fn field(p: &mut Painter, l: &Layout, m: &Moment, lamp: Rgb) {
     let share = in_step(m);
+    let joined = players_in_step(m);
     let mut c = Cel::new(m.line, lamp);
-    for (i, pr) in l.perches.iter().enumerate() {
-        cel::grape_leaf(
-            &mut c,
-            [
-                pr.at[0],
-                pr.at[1] + pr.len * 0.22 + beat_bob(m, share) * pr.len * 0.5,
-            ],
-            pr.len * 1.25,
-            0.2 * (i as f32 - 3.0).sin(),
-        );
-    }
+    hanging_leaves(&mut c, l, beat_bob(m, share));
     c.flush(p);
+    let pulse = (1.0 - m.chorus.beat).powi(2);
     for (i, pr) in l.perches.iter().enumerate() {
         let Some(f) = m.chorus.field.get(i) else {
             continue;
         };
         let resting = m.t < f.rest_until || m.chorus.day();
-        let dip = beat_bob(m, share) * pr.len * 0.5;
-        let mut k = Pose::new(
-            [pr.at[0], pr.at[1] + dip],
-            pr.len,
-            pr.face,
-            m.t as f32 + i as f32,
-        );
+        let ago = m.t - f.last;
+        if !resting && joined > 0.01 {
+            let g = FIELD_GLOW;
+            let a = joined * (0.12 + 0.3 * pulse);
+            p.glow(
+                pr.at,
+                pr.at,
+                pr.len * 0.7,
+                pr.len * 0.55,
+                [g[0], g[1], g[2], a],
+            );
+            if (0.0..0.6).contains(&ago) {
+                let s = (ago / 0.6) as f32;
+                let w = (pr.len * 0.03).max(1.2);
+                let col = [g[0], g[1], g[2], 0.7 * joined * (1.0 - s)];
+                p.glow_ring(pr.at, pr.len * (0.3 + 0.55 * s), w, w, col);
+            }
+        }
+        let mut k = Pose::new(pr.at, pr.len, pr.face, m.t as f32 + i as f32);
         if !resting {
-            k.buzz = buzz(m.t - f.last, m.dur);
+            k.buzz = buzz(ago, m.dur);
             k.wing = 0.72 + 0.28 * k.buzz;
-            k.since = (m.t - f.last) as f32;
+            k.since = ago as f32;
             k.bounce = Some(m.chorus.beat);
             k.swing = 0.3 + 0.7 * share;
-            k.glow = share * share;
+            k.glow = joined.max(share * share);
         }
         cel::cricket(&mut c, &k);
         c.flush(p);
