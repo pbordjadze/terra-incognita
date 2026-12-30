@@ -511,7 +511,7 @@ impl Toy for Rut {
             "Two red deer stags in the October rut on Rùm. Which one gives way?",
             "The one that can't keep roaring as fast. If neither, they walk side by side, then lock antlers and push. Roaring tires a stag.",
             "The rules are above.",
-            "Your stag glows in your colour, its hinds' beds by your edge. Tap to roar, and again as it ends; sooner, he chokes. Locked, tap to heave, a beat apart; hammer, and he slips.",
+            "Your stag glows in your colour, its hinds' beds by your edge. Tap to roar. Wait for each roar to finish before tapping again, or he chokes. Locked, tap to heave twice a second; faster, he slips.",
         ]))
     }
 
