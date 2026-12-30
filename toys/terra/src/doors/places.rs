@@ -23,6 +23,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(games());
     all
 }
 
@@ -695,4 +696,18 @@ fn fire_and_reef() -> Vec<Door> {
             open: rooms::open::<fakarava::Fakarava>,
         },
     ]
+}
+
+/// Games people play, at home where they are played.
+fn games() -> Vec<Door> {
+    vec![Door {
+        id: "checkers",
+        name: "Checkers",
+        place: "Vine City, Atlanta",
+        line: "Soda caps slapped on plywood, cut in linoleum.",
+        at: [checkers::PLACE.0, checkers::PLACE.1],
+        tint: [0.93, 0.89, 0.80],
+        degree: 2,
+        open: rooms::open::<checkers::Checkers>,
+    }]
 }

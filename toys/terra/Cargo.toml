@@ -75,6 +75,7 @@ floods = { path = "../floods" }
 ijen = { path = "../ijen" }
 paradise = { path = "../paradise" }
 fakarava = { path = "../fakarava" }
+checkers = { path = "../checkers" }
 
 [[bin]]
 name = "terra-check"
