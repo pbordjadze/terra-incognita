@@ -244,7 +244,7 @@ impl Voice {
 impl Synth for Voice {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         self.take();
-        let sr = rate as f32;
+        let sr = (rate as f32).max(8000.0);
         if !(sr.is_finite() && sr > 1000.0) || channels == 0 {
             out.iter_mut().for_each(|x| *x = 0.0);
             return;

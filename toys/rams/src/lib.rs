@@ -36,7 +36,7 @@ use ledge::{Act, Ev};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::chrome::Haptic;
 use toy_kit::rounds::{self, Event, Stage};
-use toy_kit::{info, Ctx, PointerEvent, Synth, Toy};
+use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 use view::View;
 
 /// Ram Mountain, Alberta (lon, lat).
@@ -567,7 +567,9 @@ impl Toy for Rams {
     }
 
     fn pointer(&mut self, _ctx: &mut Ctx, e: PointerEvent) {
-        if !(e.x.is_finite() && e.y.is_finite() && e.t.is_finite()) {
+        // a lift always goes through (its seat is the one it came down in), else the finger stays down
+        let lift = matches!(e.phase, Phase::Up | Phase::Cancel);
+        if !lift && !(e.x.is_finite() && e.y.is_finite() && e.t.is_finite()) {
             return;
         }
         self.duel.pointer(&e);

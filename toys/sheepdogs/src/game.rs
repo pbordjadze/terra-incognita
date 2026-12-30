@@ -151,8 +151,12 @@ impl Game {
             return;
         };
         let at = self.place.field_of([e.x, e.y]);
+        let lift = matches!(e.phase, Phase::Up | Phase::Cancel);
         let at = if at[0].is_finite() && at[1].is_finite() {
             at
+        } else if lift {
+            // a lift at a point off the field still lets go (its seat is the one it came down in)
+            [0.0, 0.0]
         } else {
             return;
         };

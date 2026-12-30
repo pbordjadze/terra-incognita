@@ -210,7 +210,7 @@ impl Duel {
 
     /// Restored from a save: the match, and the floor of its round.
     pub fn restore(&mut self, saved: &str) {
-        if let Some(m) = Match::restored(saved) {
+        if let Some(m) = Match::restored(saved).filter(|m| m.players() == 2) {
             self.m = m;
             self.game.reset(self.m.round());
         }

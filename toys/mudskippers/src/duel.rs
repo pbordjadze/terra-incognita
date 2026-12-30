@@ -414,7 +414,7 @@ impl Duel {
         if let Ok(w) = wall.trim().parse::<f64>() {
             self.flat.set_wall(w);
         }
-        if let Some(m) = Match::restored(m) {
+        if let Some(m) = Match::restored(m).filter(|m| m.players() == 2) {
             self.m = m;
             // (a round restored mid-play plays on; one between rounds counts in again)
             self.flat.running = self.m.playing();

@@ -386,7 +386,8 @@ fn bots() {
         assert!(t.longest() <= ROUND_CAP_S + 0.5, "{t:?}");
         assert!(t.draws * 10 <= t.rounds(), "{t:?}");
     }
-    let _ = (m_m, ROUND_MOST_S);
+    // two necks held still (or mashed in place) are parted at the timer, never left to drag on
+    assert!(m_m.longest() <= ROUND_MOST_S + 1.0, "{m_m:?}");
 }
 
 /// The toy's own sides against each other, in the duel alone over many seeds: neither seat strikes more.

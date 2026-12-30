@@ -289,7 +289,11 @@ impl Duel {
 
     pub fn restore(&mut self, saved: &str) {
         let mut lines = saved.lines();
-        if let Some(m) = lines.next().and_then(Match::restored) {
+        if let Some(m) = lines
+            .next()
+            .and_then(Match::restored)
+            .filter(|m| m.players() == 2)
+        {
             self.m = m;
         }
         if let Some(l) = lines.next() {

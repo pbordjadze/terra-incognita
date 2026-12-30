@@ -388,7 +388,7 @@ impl Voice {
 impl Synth for Voice {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         self.take();
-        let sr = rate as f32;
+        let sr = (rate as f32).max(8000.0);
         let ch = channels.max(1);
         let frames = out.len() / ch;
         for k in 0..frames {

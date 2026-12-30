@@ -160,7 +160,7 @@ impl Toy for DungBeetles {
             return;
         };
         self.duel.game.on = s.on;
-        if let Some(m) = Match::restored(&s.m) {
+        if let Some(m) = Match::restored(&s.m).filter(|m| m.players() == 2) {
             self.duel.restored(m);
         }
     }

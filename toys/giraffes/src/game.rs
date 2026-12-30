@@ -16,8 +16,8 @@ use toy_kit::{Haptic, Phase, PointerEvent};
 /// The longest a round goes before the less hurt bull takes it (seconds); with the two level, the next
 /// blow of any weight takes it (sudden death) until `ROUND_CAP_S`. Two bulls level with no blow landed at
 /// all (two necks held still) are parted at the timer: a draw.
-pub const ROUND_MOST_S: f64 = 30.0;
-pub const ROUND_CAP_S: f64 = 45.0;
+pub const ROUND_MOST_S: f64 = 18.0;
+pub const ROUND_CAP_S: f64 = 30.0;
 /// How far apart (in blows) two bulls must be at the timer for the less hurt to take it.
 const LEVEL: f64 = 0.05;
 /// The quickest a bull's guitar plays its run (seconds a note).

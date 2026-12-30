@@ -5,7 +5,7 @@
 //! Who plays a stag: before a match (and once its winner has stood a while), both stags play themselves as
 //! well as they can, so the card is a real contest. In a match, a seat a finger has played is that
 //! player's until the match ends (the toy never takes it back mid-match, so lifting a thumb is not a
-//! move), unless it has gone untouched for `GONE` between rounds; a seat no finger has played is the toy's
+//! move, and a seat left alone is not handed back mid-match either); a seat no finger has played is the toy's
 //! side, which plays only half-heartedly, so one person alone can beat it with a steady thumb.
 
 use crate::duel::{Duel, Ev, Phase as DPhase};
@@ -13,9 +13,6 @@ use crate::sound::Hit;
 use toy_kit::rounds::{Event, Match, Outcome, Rules, Stage};
 use toy_kit::seats::Seats;
 use toy_kit::{Phase, PointerEvent};
-
-/// A played seat untouched this long (s) between rounds is handed back to the toy.
-pub const GONE: f64 = 20.0;
 
 /// The match: the kit's duel, with a round's result standing long enough to see the loser go and the
 /// hind walk over.
@@ -37,7 +34,6 @@ pub enum Cue {
 #[derive(Clone, Copy)]
 struct Finger {
     id: u64,
-    seat: usize,
 }
 
 pub struct Game {
@@ -106,7 +102,7 @@ impl Game {
                 let took = self.m.touch(e.t);
                 self.touched[s] = e.t;
                 if self.fingers.len() < 16 {
-                    self.fingers.push(Finger { id: e.id, seat: s });
+                    self.fingers.push(Finger { id: e.id });
                 }
                 // a finger in a seat, the one that starts the match too: the seat is its player's for the
                 // match (else the starter's stag played itself, and an idle starter won the toy's coin flips)
@@ -129,15 +125,7 @@ impl Game {
             self.human = [false; 2];
             self.self_play(t);
         } else {
-            let between = matches!(
-                self.m.stage(),
-                Stage::Countdown { .. } | Stage::Point { .. }
-            );
             for i in 0..2 {
-                let held = self.fingers.iter().any(|f| f.seat == i);
-                if between && self.human[i] && !held && t - self.touched[i] > GONE {
-                    self.human[i] = false;
-                }
                 self.duel.own[i] = !self.human[i];
                 self.duel.weak[i] = true;
             }
