@@ -190,8 +190,19 @@ fn beetle(px: vec2<f32>, a: f32, belly: f32, sun: f32) -> vec4<f32> {
     return vec4<f32>(0.0);
   }
   // the carver's chisel: the wood cut in small flat planes, each turned a little its own way
+  // each plane flat, as the chisel left it: the carved form's normal at the plane's middle, turned a
+  // little its own way; only the belly's stretched skin is smooth
   let fc = facet(q);
-  n = vec3<f32>(n.xy + (vec2<f32>(hash2(fc.xy), hash2(fc.xy + 31.0)) - 0.5) * 0.35, n.z);
+  let qc = (fc.xy + vec2<f32>(hash2(fc.xy), hash2(fc.xy + 17.0))) / vec2<f32>(8.0, 11.0);
+  let ec = qc / vec2<f32>(0.5, 0.26);
+  let pc = (qc - vec2<f32>(-0.5, 0.01)) / vec2<f32>(0.12, 0.13);
+  let hc = (qc - vec2<f32>(-0.63, -0.03)) / vec2<f32>(0.08, 0.075);
+  var nf = vec3<f32>(ec.x * 0.6, ec.y, sqrt(max(1.0 - dot(ec, ec), 0.05)));
+  nf = mix(nf, vec3<f32>(pc, sqrt(max(1.0 - dot(pc, pc), 0.05))), kp);
+  nf = mix(nf, vec3<f32>(hc, sqrt(max(1.0 - dot(hc, hc), 0.05))), kh);
+  let skin = select(0.0, smoothstep(-0.012, -0.04, q.y), q.y < 0.0) * (1.0 - kp) * (1.0 - kh);
+  n = mix(nf, n, skin);
+  n = vec3<f32>(n.xy + (vec2<f32>(hash2(fc.xy), hash2(fc.xy + 31.0)) - 0.5) * 0.2 * (1.0 - skin), n.z);
   // its normal back to the screen's frame (x right, y up, z to the camera)
   let nn = normalize(vec3<f32>(n.x * cs - n.y * sn, n.x * sn + n.y * cs, n.z));
   // the key lamp is the sun's, low from the right; a cool fill from the left; the camera's eye
@@ -206,7 +217,8 @@ fn beetle(px: vec2<f32>, a: f32, belly: f32, sun: f32) -> vec4<f32> {
   // broken where the brush left its ridges, and the wood's brown showing at the planes' worn edges
   let brush = fbm(vec2<f32>(q.x * 5.0, q.y * 70.0));
   let wear = smoothstep(0.012, 0.0, fc.z) * smoothstep(0.0, 0.15, el.z + kp + kh);
-  let spec = (pow(max(dot(nn, hk), 0.0), 18.0) * (0.35 + 0.35 * lit) + pow(max(dot(nn, hf), 0.0), 12.0) * 0.12) * (0.55 + 0.9 * brush);
+  // (a satin varnish: broad and soft, not a mirror's glint)
+  let spec = (pow(max(dot(nn, hk), 0.0), 7.0) * (0.12 + 0.16 * lit) + pow(max(dot(nn, hf), 0.0), 6.0) * 0.06) * (0.4 + 1.1 * brush);
   var c = vec3<f32>(0.05, 0.04, 0.034) * (0.6 + diff) * (0.85 + 0.3 * brush);
   c = mix(c, vec3<f32>(0.34, 0.22, 0.13) * (0.5 + diff), wear * 0.55);
   c += vec3<f32>(1.0, 0.93, 0.82) * spec * (1.0 - groove);
