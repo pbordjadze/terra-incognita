@@ -66,6 +66,11 @@ Rebuild, never hand-edit.
 | Weavers' strobe | a film's line drawing blinking or wiped: each frame's ink in the tree and nest, frames where it drops by a fifth and comes back, or a third goes at once (the flashes check measures light and misses this) | `python3 tools/toys/weavers/strobe.py <film>... [--half left\|right]` | by hand, after a change to the pen or the sheets |
 | The Crossing's sitters | the Crossing's animals posed in a row close by on the river, side on, three-quarters, head on, to judge how they are painted | `bash tools/toys/crossing/sitters.sh <out-dir>` | by hand, for critics |
 | The Crossing's icon | `toys/crossing/icon.png`, a square of its painted canvas cut from a shot (the final icon is the owner's) | `python3 tools/toys/crossing/icon.py <shot.png> [left top size]` | The Crossing |
+| Cranes with a crowd | Cranes played among forty simulated people (`world::Crowd`, `toys/cranes/src/bin/crowd.rs`), filmed with its sound beside the same plan played alone, so the shared roost is seen and heard without a live line | `bash tools/toys/cranes/crowd.sh [out-dir]` (`CRANES_CROWD=<n>`, at most 64; `tools/toys/cranes/crowd.json`) | by hand, for critics |
+| Cranes' touch latency | how soon each touch of a plan shows on screen: its film against the same plan's film with no touches, the first frame that differs away from the finger mark | `python3 tools/toys/cranes/touch_latency.py <plan.json> <out with touches> <out without>` | by hand, after a change to touches |
+| Cranes' icon | `toys/cranes/icon.png`, a square of the reader's crane in the moonlit channel from the start plan's shot (the final icon is the owner's) | `python3 tools/toys/cranes/icon.py <shot.png>` | Cranes |
+| The Chorus's Earth | `toys/chorus/data/`: four months of the Earth in its own colours, the cities' lights, and where the wild birds sing (`sites.bin`), from the globe's own pictures | `python3 tools/toys/chorus/earth.py` | The Chorus |
+| The Chorus with a crowd | the Chorus played among strangers on the shared Earth (`toys/chorus/src/crowd.rs`), filmed with its sound | `bash tools/toys/chorus/crowd.sh <out-dir> [strangers]` | by hand, for critics |
 
 ## Delivery
 

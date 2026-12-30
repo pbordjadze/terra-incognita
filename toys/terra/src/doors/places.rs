@@ -24,6 +24,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
     all.extend(plains());
+    all.extend(dawns());
     all
 }
 
@@ -720,6 +721,32 @@ fn plains() -> Vec<Door> {
             tint: [0.70, 0.72, 0.34],
             degree: 5,
             open: rooms::open::<crossing::Crossing>,
+        },
+    ]
+}
+
+/// Dawn: cranes roosting on the Platte, and the chorus that runs round the Earth.
+fn dawns() -> Vec<Door> {
+    vec![
+        Door {
+            id: "cranes",
+            name: "Cranes",
+            place: "Rowe Sanctuary, Platte River, Nebraska",
+            line: "Half a million cranes, waiting for dawn.",
+            at: [cranes::PLACE.0, cranes::PLACE.1],
+            tint: [0.62, 0.70, 0.88],
+            degree: 3,
+            open: rooms::open::<cranes::Cranes>,
+        },
+        Door {
+            id: "chorus",
+            name: "The Chorus",
+            place: "Selborne, Hampshire, England",
+            line: "Birdsong, following the dawn round the Earth.",
+            at: [chorus::PLACE.0, chorus::PLACE.1],
+            tint: [0.98, 0.80, 0.46],
+            degree: 1,
+            open: rooms::open::<chorus::Chorus>,
         },
     ]
 }
