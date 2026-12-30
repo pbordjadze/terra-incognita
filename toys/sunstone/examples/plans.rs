@@ -312,7 +312,7 @@ fn main() {
         .collect();
     eprintln!("pass: {}", offs.join(", "));
     let pass = format!(
-        "{{\"_\": \"Pass the phone: a careful navigator (a sighting every few seconds, held close), then a careless one (seldom, a few degrees out), then no one at all; each landfall keeps the earlier ships off the coast, each with its sign on its sail, and the ship no one navigated is lost far from the cairn, heeled over in fog. Written by examples/plans.rs.\", \"size\": [1179, 2556], \"ppp\": 3, \"seconds\": {:.1}, \"fps\": 12, \"events\": [{ev}], \"shots\": [{{\"t\": 20.0, \"name\": \"careful\"}}, {shots}]}}\n",
+        "{{\"_\": \"Pass the phone: a careful navigator (a sighting every few seconds, held close), then a careless one (seldom, a few degrees out), then no one at all; each navigated landfall keeps the earlier ships off the coast where they landed, each with its sign on its sail; the round no one navigated ends with its grey ship alone, far from the cairn, sailing on with its wake behind it. Written by examples/plans.rs.\", \"size\": [1179, 2556], \"ppp\": 3, \"seconds\": {:.1}, \"fps\": 12, \"events\": [{ev}], \"shots\": [{{\"t\": 20.0, \"name\": \"careful\"}}, {shots}]}}\n",
         end + 0.5
     );
     std::fs::write(format!("{dir}/pass.json"), pass).expect("write pass.json");

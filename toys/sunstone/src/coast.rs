@@ -3,8 +3,9 @@
 //! Farewell where the coast ends on the left, and at the middle Hvarf, the landing at 61° N, a cairn of foil
 //! by three turf houses. Each player's ship lies off the coast where it met it, its sail marked with the
 //! player's sign; this round's comes in big, then sails down to its place. A ship that missed the coast
-//! (south past the cape, or out of the view's reach, or out of day) is lost: heeled over, its hull in fog,
-//! well clear of the cairn but inside the view, never at its edge.
+//! (south past the cape, or out of the view's reach, or out of day) is lost: upright and still sailing,
+//! away from the landing with its wake behind it, well clear of the cairn but inside the view. A round no
+//! one navigated shows its own grey ship alone, far off, so its ending never has a ship at the cairn.
 
 use crate::cut::{bar, ellipse, hash, Stand};
 use crate::deck::{self, card, foil, grey, paper, Scene, PAPER};
@@ -45,33 +46,29 @@ pub fn lay(stand: &mut Stand, eye: &Eye, v: &Voyage, s: &Scene, grow: f32, drop:
     if grow < 1.0 {
         return;
     }
+    // A round no one navigated shows its own ship alone, so its ending never has a ship at the cairn;
+    // a navigated round shows every player's pass where it landed, the better nearer the cairn.
+    let untouched = v.last == Some(PLAYERS);
     for m in v.marks.iter().flatten() {
+        if untouched != (m.who == PLAYERS) {
+            continue;
+        }
         let now = v.last == Some(m.who);
         let (at, len) = rest(eye, m);
-        if now {
+        let (p, len) = if now {
             // centre stage, big, then down to its place
             let mid = [w * 0.5, h * 0.8];
             let e = 1.0 - (1.0 - drop).powi(3);
-            let p = [mid[0] + (at[0] - mid[0]) * e, mid[1] + (at[1] - mid[1]) * e];
             let big = w * 0.5;
-            let heel = if lost(m) { 0.3 * e } else { 0.0 };
-            ship(stand, p, big + (len - big) * e, heel, m.who, eye.ppp);
-            if lost(m) && drop >= 1.0 {
-                fog(stand, at, len, 700.0);
-            }
+            let p = [mid[0] + (at[0] - mid[0]) * e, mid[1] + (at[1] - mid[1]) * e];
+            (p, big + (len - big) * e)
         } else {
-            ship(
-                stand,
-                at,
-                len,
-                if lost(m) { 0.3 } else { 0.0 },
-                m.who,
-                eye.ppp,
-            );
-            if lost(m) {
-                fog(stand, at, len, 720.0 + m.who as f32 * 9.0);
-            }
+            (at, len)
+        };
+        if lost(m) && (!now || drop >= 1.0) {
+            wake(stand, eye, at, len, m.who);
         }
+        ship(stand, p, len, 0.0, m.who, eye.ppp);
     }
 }
 
@@ -212,20 +209,26 @@ fn hvarf(stand: &mut Stand, eye: &Eye) {
     }
 }
 
-/// Torn grey strips of fog across a lost ship.
-fn fog(stand: &mut Stand, at: [f32; 2], len: f32, seed: f32) {
-    // across the hull and the sail's foot, so the sail and its ring still show above it
-    for k in 0..2 {
-        let y = at[1] - len * (0.24 - 0.2 * k as f32);
-        let half = len * (0.8 + 0.3 * k as f32);
-        let x = at[0] + len * 0.2 * (k as f32 - 1.0);
-        let pts = [
-            [x - half, y],
-            [x + half, y - len * 0.04],
-            [x + half, y + len * 0.05],
-            [x - half, y + len * 0.04],
+/// A lost ship's wake: two pale furrows trailing back toward the cairn, so it reads as a boat still
+/// sailing, away from the landing and out to sea, not as wreckage.
+fn wake(stand: &mut Stand, eye: &Eye, at: [f32; 2], len: f32, who: usize) {
+    let away = (at[0] - x_of(eye.size[0], 0.0, 0.95)).signum();
+    let stern = [at[0] - away * len * 0.5, at[1] - len * 0.06];
+    for k in 0..3 {
+        let f = k as f32;
+        let a = [stern[0] - away * len * 0.2 * f, stern[1] + len * 0.035 * f];
+        let b = [
+            a[0] - away * len * (0.7 - 0.15 * f),
+            a[1] + len * (0.07 + 0.03 * f),
         ];
-        stand.torn(&pts, pts[0], 0.0, grey(0.3, seed + k as f32), [0.0, -1.0]);
+        let t = (4.0 - 0.9 * f) * eye.ppp;
+        let tone = 0.85 - 0.17 * f;
+        stand.piece(
+            &bar(a, b, t),
+            a,
+            0.0,
+            grey(tone, 720.0 + who as f32 * 9.0 + f),
+        );
     }
 }
 

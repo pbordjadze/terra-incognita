@@ -53,7 +53,7 @@ What the toy rests on, what is measured and what is drawn. Every page below was 
   half a degree lands about 60 km from the landing, one who sights every fifteen within 3.5° about
   120 km, and a ship no one navigates about 870 km off, never nearer than about 390 km (`voyage.rs`'s
   test, 24 crossings each). A ship that ends more than 260 km up or down the coast from Hvarf, south of
-  Cape Farewell, or still at sea is drawn lost, in fog: every ship no one navigates is.
+  Cape Farewell, or still at sea is drawn lost, sailing on past the landing with its wake behind it: every ship no one navigates is, and a round no one navigated shows its ship alone.
 - **The landfall.** Hvarf's place is taken as Greenland's east coast at 61° N (where it was is argued;
   the paper names it the goal). Its cairn of foil and three turf houses are drawn, not a record of the
   place; the coast from the sea is a frieze of cut peaks before the inland ice, the cape on the left.
