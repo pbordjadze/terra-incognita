@@ -219,6 +219,8 @@ pub struct Organ {
     lp: [OnePole; 2],
     now: f32,
     seed: u32,
+    /// the hits taken from the toy, a buffer kept so the audio thread neither allocates nor frees one
+    inbox: Vec<Hit>,
 }
 
 impl Organ {
@@ -245,6 +247,7 @@ impl Organ {
             lp: [OnePole::default(); 2],
             now: 0.0,
             seed: 7,
+            inbox: Vec::with_capacity(64),
         }
     }
 
@@ -294,11 +297,16 @@ impl Organ {
     }
 
     fn take(&mut self) {
-        let hits: Vec<Hit> = match self.ears.hits.try_lock() {
-            Ok(mut h) => std::mem::take(&mut *h),
-            Err(_) => return,
-        };
-        for h in hits {
+        let mut hits = std::mem::take(&mut self.inbox);
+        match self.ears.hits.try_lock() {
+            // (swapped, not taken: the toy's list keeps a buffer to push into, and this one comes back)
+            Ok(mut h) => std::mem::swap(&mut *h, &mut hits),
+            Err(_) => {
+                self.inbox = hits;
+                return;
+            }
+        }
+        for h in hits.drain(..) {
             match h {
                 Hit::Thump { pan, vel } => {
                     let step = if pan < 0.0 { -5 } else { -2 };
@@ -367,6 +375,7 @@ impl Organ {
                 Hit::Wave => self.wave = 1.0,
             }
         }
+        self.inbox = hits;
     }
 
     /// The torch's keys: pressed when the finger goes down, let go when it lifts, and the chord pressed

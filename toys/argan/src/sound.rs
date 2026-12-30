@@ -10,6 +10,7 @@
 
 use std::f32::consts::TAU;
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 #[derive(Clone, Copy, Debug)]
@@ -75,8 +76,8 @@ impl Partial {
     #[inline]
     fn tick(&mut self) -> f32 {
         let re = (self.re * self.cos - self.im * self.sin) * self.decay;
-        self.im = (self.re * self.sin + self.im * self.cos) * self.decay;
-        self.re = re;
+        self.im = rest((self.re * self.sin + self.im * self.cos) * self.decay);
+        self.re = rest(re);
         self.im
     }
 }
@@ -123,8 +124,8 @@ impl Biquad {
     #[inline]
     fn run(&mut self, x: f32) -> f32 {
         let y = self.b[0] * x + self.z[0];
-        self.z[0] = self.b[1] * x - self.a[0] * y + self.z[1];
-        self.z[1] = self.b[2] * x - self.a[1] * y;
+        self.z[0] = rest(self.b[1] * x - self.a[0] * y + self.z[1]);
+        self.z[1] = rest(self.b[2] * x - self.a[1] * y);
         y
     }
 }
@@ -157,15 +158,15 @@ impl Room {
         let mut y = 0.0;
         for (i, (buf, pos, fb)) in self.combs.iter_mut().enumerate() {
             let out = buf[*pos];
-            self.damp[i] = out * 0.6 + self.damp[i] * 0.4;
-            buf[*pos] = x + self.damp[i] * *fb;
+            self.damp[i] = rest(out * 0.6 + self.damp[i] * 0.4);
+            buf[*pos] = rest(x + self.damp[i] * *fb);
             *pos = (*pos + 1) % buf.len();
             y += out;
         }
         for (buf, pos) in &mut self.alls {
             let b = buf[*pos];
             let o = -y + b;
-            buf[*pos] = y + b * 0.5;
+            buf[*pos] = rest(y + b * 0.5);
             *pos = (*pos + 1) % buf.len();
             y = o;
         }
@@ -332,7 +333,7 @@ impl Voice {
     /// The leaves: not a wash of noise but single leaves ticking against each other, many at first and
     /// fewer as the tree comes to rest; and a fallen fruit's thud, low and short.
     fn patter(&mut self, dt: f32) -> (f32, f32) {
-        self.rustle *= 1.0 - 2.2 * dt;
+        self.rustle = rest(self.rustle * (1.0 - 2.2 * dt));
         let chance = self.rustle * 40.0 * dt;
         let roll = 0.5 + 0.5 * self.noise();
         if roll < chance {
@@ -343,19 +344,20 @@ impl Voice {
         let hit = self.rustle_f[0].run(n * self.tick);
         // a dry leaf on a leaf is a soft tick, not a hiss: falling away fast above a kHz or two
         let k = (TAU * 1400.0 * dt).min(1.0);
-        self.soft[0] += (hit - self.soft[0]) * k;
-        self.soft[1] += (self.soft[0] - self.soft[1]) * k;
+        self.soft[0] = rest(self.soft[0] + (hit - self.soft[0]) * k);
+        self.soft[1] = rest(self.soft[1] + (self.soft[0] - self.soft[1]) * k);
         let leaves = self.soft[1] * 0.4;
-        self.tick *= 1.0 - dt / 0.008;
+        self.tick = rest(self.tick * (1.0 - dt / 0.008));
         let m = self.noise();
         let thud = self.rustle_f[1].run(m * self.thud) * 1.6;
-        self.thud *= 1.0 - dt / 0.03;
+        self.thud = rest(self.thud * (1.0 - dt / 0.03));
         (leaves, thud)
     }
 }
 
-impl Synth for Voice {
-    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
+impl Voice {
+    /// What the sample rate decides: the room's delays and the rustle's filters.
+    fn at_rate(&mut self, rate: f64) {
         if (self.rate - rate as f32).abs() > 1.0 {
             self.rate = rate as f32;
             self.room = Some(Room::new(self.rate));
@@ -364,6 +366,17 @@ impl Synth for Voice {
                 Biquad::bandpass(170.0, 1.4, self.rate),
             ];
         }
+    }
+}
+
+impl Synth for Voice {
+    fn prepare(&mut self, rate: f64) {
+        self.at_rate(rate);
+    }
+
+    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
+        // (told first by `prepare`, off the audio thread; here only if the rate moves mid-stream)
+        self.at_rate(rate);
         self.take_hits();
         let frames = out.len() / channels.max(1);
         let dt = 1.0 / self.rate;
@@ -375,7 +388,7 @@ impl Synth for Voice {
                 let note = &mut self.notes[k];
                 let mut s: f32 = note.parts[..note.len].iter_mut().map(|p| p.tick()).sum();
                 s += n * thump;
-                note.thump *= 0.985;
+                note.thump = rest(note.thump * 0.985);
                 note.age += dt;
                 l += s * (0.5 - 0.3 * note.pan);
                 r += s * (0.5 + 0.3 * note.pan);

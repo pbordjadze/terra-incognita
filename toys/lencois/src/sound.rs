@@ -457,15 +457,27 @@ impl Band {
     }
 }
 
-impl Synth for Band {
-    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
-        let rate = rate as f32;
+impl Band {
+    /// What the sample rate decides: the record's wear and the strings' delay lines.
+    fn at_rate(&mut self, rate: f32) {
         if self.record.is_none() || (self.rate - rate).abs() > 1.0 {
             self.rate = rate;
             self.record = Some(Record::new(rate));
             let most = (rate / 60.0) as usize + 2;
             self.strings = (0..STRINGS).map(|_| Pluck::new(most)).collect();
         }
+    }
+}
+
+impl Synth for Band {
+    fn prepare(&mut self, rate: f64) {
+        self.at_rate(rate as f32);
+    }
+
+    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
+        let rate = rate as f32;
+        // (told first by `prepare`, off the audio thread; here only if the rate moves mid-stream)
+        self.at_rate(rate);
         if let Ok(mut s) = self.shared.try_lock() {
             self.pending.append(&mut s.hits);
             self.wind = s.wind.get();

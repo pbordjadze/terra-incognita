@@ -10,6 +10,7 @@
 use std::f32::consts::TAU;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 /// What the picture tells the hall.
@@ -97,8 +98,8 @@ impl Biquad {
     #[inline]
     fn run(&mut self, x: f32) -> f32 {
         let y = self.b[0] * x + self.z[0];
-        self.z[0] = self.b[1] * x - self.a[0] * y + self.z[1];
-        self.z[1] = self.b[2] * x - self.a[1] * y;
+        self.z[0] = rest(self.b[1] * x - self.a[0] * y + self.z[1]);
+        self.z[1] = rest(self.b[2] * x - self.a[1] * y);
         y
     }
 }
@@ -128,8 +129,8 @@ impl Partial {
     #[inline]
     fn tick(&mut self) -> f32 {
         let re = (self.re * self.cos - self.im * self.sin) * self.decay;
-        self.im = (self.re * self.sin + self.im * self.cos) * self.decay;
-        self.re = re;
+        self.im = rest((self.re * self.sin + self.im * self.cos) * self.decay);
+        self.re = rest(re);
         self.im
     }
 }
@@ -199,8 +200,8 @@ impl Room {
             let line = &mut self.lines[k];
             let i = self.at[k];
             let out = line[i];
-            self.damp[k] = self.damp[k] * 0.4 + out * 0.6;
-            line[i] = x + self.damp[k] * 0.72;
+            self.damp[k] = rest(self.damp[k] * 0.4 + out * 0.6);
+            line[i] = rest(x + self.damp[k] * 0.72);
             self.at[k] = (i + 1) % line.len();
             y += out;
         }
@@ -367,10 +368,10 @@ impl Hall {
             d.gust_in = 0.6 + 0.9 * (0.5 + 0.5 * pick);
             d.gust_to = pick;
         }
-        d.gust += (d.gust_to - d.gust) * (dt / 0.4).min(1.0);
+        d.gust = rest(d.gust + (d.gust_to - d.gust) * (dt / 0.4).min(1.0));
         let blowing = (wind / 12.0).clamp(0.0, 1.0);
         let target = (wind / 45.0).clamp(0.0, 1.3) * 3.2 * (1.0 + 0.55 * d.gust * blowing);
-        d.turn += (target - d.turn) * (dt / 0.3).min(1.0);
+        d.turn = rest(d.turn + (target - d.turn) * (dt / 0.3).min(1.0));
         if d.retune_in == 0 {
             d.retune_in = 64;
             let f = 260.0 + 1250.0 * d.turn / 3.2;
@@ -387,7 +388,7 @@ impl Hall {
             d.slat -= d.slat.floor();
             d.scrape = 1.0;
         }
-        d.scrape *= (-dt / 0.014).exp();
+        d.scrape = rest(d.scrape * (-dt / 0.014).exp());
         let level = (d.turn / 3.2).powf(1.2);
         let rub = 0.2 + 0.8 * d.scrape;
         let n = self.noise();
@@ -397,7 +398,7 @@ impl Hall {
         let howl = ((wind - 8.0) / 30.0).clamp(0.0, 1.0) * (0.55 + 0.45 * d.gust);
         // the whistle climbs with the crank's speed and swoops with the gusts
         let to = 170.0 + 21.0 * wind * (1.0 + 0.1 * d.gust);
-        d.whistle += (to - d.whistle) * (dt / 0.12).min(1.0);
+        d.whistle = rest(d.whistle + (to - d.whistle) * (dt / 0.12).min(1.0));
         for (ph, k) in d.whistle_ph.iter_mut().zip([1.0, 1.335]) {
             *ph = (*ph + TAU * d.whistle * k * dt) % TAU;
         }
@@ -415,7 +416,7 @@ impl Hall {
             let n = self.noise();
             let ex = if self.block > 0.97 { n } else { 0.0 };
             y += (self.block_bp[0].run(ex) * 6.0 + self.block_bp[1].run(ex) * 3.0) * self.block;
-            self.block *= (-dt / 0.09).exp();
+            self.block = rest(self.block * (-dt / 0.09).exp());
         }
         if self.whistle > 1e-3 {
             // the slide whistle: a pipe's note sliding down as its plunger is drawn out
@@ -429,13 +430,25 @@ impl Hall {
     }
 }
 
-impl Synth for Hall {
-    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
+impl Hall {
+    /// What the sample rate decides: the hall's delays (and the notes, tuned to the old rate, go).
+    fn at_rate(&mut self, rate: f64) {
         if (self.rate - rate as f32).abs() > 1.0 {
             self.rate = rate as f32;
             self.room = Some(Room::new(self.rate));
             self.notes.clear();
         }
+    }
+}
+
+impl Synth for Hall {
+    fn prepare(&mut self, rate: f64) {
+        self.at_rate(rate);
+    }
+
+    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
+        // (told first by `prepare`, off the audio thread; here only if the rate moves mid-stream)
+        self.at_rate(rate);
         self.take_hits();
         let wind = f32::from_bits(self.sound.wind.load(Ordering::Relaxed));
         let dam = f32::from_bits(self.sound.dam.load(Ordering::Relaxed));
