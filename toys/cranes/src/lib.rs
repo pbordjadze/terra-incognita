@@ -549,7 +549,12 @@ impl Toy for Cranes {
             "Each March half a million sandhill cranes spend the night standing in the Platte's shallows, out of a coyote's reach.",
             "A call is answered by its mate, then its neighbours. Dancing catches. At dawn they go up in waves.",
             "The rules are above.",
-            "Yours is the nearest. Tap to call; hold to dance, or at dawn to fly. A crane with a ring round its feet is someone else with this open; theirs and yours answer each other's calls.",
+            // (only a build with the world open says others are in the roost too)
+            if toy_kit::together::WORLD {
+                "Yours is the nearest. Tap to call; hold to dance, or at dawn to fly. A crane with a ring round its feet is someone else with this open; theirs and yours answer each other's calls."
+            } else {
+                "Yours is the nearest. Tap to call; hold to dance, or at dawn to fly."
+            },
         ]))
     }
 
