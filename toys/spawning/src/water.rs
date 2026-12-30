@@ -102,8 +102,9 @@ pub struct Water {
     /// The rules: the reef's own fish fill up; an egg needs another colony's sperm.
     pub fill_up: bool,
     pub cross: bool,
-    /// the dawn: the larvae leave the surface (`dawn`)
+    /// the dawn: the larvae leave the surface (`dawn`), and the seconds since they began to
     pub settling: bool,
+    dawn_t: f32,
     /// Where bundles opened this step (across), at most `BROKE` of them, for the dye's milk.
     pub broke_at: Vec<f32>,
     /// Eggs fertilised this step: where (x, y) and whose egg met whose sperm, at most `MET` of them.
@@ -159,6 +160,7 @@ impl Water {
             fill_up: true,
             cross: true,
             settling: false,
+            dawn_t: 0.0,
             broke_at: Vec::with_capacity(BROKE),
             met: Vec::with_capacity(MET),
         }
@@ -199,6 +201,7 @@ impl Water {
             *s = Rng::new(seed ^ ((i as u64 + 1) << 24));
         }
         self.steps = 0;
+        self.dawn_t = 0.0;
         self.sperm = [[0.0; BINS]; ROWS];
         self.larvae = [0; ROWS];
         for f in &mut self.fish {
@@ -468,13 +471,20 @@ impl Water {
 
     /// The dawn: the larvae swim down toward the reef to settle, and the eggs no sperm found thin away.
     pub fn dawn(&mut self, dt: f32) {
+        self.dawn_t += dt;
         for d in self.drops.iter_mut() {
             match d.kind {
                 Kind::Embryo => {
-                    let h = (d.phase * 7.13).sin() * 0.5 + 0.5;
-                    d.y += dt * (0.05 + 0.12 * h * h);
-                    d.x += (d.age * 1.1 + d.phase * 3.0).sin() * 0.03 * dt;
+                    // (each leaves in its own time, at its own pace and slant, so the falling larvae
+                    // thin out as a cloud: a shared start or slowest pace would draw a ruled edge)
+                    let key = d.phase.to_bits() as u64 ^ (d.from as u64) << 40;
                     d.age += dt;
+                    d.x += (d.age * 1.1 + d.phase * 3.0).sin() * 0.03 * dt;
+                    if self.dawn_t < 2.0 * hash(key, 1) {
+                        continue;
+                    }
+                    d.y += dt * (0.07 + 0.1 * hash(key, 2));
+                    d.x += (hash(key, 3) - 0.5) * 0.06 * dt;
                     // (each comes to rest somewhere on the reef, from the far reef's top to the bed)
                     let x = d.x.clamp(0.0, 1.0);
                     let depth = (d.phase * 3.71).sin() * 0.5 + 0.5;
