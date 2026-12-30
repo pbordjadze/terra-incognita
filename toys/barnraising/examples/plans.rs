@@ -247,7 +247,7 @@ fn switches() {
 fn leaving() {
     let mut sim = Sim::new();
     let join = 1.0;
-    let leave = 22.0;
+    let leave = 21.0;
     let player = |seat: u8, late: f64, anchor: &'static str, from: f64| Player {
         seat,
         late,

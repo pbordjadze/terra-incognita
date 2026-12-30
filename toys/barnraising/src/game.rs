@@ -32,11 +32,13 @@ pub const NONE: u8 = 255;
 pub const SEATS: usize = 8;
 
 /// Seconds to carry a bent's timbers out and lay them, and to plumb and brace a standing one.
-pub const LAY: f64 = 1.8;
-const PLUMB: f64 = 1.6;
+pub const LAY: f64 = 1.3;
+const PLUMB: f64 = 1.2;
+/// When in the plumbing the brace is nailed.
+pub const BRACE: f64 = 0.7;
 const PLATES: f64 = 4.5;
 pub const PHOTO: f64 = 6.5;
-const DINNER: f64 = 6.0;
+const DINNER: f64 = 4.5;
 /// Past this in the day the neighbours lend every side their hands.
 pub const LATE: f64 = 140.0;
 /// Where a day opens: the second bent part way up.
@@ -563,7 +565,7 @@ impl Game {
                 }
             }
             Stage::Plumb => {
-                if self.since >= 1.1 && !self.braced {
+                if self.since >= BRACE && !self.braced {
                     self.braced = true;
                     self.ev(Ev::Brace);
                 }

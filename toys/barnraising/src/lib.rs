@@ -18,6 +18,7 @@
 
 pub mod draw;
 pub mod figures;
+pub mod finale;
 pub mod frame;
 pub mod game;
 pub mod net;

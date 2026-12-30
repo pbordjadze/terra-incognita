@@ -5,7 +5,7 @@ use crate::figures::{Body, Dress};
 use crate::frame::{self, YARD};
 use crate::game::{self, side_of, Stage, BENTS};
 use crate::play::Crew;
-use crate::scene::{man, pt, slot_u, Look, ARRIVE, DEPART};
+use crate::scene::{man, pt, slot_u, Look, ARRIVE, DEPART, LINGER};
 use crate::sheet::{dye, Ink, Sheet, V3};
 
 /// The yard: the tables (laid for dinner from the first), the women at them, children, the neighbours'
@@ -177,6 +177,12 @@ fn friend(sh: &mut Sheet, look: &Look, c: &Crew) {
             if a >= DEPART as f32 {
                 return;
             }
+            // first their goodbye at their places (`scene::LINGER`), then back up the deck
+            let a = a - LINGER as f32;
+            if a < 0.0 {
+                buggy(sh, park, -1.0, 0.0, 1.0);
+                return;
+            }
             let walk = 1.0 - (a / 3.6).min(1.0);
             let drive = 1.0 - ((a - 3.6) / 3.4).clamp(0.0, 1.0);
             (drive, walk, true)
@@ -206,7 +212,9 @@ fn crew_walk(sh: &mut Sheet, look: &Look, c: &Crew, _park: V3, walk: f32, gone: 
     for j in 0..3 {
         let k = (walk - j as f32 * 0.07).clamp(0.0, 1.0);
         let p = frame_lerp(ramp, to, k);
-        let d = Dress::man(u32::from(c.seat) * 3 + j).dyed(dye(c.seat));
+        // the colourist leaves a crew that has gone undyed
+        let d = Dress::man(u32::from(c.seat) * 3 + j);
+        let d = if gone { d } else { d.dyed(dye(c.seat)) };
         let feet = [p[0] + (j as f32 - 1.0) * 0.55, p[1], p[2] + j as f32 * 0.5];
         // hats raised on getting there, and on going
         let hail = if gone { k > 0.75 } else { k > 0.85 };

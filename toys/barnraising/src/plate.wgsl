@@ -43,7 +43,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   dy += textureSample(tex, samp, uv + reg - vec2<f32>(0.0, br.y)).gb * 0.15;
   let dye = (dy - vec2<f32>(0.5, 0.5)) * 2.0;
   // the brush's strokes in the wash
-  let streak = 0.75 + 0.25 * sin(px.x * 0.11 / ppp + px.y * 0.05 / ppp + slot);
+  let streak = 0.82 + 0.18 * sin(px.x * 0.11 / ppp + px.y * 0.05 / ppp + slot);
 
   var x = clamp(s.r, 0.0, 1.0);
   // the collodion's own marks: where the pour ran thick at one edge, its ripples
@@ -77,12 +77,14 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let dark = vec3<f32>(0.055, 0.04, 0.03);
   let light = vec3<f32>(1.0, 0.955, 0.86);
   var col = mix(dark, light, tone);
-  // the dye: Prussian blue to gamboge on one axis, madder to verdigris on the other, over the light parts
-  let mult = vec3<f32>(1.0, 1.0, 1.0)
-    + dye.x * vec3<f32>(-0.62, -0.25, 0.42)
-    + dye.y * vec3<f32>(0.42, -0.42, -0.25);
+  // the dye: aniline laid on the glass, a filter in the beam (Prussian blue or gamboge on one axis, madder or
+  // verdigris on the other), deep where the brush laid it thick, over the light parts
+  let dk = clamp(abs(dye) * 2.2, vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 1.0));
+  let fx = select(vec3<f32>(0.98, 0.72, 0.14), vec3<f32>(0.1, 0.27, 0.8), dye.x > 0.0);
+  let fy = select(vec3<f32>(0.18, 0.64, 0.48), vec3<f32>(0.88, 0.13, 0.13), dye.y > 0.0);
+  let filt = mix(vec3<f32>(1.0, 1.0, 1.0), fx, dk.x) * mix(vec3<f32>(1.0, 1.0, 1.0), fy, dk.y);
   let wash = smoothstep(0.08, 0.45, tone) * streak;
-  col = col * mix(vec3<f32>(1.0, 1.0, 1.0), clamp(mult, vec3<f32>(0.0), vec3<f32>(1.4)), wash);
+  col = col * mix(vec3<f32>(1.0, 1.0, 1.0), filt, wash);
   // the light falls off to the edges; dusk dims the day
   let fall = 1.0 - 0.3 * e;
   col *= fall;

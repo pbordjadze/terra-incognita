@@ -118,6 +118,15 @@ impl Cam {
         }
     }
 
+    /// The stand carried in among a crew, on its side of the deck (`hand` -1 the left), lower, `back`
+    /// metres before the bent at `z`: the plate made once the bent is high enough to stand under.
+    pub fn near(w: f32, h: f32, z: f32, hand: f32, back: f32) -> Cam {
+        let mut c = Cam::facing(w, h, z);
+        c.pos = [2.1 * hand, 2.1, (z - back).max(DECK_NEAR + 0.4)];
+        c.yaw = (-3.0 * hand).to_radians();
+        c
+    }
+
     /// The camera's own frame: right, up, forward.
     fn axes(&self) -> (V3, V3, V3) {
         let (sy, cy) = self.yaw.sin_cos();
