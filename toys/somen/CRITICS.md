@@ -26,3 +26,27 @@ tones, cracked across, mossed; the woods brushed as crowns of foliage lit on the
 guest's mouthful of the asker's bundle shows on the asker's face (brows, sweat, a dropped bowl) with a soft
 falling pair of notes; a bundle that didn't feed them ends in the same droop. 5: the rules cut to 46 words:
 "hurry each bundle past the others, slow it for the raised bowl. Pass the phone on."
+
+## Round 2 · 2026-12-30 ET · build 7c5a638 · critic: a fresh subagent started by the batch's thread
+First: a grey gorge and falls, four round-headed diners along a slanted trough, a bowl going up with rays in
+the first second; a white bundle slides down and the asker slurps with eyes squeezed shut, lovely at once |
+Weakest: the result, its look still round 1's | Goal readable: more than before (the raised bowl says "this
+one", the slurp "got it", bowls stack on a bench; the pill gone) | Untouched about 4 bowls, played 5 (read
+from still 4) | Sound: plucked notes on events, a low bed, balanced, mean −19.7 dB | Ship: no
+Ranked fixes: 1 an untouched round visibly poor (an empty tray, noodles piled in the tub), a good round's
+tray tall; 2 a grab by the wrong diner a loss (the asker drooping), not seen in the frames; 3 Masaoka's
+way: soft painted tones and warm figures, not flat capsules; the trough still a pipe on sawhorses; 4
+polish: the bowls in the scene, not a strip along the bottom edge; 5 polish: the credit "black-and-white
+cels painted in colour" makes you reread.
+Maker's answer: 1, the count first: the untouched plan's round did stack 0 (its tray an empty board, too
+thin to see). Still 4 was mislaid: each half was one moment, untouched then played, so the critic's left
+half held the played round's tray of five. Now a finished tray is shown larger in the middle with the
+bowls it could have held drawn faint in chalk; the tub heaps a whole round's let-through noodles over its
+rim, down the staves and onto the boards; and once the tray is counted all four guests bow for a good
+round or slump under a little rain cloud for a poor one (the tray shown a second longer for it). 2: an
+asker who loses their bundle, to another's chopsticks or to the tub, slumps (shoulders down, head hung)
+under the same cloud, for longer. 3: every cel's ink a warm dark, thinner, its shadow tone run into the
+body over a third of its radius; the guests' forearms come bare out of full hanging kimono sleeves.
+The trough left as it is this round. 4: the bench strip gone; the trays stand on the terrace's boards in
+front of the stands, a little in and out of line, each with its shadow. 5: "soft grey cels, as in Kumo
+to Chūrippu".
