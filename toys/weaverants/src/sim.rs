@@ -479,6 +479,8 @@ impl Nest {
                             colony + w
                         }
                     }
+                    // alone, the hand's ant pulls at least as the colony's do: a touch can only help
+                    Who::Hand => a.want.max(colony),
                     _ => a.want,
                 };
                 let want = if raining { 0.0 } else { want };
@@ -727,10 +729,8 @@ mod trying_wins {
             n.want(Who::Hand, 1.0);
         })
         .expect("pulling finishes");
-        assert!(
-            once <= idle + 1.0,
-            "a touch never slows it ({once} vs {idle})"
-        );
+        println!("alone: idle {idle:.1} s, touch once {once:.1} s, pulling {pull:.1} s to a seam");
+        assert!(once < idle, "a touch never slows it ({once} vs {idle})");
         assert!(
             pull < 0.5 * idle,
             "pulling is far quicker ({pull} vs {idle})"
@@ -742,6 +742,7 @@ mod trying_wins {
         assert!(woven(8, 3, |_, _| {}).is_none(), "phones doing nothing");
         let hold = woven(8, 3, |n, _| pads(n, 3, 0.4)).expect("holding");
         let pull = woven(8, 3, |n, _| pads(n, 3, 1.0)).expect("pulling");
+        println!("three phones: idle never, holding {hold:.1} s, pulling {pull:.1} s to a seam");
         assert!(pull < 0.7 * hold, "{pull} vs {hold}");
         // phones left on a table don't stop the ones that try
         assert!(woven(8, 8, |n, _| pads(n, 3, 1.0)).is_some());

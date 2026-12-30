@@ -18,13 +18,17 @@ TOY="$ROOT/toys/weaverants"
 CHECK="${CARGO_TARGET_DIR:-$ROOT/toys/target}/release/weaverants-check"
 mkdir -p "$WORK" "$EV"
 cd "$TOY"
-for p in start room; do
-  rm -rf "${WORK:?}/$p"
-  "$CHECK" play "plans/$p.json" "$WORK/$p" | grep -E "loudness|worst|FAIL" || true
-done
+play() {
+  rm -rf "${WORK:?}/$1"
+  "$CHECK" play "plans/$1.json" "$WORK/$1" | grep -E "loudness|worst|FAIL" || true
+}
+# one plan's raw frames at a time: the room's alone are several GB
+play start
 bash "$ROOT/tools/toys/film.sh" "$WORK/start" plans/start.json >/dev/null
 # kept small: the film tool's encode, again at a lower rate
 ffmpeg -loglevel error -y -i "$WORK/start/film.mp4" -c:v libx264 -crf 30 -preset slow -pix_fmt yuv420p -c:a aac "$EV/alone.mp4"
+rm -rf "$WORK/start/film"
+play room
 R="$WORK/room"
 (cd "$ROOT/toys" && PADSOUND="$WORK/pad1.wav" cargo test -q --release -p weaverants padsound -- --ignored >/dev/null)
 # the screen at 1440 wide, each pad at the screen's height beside it, played at the films' 16 frames a second
@@ -39,5 +43,5 @@ done
 python3 "$ROOT/tools/kit/shell_text.py" "$R/pad1" >/dev/null || true
 PAD="$R/pad1/pulling.shell.png"; [ -f "$PAD" ] || PAD="$R/pad1/pulling.png"
 ffmpeg -loglevel error -y -i "$PAD" -vf "scale=iw/2:-2" "$EV/pad.png"
-rm -rf "$WORK/start/film" "$R/film" "$R"/pad*/film
+rm -rf "$R/film" "$R"/pad*/film
 ls -l "$EV"
