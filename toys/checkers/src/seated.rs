@@ -1,7 +1,9 @@
 //! Who sits at each end of the table, and whose turn it is: the lamp over the table lights the end of the
 //! side to move (the press cuts the grain there wide, so that end prints mostly paper), and at a game's end
 //! the winner's end stays lit and the loser's goes dark. The toy's player sits at each end the toy plays,
-//! reaching out with his right hand to take and carry his cap; a person taking his side sends him off.
+//! reaching out with the hand on his cap's side to take and carry it, leaning in for a far one; a person
+//! taking his side sends him off. A game over, once the winner's caps are counted, the players lean across
+//! and shake hands over the board's middle.
 
 use crate::figure::Pose;
 use crate::game::board::Side;
@@ -84,7 +86,9 @@ fn reach(tb: &Table, side: Side, lay: &Layout, t: f64) -> ([f64; 2], f64, bool) 
         .map(|sh| sh.mv)
         .or(tb.pending)
         .or(tb.game.played.last().copied());
-    let left = cap.is_some_and(|m| mine(side, Layout::square_b(m.from()))[0] < 0.0);
+    // (at a game's end, the right hand, to shake on it)
+    let left = tb.game.end.is_none()
+        && cap.is_some_and(|m| mine(side, Layout::square_b(m.from()))[0] < 0.0);
     let r = if left { l } else { r };
     let (hand, lift) = reach_with(tb, side, lay, t, r);
     (hand, lift, left)
@@ -105,7 +109,7 @@ fn reach_with(tb: &Table, side: Side, lay: &Layout, t: f64, r: [f64; 2]) -> ([f6
         return (behind(mine(side, p)), 0.4 + 0.6 * lift);
     }
     if tb.game.end.is_some() {
-        return (r, 0.0);
+        return shake(tb, side, t, r);
     }
     let to_move = tb.game.pos.to_move == side;
     if to_move {
@@ -128,6 +132,30 @@ fn reach_with(tb: &Table, side: Side, lay: &Layout, t: f64, r: [f64; 2]) -> ([f6
     (r, 0.0)
 }
 
+/// Seconds after a game's end that the players reach across to shake hands on it (once the winner's caps
+/// are counted out), and how long the reach takes.
+pub const SHAKE: f64 = 2.7;
+const SHAKE_REACH: f64 = 0.6;
+
+/// A game over: the right hand out across the board's middle to the other player's, pumped twice, held.
+fn shake(tb: &Table, side: Side, t: f64, r: [f64; 2]) -> ([f64; 2], f64) {
+    let e = tb.ended_for(t) - SHAKE;
+    let f = ease(e / SHAKE_REACH);
+    if f <= 0.0 {
+        return (r, 0.0);
+    }
+    let held = (e - SHAKE_REACH).max(0.0);
+    let pump = if held < 0.9 {
+        0.16 * (held * std::f64::consts::TAU / 0.45).sin()
+    } else {
+        0.0
+    };
+    // the two hands clasped over the board's middle, moving together
+    let m = mine(side, [0.08, 0.13]);
+    let meet = [m[0] + pump, m[1]];
+    (lerp(r, meet, f), 0.25 * f)
+}
+
 /// The toy's players, each at the end the toy plays (or getting up from it, or sitting back down).
 pub fn players(tb: &Table, c: &mut Cutter, t: f64) {
     let lay = c.lay;
@@ -148,8 +176,10 @@ pub fn players(tb: &Table, c: &mut Cutter, t: f64) {
         } else {
             (r, 0.0, false)
         };
-        // leaning in as far as his reach needs
-        let lean = ((r[1] - hand[1]) / 7.0).clamp(0.0, 1.0) * 1.3 * s;
+        // leaning in as far as his reach needs: an arm's length of about three squares (his size), his
+        // shoulders over the board's edge at the most
+        let most = (at[1] - 4.35).clamp(0.0, 1.5 * s);
+        let lean = ((r[1] - hand[1]) - 2.2 * s).clamp(0.0, most);
         let away = (1.0 - here) * 3.4 * s;
         // he reaches with the hand on the cap's side
         let other = if left_reaches { r } else { l };

@@ -298,8 +298,8 @@ impl Toy for Checkers {
         Some(info::Rules::lines(&[
             "Pool checkers as Vine City in Atlanta plays it, with soda caps. The lamp lights whose turn it is.",
             "Men step forward and jump either way; a jump must be taken, to its end. A man on the far row is crowned with a second cap; kings fly.",
-            "Lift a cap at your end to play the man in the hat. Tap his soda bottles: the more, the better he plays.",
-            "The rules are above: turn off the last two and it is straight checkers.",
+            "Lift a cap at your end and you play that side against the man in the hat. Tap his soda bottles: the more bottles, the stronger he plays.",
+            "Each game ends with a handshake across the board. The rules are above: switch off Flying kings and Men jump back for straight checkers.",
         ]))
     }
 

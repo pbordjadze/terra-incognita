@@ -142,7 +142,10 @@ As built, the long way:
   standing in ink with its folds gouged, a felt hat with its brim cleared, hands cleared to the paper with
   the fingers' gaps left standing. He reaches with the hand on the cap's side, carries the cap, and goes
   back to rest; his soda bottles stand at his right. A person who takes his side sends him off the sheet;
-  when the side is left alone he sits back down.
+  when the side is left alone he sits back down. He leans in over the board for a far cap (his shoulders up
+  to its edge), and once the winner's caps are counted the two players lean across and shake hands over the
+  board's middle (a person's opponent offers his hand): the end of a game as a thing done at the table, not
+  a sign. (The handshake is the toy's, the courtesy every club game begins and ends with; not from a source.)
 - **The printing.** Twelve prints a second (four with Reduce Motion), each pulled anew: the block laid a
   little differently on the paper (the register, up to about a point and a half), the edges never quite where
   the cut was (hand burnishing), a brayer's faint bands and starved specks (salt), on a new sheet of cream

@@ -121,10 +121,12 @@ impl Cutter<'_> {
         ];
         let wrist = [hand[0] - u[0] * 0.2 * s, hand[1] - u[1] * 0.2 * s];
         let w = (0.36 + 0.04 * lift) * s;
-        for (a, b) in [(sh, elbow), (elbow, wrist)] {
+        // the upper arm fuller in its sleeve than the forearm
+        let parts = [(sh, elbow, w * 1.25), (elbow, wrist, w)];
+        for (a, b, w) in parts {
             self.line(a, b, w + 0.11, CUT);
         }
-        for (a, b) in [(sh, elbow), (elbow, wrist)] {
+        for (a, b, w) in parts {
             self.line(a, b, w, INK);
         }
         // the sleeve's folds: short cuts across it, closer at the elbow

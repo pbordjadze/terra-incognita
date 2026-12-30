@@ -69,7 +69,7 @@ pub const REACH: f64 = 0.32;
 /// A person's side left this long on its turn goes back to the toy.
 pub const IDLE: f64 = 45.0;
 /// A game the toy finished alone stands this long before the next.
-const REST: f64 = 5.0;
+const REST: f64 = 5.6;
 
 /// A move being played out.
 #[derive(Clone, Debug)]
