@@ -85,3 +85,39 @@ Fixed, weakest first:
 Left: the tail still leaves the frame at the left; the far bank comes in only on a run that gets past
 6.5 m, so the scripted go (which sinks earlier) doesn't show it (a perfect run does, checked by a scratch
 plan).
+
+## Round 3, a fresh critic (Dec 30, 2026): ship yes after one must-fix (the last round)
+
+The verdict: round 2's fixes landed (the cut-paper crown in place of the star, the scene travelling with
+its tallied stakes, the red flag, the misses reading, the words). Must: the lower 40% of every frame,
+empty water over mud, is dead space; and the playtest bots (mash, steady tapper, holder, swiper) all
+ended a go within about a second at a median 0.1 m: too harsh for a newcomer. Polish: the air pocket a
+white pill; an orange-yellow chip in the splash read as a stray foot; the far bank shown near the end;
+the hiss bed's top; "Young and light enough" doesn't say what it changes; the strip hung like a pinned
+panel over empty sky.
+
+Fixed, the musts first:
+1. **A first go carries** (`run.rs`): over the first 2.5 m (`GRACE`) the weight comes on from about half,
+   the pocket's window is wider (0.62 s at the bank, tightening to 0.22 s at the far one) and a foot
+   tapped twice is taken for the other, so one thumb on one spot still runs; past it the rules are the
+   old ones. A slap alone gives a fifth of a stroke's lift, so a mash carries the forgiving metres and
+   then runs out. A foot caught now costs support and the streak, not the go: the next foot strokes in
+   full (before, one late step made the next a slap and sank a newcomer). Tests: a steady three taps a
+   second, alternating, crosses; eight a second on one spot and three a second on one spot both pass
+   2 m and then sink before 4; one late step in a good run is survived. A scratch run of random-side
+   taps at 0.3 to 0.5 s carried a median 2.7 m over about 12 s (was 0.1 m and 1 s).
+2. **The water is alive** (`deep.rs`): a school of fish of silver card flicks through the middle water,
+   and an American crocodile (the park's rivers have them; SOURCES) lies on the bed, keeping pace under
+   and behind the lizard; when the lizard goes under, it rises behind it, jaws open, snaps them shut on
+   the water the tail has just left and sinks back: the miss is a near miss, not a meal.
+3. Polish: the pocket is a curved cavity, narrow at its neck, swelling down and back, closing from the
+   neck (its gold rim the same shape); the sweet step tosses a round gold drop with a glint instead of a
+   sliver; the far bank's trees come in over the last 5 m (was 3.5); the creek's bed under two poles at
+   500 Hz; the switch is "Light enough for the water".
+4. The scripted go now runs past 5 m and sinks at 25 s, then a tap starts the next from the bank; the
+   film and four stills (hit, pocket, sink, restart) are re-rendered at half size.
+
+Left: the strip still hangs on its threads (it is the crossing's map and the score; the sky between it
+and the trees is now a narrow band, not the ~30% it was). The tail still leaves the frame at the left.
+The crocodile's snap has no sound of its own (the sound answers the player's steps; a bigger mix change
+on the last round was not worth the risk). This is the third round: done.
