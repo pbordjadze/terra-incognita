@@ -192,8 +192,14 @@ impl Toy for Bridge {
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
         // the crowd has been on a while when it opens: the figure on the card already part drawn (its
         // last seconds are painted in the first frame), as much of the model as fits in 12 ms a slice
-        let start = toy_kit::wall_clock();
-        while self.prerun > 0 && toy_kit::wall_clock() - start < 0.012 {
+        // timed on the work clock (the wall's stands still within a web frame); none in the headless check,
+        // which runs it all at once so its frames come out the same on every machine
+        let start = toy_kit::work_clock();
+        let within = || match (start, toy_kit::work_clock()) {
+            (Some(s), Some(now)) => now - s < 0.012,
+            _ => true,
+        };
+        while self.prerun > 0 && within() {
             self.run_before();
         }
         let painter = self.painter.ready();

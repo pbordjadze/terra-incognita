@@ -1,0 +1,3 @@
+{ "_": "Swipes across the sky: a gust leans every stalk, the rain slants, and the seeds of the flowers gone over blow across the plain.", "size": [1179, 2556], "ppp": 3, "seconds": 10, "fps": 30, "strict_taps": true,
+  "events": [ { "t": 1.0, "drag": ["sky", "sky right"], "for": 0.4 }, { "t": 2.0, "drag": ["sky", "sky right"], "for": 0.3 }, { "t": 3.0, "drag": ["sky", "sky right"], "for": 0.3 } ],
+  "shots": [0.9, 1.6, 2.6, 4.0, 7.0, 10.0], "audio": true }

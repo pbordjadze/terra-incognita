@@ -3,22 +3,27 @@ name: Toys
 # The toys (toys/README.md). Terra is the only toy app: a toy it holds is built as Terra (ci_plan.py), and a toy
 # it doesn't hold is checked on Linux but never built for the phone.
 #   plan    which toys this push touches (tools/toys/ci_plan.py).
-#   check   Linux, a toy at a time: built, tested, every plan in toys/<toy>/plans played headless on Mesa's
+#   check   Linux, a toy at a time: built, tested, its plans in toys/<toy>/plans played headless on Mesa's
 #           software Vulkan; the shots, films (MP4 and contact sheet) and sound are the `<toy>-check`
-#           artifact: look at them. Terra's ~60 plans are dealt across several jobs (ci_plan.py SHARDS), each
-#           playing and flash-checking its share, the first also testing and running the monkeys; its
-#           artifacts are `terra-check-<n>`.
+#           artifact: look at them. Terra's plans (one a toy, and more) are dealt across a job for every ten
+#           (ci_plan.py PLANS_A_JOB), each playing and flash-checking its share, the first also testing and running
+#           the monkeys; its artifacts are `terra-check-<n>`. On a branch that changed only toys Terra holds,
+#           Terra plays its own plans and those toys', not every toy's (ci_plan.py terra_focus).
 #   ipa     macOS (the five runners are shared with every app): Terra's IPA only, on main when Terra or a
 #           toy it holds changed, on a branch when the commit's first line says `[toys-ipa terra]` (or
 #           a toy it holds); then opened in the iOS Simulator with Metal's validation on
 #           (tools/toys/sim_launch.sh), failing if it closes. On main it is released as `terra-build-<n>` (the five newest kept);
 #           on a branch it is the `terra-ipa` artifact.
+#   tour    Linux, on main once Terra is checked (or by hand, or a commit saying `[tour]`): a long session, every toy
+#           opened from its light and left, twice round, failing when the second lap holds more memory than the
+#           first (toys/terra/src/bin/frame_times.rs); its table is the `terra-tour` artifact.
 #   publish on main after a release: the SideStore source regenerated with every app (ci/sidestore_publish.sh).
 #   apk     Linux, whenever Terra is checked: Terra for Android (toys/android/build.sh: the Rust library for arm64 and
 #           the emulator's x86_64, the Kotlin frame, Gradle), opened in an emulator (tools/toys/android_launch.sh),
 #           failing if it closes; the APK and what the emulator showed are the `terra-apk` artifact.
 #   web     Linux, once Terra is checked: Terra for the web (tools/toys/web_build.sh), every toy opened in it in
-#           Chromium (tools/toys/web_open_check.cjs: failing if one never opens there); on main then pushed to the
+#           Chromium (tools/toys/web_open_check.cjs: failing if one never opens there), and the toys the change touched
+#           played there on WebGPU and WebGL2 (tools/toys/web_play_check.cjs); on main then pushed to the
 #           `web` branch, which the owner's site serves at an unlisted path. CI owns that branch.
 
 on:
@@ -84,17 +89,25 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
-      # this job's share of the plans (all of them unless the toy is dealt across jobs), and whether it is the
-      # first, which also tests and runs the launch check and the monkeys
+      # which of its toy's jobs this is (the first also tests and runs the launch check and the monkeys), and the
+      # plans it plays, by name, as ci_plan.py dealt them
       SHARD: ${{ matrix.shard }}
       OF: ${{ matrix.of }}
+      DEALT: ${{ matrix.plans }}
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - name: Rust (the version rust-toolchain.toml names)
         run: bash ci/rust.sh
+      # one cache for every toy's check: it holds only the crates.io dependencies (rust-cache leaves the workspace's
+      # own crates out), which are the same for every toy and Terra's are all of them; one a toy (243 MB each, 15 GB for
+      # 62 toys, Dec 2026) is past the repository's 10 GB, so they evicted each other and half the jobs built cold. Written by Terra's
+      # first job on main, read by every job on every branch.
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: toys, key: '${{ matrix.toy }}' }
+        with:
+          workspaces: toys
+          shared-key: toy-check
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.toy == 'terra' && matrix.shard == 1 }}
       - name: Software Vulkan, ffmpeg and the data
         run: |
           # (a fresh runner's own apt-daily / unattended-upgrades can hold the package lock for half an hour,
@@ -133,8 +146,8 @@ jobs:
         env: { KIT_TAP_CHECK: '1' }
         run: |
           mkdir -p build/out
-          # this job's share: every OF-th plan from the SHARD-th (all of them when OF is 1)
-          printf '%s\n' ${{ matrix.toy }}/plans/*.json | awk -v s="$SHARD" -v n="$OF" '(NR - 1) % n == s - 1' > build/plans.txt
+          # this job's share, as ci_plan.py dealt them (every OF-th plan from the SHARD-th of those this push plays)
+          for n in $DEALT; do echo "${{ matrix.toy }}/plans/$n.json"; done > build/plans.txt
           mapfile -t PLANS < build/plans.txt
           test "${#PLANS[@]}" -gt 0
           for p in "${PLANS[@]}"; do
@@ -160,8 +173,8 @@ jobs:
         # a seeded stream of everything a reader and a phone can do; fails on a panic, a NaN, a slow open or
         # warming slice, a slow or spiky frame, or memory that keeps growing (the budget: check_chaos.rs, and a
         # toy's own in its toy.json under "perf", with its reason); then one seed with the rarer things too
-        # (--deep: windows down to a point and a desktop's, junk saves, ten fingers, 120 Hz), held to the
-        # invariants only
+        # (--deep: windows down to a point and a desktop's, junk saves, ten fingers, a clock stepped back,
+        # 120 Hz), held to the invariants only
         run: |
           # it gates Terra and the toys it holds (what ships); a toy it doesn't hold is only reported
           mkdir -p build/out/chaos build/out/chaos-deep
@@ -177,22 +190,72 @@ jobs:
         working-directory: toys
         shell: bash
         # the sound pulled as a phone's audio thread pulls it while the monkey plays, then left quiet; fails on a
-        # NaN, a sample past full scale, a block slower than it lasts, or a quiet stuck in subnormal numbers
+        # NaN, a sample past full scale, a block slower than it lasts, a quiet stuck in subnormal numbers, or the
+        # sound asking the heap on its own thread
         run: |
           T=${{ matrix.toy }}
-          if cargo run -q --release -p "$T" --bin "$T-check" -- listen --seeds 1,2 --seconds 20 --quiet 10 | tee build/out/listen.log; then exit 0; fi
+          # (and once at 44.1 kHz, a browser's and many a headset's rate: Strokkur's sound read past its delay line
+          # there, Dec 2026, and never at 48)
+          ok=true
+          cargo run -q --release -p "$T" --bin "$T-check" -- listen --seeds 1,2 --seconds 20 --quiet 10 | tee build/out/listen.log || ok=false
+          cargo run -q --release -p "$T" --bin "$T-check" -- listen --seeds 3 --seconds 20 --quiet 10 --rate 44100 | tee build/out/listen-44k.log || ok=false
+          # (and Terra with the device's rate moved mid-stream, as an iPhone's route change moves it: Terra prepares
+          # the open toy for the new rate on its own thread, never on the audio thread; terra mixer.rs)
+          if [ "$T" = terra ]; then
+            cargo run -q --release -p "$T" --bin "$T-check" -- listen --seeds 5 --seconds 20 --quiet 10 --move 44100 | tee build/out/listen-move.log || ok=false
+          fi
+          if $ok; then exit 0; fi
           if [ "$T" = terra ] || grep -q "path = \"../$T\"" terra/Cargo.toml; then exit 1; fi
-          echo "::warning::the listening monkey failed $T, which Terra doesn't hold (reported, not gated): build/out/listen.log"
+          echo "::warning::the listening monkey failed $T, which Terra doesn't hold (reported, not gated): build/out/listen.log, listen-44k.log"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: '${{ matrix.toy }}-check${{ matrix.part }}', path: toys/build/out, if-no-files-found: error }
+
+  tour:
+    needs: [plan, check]
+    # on main (and by hand, or a commit saying [tour]): a long session's memory, which no one toy's check sees
+    if: ${{ !cancelled() && contains(fromJSON(needs.plan.outputs.check), 'terra') && needs.check.result == 'success' && (github.ref_name == 'main' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[tour]')) }}
+    name: Terra's long session (every toy opened and left, twice)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Rust (the version rust-toolchain.toml names)
+        run: bash ci/rust.sh
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: toys, shared-key: toy-check, save-if: false }
+      - name: Software Vulkan and the data
+        run: |
+          sudo systemctl stop apt-daily.timer apt-daily-upgrade.timer apt-daily.service apt-daily-upgrade.service unattended-upgrades 2> /dev/null || true
+          APT=(-o DPkg::Lock::Timeout=240 -o Acquire::http::Timeout=30 -o Acquire::Retries=3)
+          for i in 1 2; do
+            timeout 300 sudo apt-get update -qq "${APT[@]}" || true
+            timeout 600 sudo apt-get install -y -qq --no-install-recommends "${APT[@]}" mesa-vulkan-drivers > /dev/null && break
+            echo "::warning::apt attempt $i for the Vulkan driver failed or timed out"; sleep 10
+          done
+          ls /usr/share/vulkan/icd.d/lvp_icd*.json > /dev/null
+          python3 tools/toys/assets.py terra --link
+      - name: Every toy, twice round (terra-frame-times --laps 2)
+        working-directory: toys
+        # Terra opens each toy it holds from its light, plays it, leaves it, and puts its card away, then again;
+        # fails when the second lap ends holding more GPU or heap memory than the first (a toy left behind and
+        # not let go: on a phone, a session that grows until the system closes the app). A quarter-size screen:
+        # the memory is what is judged, and lavapipe's drawing of the Earth between toys is most of the time.
+        run: |
+          mkdir -p build/out
+          cargo build -q --release -p terra --bin terra-frame-times
+          ./target/release/terra-frame-times --ppp 0.5 --seconds 1 --laps 2 --draw-every 4 | tee build/out/tour.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: terra-tour, path: toys/build/out, if-no-files-found: warn }
 
   web:
     needs: [plan, check]
     if: ${{ !cancelled() && contains(fromJSON(needs.plan.outputs.check), 'terra') && needs.check.result == 'success' }}
     name: Terra for the web
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: write
     # one push of main at a time (a branch runs its own); a newer one waiting replaces an older one waiting
@@ -212,10 +275,42 @@ jobs:
         # a toy whose warming never ends in a browser (Victoria, Dec 2026) is caught here, before it goes live
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          # (Playwright's own apt-get update fails on any source that fails: on Dec 15 packages.microsoft.com
+          # answered 403 and main's web went unpublished. This job needs nothing from Microsoft's source, so
+          # it goes; the browser's packages are tried twice)
+          grep -lr packages.microsoft.com /etc/apt/sources.list.d/ 2> /dev/null | xargs -r sudo rm -f
+          for i in 1 2; do
+            "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium && break
+            [ "$i" = 2 ] && exit 1
+            echo "::warning::installing Chromium and its packages failed (attempt $i)"; sleep 20
+          done
           (python3 -m http.server -d build/web 8765 > /dev/null 2>&1 &)
           for _ in $(seq 50); do curl -sf -o /dev/null http://127.0.0.1:8765/ && break; sleep 0.2; done
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" xvfb-run -a node tools/toys/web_open_check.cjs http://127.0.0.1:8765/ --seconds 240
+      - name: The changed toys, played in a browser (WebGPU, then WebGL2)
+        # what the change touched (or a sample, for Terra, the kit or the page), played as a reader plays: taps,
+        # drags, fingers lifted out of order, every switch, resizes, hidden and shown, back and opened again
+        # (tools/toys/web_play_check.cjs). Fails on a panic, a shader Chrome refuses though naga took it
+        # (Monarchs, Dec 2026), a switch that won't hold, a toy that draws nothing or won't go back; on WebGL2
+        # a toy Terra refuses out loud passes.
+        env:
+          CHECK: ${{ needs.plan.outputs.check }}
+        run: |
+          CRATES=$(python3 -c 'import json, os; print(",".join(json.loads(os.environ["CHECK"])))')
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
+          ok=true
+          xvfb-run -a node tools/toys/web_play_check.cjs http://127.0.0.1:8765/ --crates "$CRATES" || ok=false
+          xvfb-run -a node tools/toys/web_play_check.cjs http://127.0.0.1:8765/ --crates "$CRATES" --webgl || ok=false
+          $ok
+      - name: The keyboard turns and zooms the Earth
+        # (tools/toys/web_keys_check.cjs: the arrows, + and -, a card up put away first)
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" xvfb-run -a node tools/toys/web_keys_check.cjs http://127.0.0.1:8765/
+      - name: The reader's text size reaches the page and the card
+        # (tools/toys/web_text_check.cjs: the browser's text at 16, 24 and 40px, capped at the kit's 1.7)
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" xvfb-run -a node tools/toys/web_text_check.cjs http://127.0.0.1:8765/
+      - name: A link to no toy starts the page; Back with the sheet open closes only the sheet
+        # (tools/toys/web_back_check.cjs: `#%`, a cut escape and an unknown id; Back, then Back to the Earth)
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" xvfb-run -a node tools/toys/web_back_check.cjs http://127.0.0.1:8765/
       - name: Push the web branch
         if: ${{ github.ref_name == 'main' }}
         env:
@@ -283,7 +378,9 @@ jobs:
         working-directory: toys
         run: |
           # the budget's test makes a device (Mesa's software Vulkan, as the check jobs)
-          sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers > /dev/null
+          # (an update that fails on a third-party source, as Microsoft's 403 on Dec 15, still leaves Ubuntu's)
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq mesa-vulkan-drivers > /dev/null
           cargo build -p toy-kit --no-default-features
           cargo test -q -p toy-kit --no-default-features
           cargo check -p toy-kit --no-default-features --features web --target wasm32-unknown-unknown
