@@ -1,0 +1,23 @@
+[package]
+name = "seaorgan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Sea Organ (a working title): the Morske orgulje in Zadar, 35 stopped flue pipes under marble steps, blown by the sea. Drawn as Zagreb Film's reduced animation was made, flat painted cels over painted backgrounds, after Dusan Vukotic's Surogat (1961)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "seaorgan-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
