@@ -21,6 +21,7 @@ pub mod scene;
 pub mod sea;
 pub mod ships;
 pub mod sound;
+pub mod touch;
 pub mod towers;
 
 use camera::Camera;
@@ -55,6 +56,9 @@ pub struct Lighthouses {
     world: World,
     camera: Camera,
     stand: Stand,
+    touches: touch::Touches,
+    /// The host's clock at the last update (the fingers' events are on it).
+    now: f64,
     sound: sound::Sound,
     fingers: Vec<Finger>,
     at: Layout,
@@ -243,6 +247,8 @@ impl Toy for Lighthouses {
             world,
             camera: Camera::new(&ctx.gpu),
             stand: Stand::new(ctx.ppp as f32),
+            touches: touch::Touches::new(),
+            now: 0.0,
             sound: sound::Sound::default(),
             fingers: Vec::with_capacity(FINGERS),
             at: Self::layout(ctx),
@@ -280,7 +286,10 @@ impl Toy for Lighthouses {
                 if self.fingers.len() >= FINGERS || self.fingers.iter().any(|f| f.id == e.id) {
                     return;
                 }
-                let light = self.light_at([e.x as f32 * k, e.y as f32 * k]);
+                let q = [e.x as f32 * k, e.y as f32 * k];
+                let light = self.light_at(q);
+                self.touches.down(e.id, q, light, e.t);
+                self.laid = None;
                 self.fingers.push(Finger {
                     id: e.id,
                     light,
@@ -288,8 +297,13 @@ impl Toy for Lighthouses {
                     winding: false,
                 });
             }
-            Phase::Move => {}
+            Phase::Move => {
+                self.touches
+                    .moved(e.id, [e.x as f32 * k, e.y as f32 * k], e.t);
+            }
             Phase::Up | Phase::Cancel => {
+                self.touches.up(e.id, e.t);
+                self.laid = None;
                 let Some(i) = self.fingers.iter().position(|f| f.id == e.id) else {
                     return;
                 };
@@ -308,6 +322,8 @@ impl Toy for Lighthouses {
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         let dt = dt.clamp(0.0, 0.1);
         self.t += dt;
+        self.now = t;
+        self.touches.age(t);
         self.at = Self::layout(ctx);
         for k in 0..self.fingers.len() {
             let f = &self.fingers[k];
@@ -334,6 +350,7 @@ impl Toy for Lighthouses {
             self.laid = Some(d);
             let shot = Shot::new(&self.world, self.at, d, self.view());
             shot.lay(&mut self.stand);
+            self.touches.lay(&shot, &mut self.stand, self.now);
             self.camera.load(&ctx.gpu, &self.stand);
         }
         self.camera

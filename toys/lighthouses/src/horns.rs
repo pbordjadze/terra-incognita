@@ -1,7 +1,8 @@
 //! The horns, seen: each tower's horn is a trumpet of black paper on its gallery. Each blast throws one
 //! thick curved strip of paper out of its mouth, so a tower's pattern is seen there (Ar-Men's three, La
 //! Vieille's two and one); a sounding lays one ring on the sea, spreading from the tower's foot, a few
-//! thick pieces torn from the same paper: Ar-Men's in five short snips, La Vieille's in three long arcs.
+//! short thick pieces torn from the same paper, never longer than a boat: Ar-Men's five, La Vieille's
+//! three, each piece a little longer.
 //! The paper is the colour of whoever keeps that light (rust for La Vieille's keeper, blue for Ar-Men's,
 //! the pale paper of a light that keeps itself), muted as gouache is. A ring tears thinner as it goes
 //! and is gone in about two seconds.
@@ -14,6 +15,9 @@ use crate::sea::{AR_MEN, AT, LIGHTS};
 /// How a tower's ring is cut: pieces round it, and how much of each slot a piece fills when new.
 const PIECES: [usize; LIGHTS] = [5, 3];
 const FILL: [f32; LIGHTS] = [0.5, 0.78];
+/// The longest a piece is along its ring, and how thick it is at the least (plane units; points).
+const LONGEST: [f32; LIGHTS] = [0.07, 0.1];
+const THINNEST: f32 = 4.0;
 /// How long a ring is seen on the sea (seconds; it is still heard as far as it carries).
 const SEEN: f32 = 2.2;
 /// Corners along a piece's arc.
@@ -104,7 +108,7 @@ impl Shot<'_> {
             let i = r.light.min(LIGHTS - 1);
             let [x, d] = AT[i];
             let rgb = self.strips(i);
-            let width = (0.011 + 0.011 * r.power) * left.powf(0.5);
+            let width = (0.016 + 0.012 * r.power) * left.powf(0.5);
             let n = PIECES[i];
             let fill = FILL[i] * (0.35 + 0.65 * left);
             let seed = hash(r.born, i as f32) * 50.0;
@@ -116,10 +120,16 @@ impl Shot<'_> {
                 }
                 let slot = std::f32::consts::TAU / n as f32;
                 let a0 = slot * (kf + (hash(seed + kf, 1.0) - 0.5) * 0.3);
-                let span = slot * fill * (0.8 + 0.4 * hash(seed + kf, 2.0));
+                let span = (slot * fill * (0.8 + 0.4 * hash(seed + kf, 2.0)))
+                    .min(LONGEST[i] * (0.8 + 0.4 * hash(seed + kf, 4.0)) / rad);
                 // as thick on the stand near as far: a strip cut to one width, lying in perspective
                 let mid = d + rad * (a0 + span * 0.5).sin() / 1.6;
-                let width = width * at.s(d) / at.s(mid);
+                // and never cut thinner than a few points, however far it lies
+                // (half a width a side; where a strip runs across, its width lies along the depth,
+                // squeezed by 1.6 and by the perspective's 5 s² eye-heights a unit)
+                let s = at.s(mid);
+                let least = at.pt(THINNEST) * 0.5 * 1.6 / ((at.base - at.hy) * 5.0 * s * s);
+                let width = (width * at.s(d) / at.s(mid)).max(least);
                 pts.clear();
                 for j in 0..=ARC {
                     let a = a0 + span * j as f32 / ARC as f32;

@@ -1,11 +1,12 @@
-//! The fog: each bank is a few wisps of thin paper torn by hand and laid low over the sea, not one sheet
-//! but five strips of their own lengths and heights, standing one before another through the bank's
-//! depth, leaving gaps, some lying on the water and some lifted off it with their under edge torn too,
-//! one or two torn half through. Each drifts a little on its own as the bank goes by on the wind. A torn
+//! The fog: each bank is a scatter of thin paper wisps torn by hand and laid low over the sea, as the
+//! dawn's are: not a sheet nor a ridge but seven short strips of their own lengths, each about as tall as
+//! a boat, flat along the top with a torn ragged edge, standing one before another through the bank's
+//! depth with gaps between them, some lying on the water and some lifted off it with their under edge
+//! torn too, one or two torn right through. Each drifts on its own as the bank goes by on the wind. A torn
 //! edge shows the paper's white core as a ragged fringe, so each wisp is laid over a hair larger piece of
 //! the core's colour. The paper is opaque, as paper is: what stands behind a wisp is hidden below its top,
-//! and what stands above it (a tower's lantern) is seen. A bank is as tall as it is thick; at dawn it
-//! thins and sinks into the sea.
+//! and what stands above it (a tower's lantern) is seen. A thicker bank has its wisps a little taller,
+//! never a wall; at dawn it thins and sinks into the sea.
 
 use crate::cut::{hash, mix, Look, Stand};
 use crate::scene::Shot;
@@ -14,7 +15,7 @@ use crate::sea::{Bank, AT, LIGHTS};
 /// Corners along a wisp's torn top.
 const TORN: usize = 20;
 /// Wisps a bank.
-pub const WISPS: usize = 5;
+pub const WISPS: usize = 7;
 /// Where a bank's back and front wisps stand, in from its far edge (radii nearer than its middle).
 const BACK: f32 = 0.1;
 const FRONT: f32 = 0.85;
@@ -41,17 +42,19 @@ impl Wisp {
         let kf = k as f32;
         let h = |n: f32| hash(seed + 11.0 * kf, n);
         // each drifts a little on its own, slowly (the bank's place is the keeper's, and so is its clock)
-        let drift = 0.08 * (t * 0.06 + seed + 1.7 * kf).sin();
+        let drift = 0.16 * (t * (0.04 + 0.05 * h(8.0)) + seed + 1.7 * kf).sin();
+        // spread across the bank in their own lanes, so two never lie end to end as one band
+        let lane = (kf + 0.5) / WISPS as f32 * 2.0 - 1.0;
         Wisp {
-            mid: (h(1.0) * 2.0 - 1.0) * 0.55 + drift,
-            half: 0.35 + 0.4 * h(2.0),
-            tall: (0.16 + 0.2 * h(3.0)) * (1.0 - 0.2 * kf / WISPS as f32),
-            lift: if h(4.0) > 0.4 {
-                0.3 + 0.9 * h(5.0)
+            mid: (lane * 0.8 + (h(1.0) - 0.5) * 0.35).clamp(-1.0, 1.0) + drift,
+            half: 0.15 + 0.17 * h(2.0),
+            tall: (0.18 + 0.2 * h(3.0)) * (1.0 - 0.2 * kf / WISPS as f32),
+            lift: if h(4.0) > 0.35 {
+                0.5 + 1.6 * h(5.0)
             } else {
                 0.0
             },
-            tear: if h(6.0) > 0.65 {
+            tear: if h(6.0) > 0.6 {
                 0.25 + 0.5 * h(7.0)
             } else {
                 -1.0
@@ -66,7 +69,7 @@ impl Shot<'_> {
         let Some(b) = self.w.banks.get(i) else {
             return;
         };
-        let tall = 0.3 * b.thick.min(1.6);
+        let tall = 0.1 * b.thick.clamp(0.0, 1.6).sqrt();
         if tall < 0.02 {
             return;
         }
@@ -83,7 +86,7 @@ impl Shot<'_> {
             let c = mix(
                 p.at(night, dawn),
                 [0.42, 0.44, 0.5],
-                pale * (1.0 - p.day) * 0.6,
+                pale * (1.0 - p.day) * 0.3,
             );
             mix(c, [0.6, 0.52, 0.4], warm.min(0.4))
         };
@@ -110,7 +113,7 @@ impl Shot<'_> {
     ) {
         let at = &self.at;
         let seed = b.seed + 17.0 * k;
-        let rag = at.pt(2.4);
+        let rag = at.pt(1.1);
         let high = tall * w.tall;
         let lift = high * w.lift;
         let (x0, len) = (b.x + b.rx * w.mid, b.rx * w.half);
@@ -121,12 +124,12 @@ impl Shot<'_> {
             let f = j as f32 / TORN as f32;
             let x = x0 + len * (2.0 * f - 1.0);
             // a long low strip tapering to torn ends, its top rolling in a few low lumps
-            let end = (f.min(1.0 - f) / 0.3).clamp(0.0, 1.0);
-            let hump = (end * end * (3.0 - 2.0 * end)).powf(0.8);
+            let end = (f.min(1.0 - f) / 0.32).clamp(0.0, 1.0);
+            let hump = (end * end * (3.0 - 2.0 * end)).powf(0.6);
             let roll = f * std::f32::consts::TAU * (1.5 + hash(seed, 1.0)) + roll0;
-            let lump = 0.8 + 0.14 * roll.sin() + 0.06 * (roll * 2.7).sin();
+            let lump = 0.88 + 0.07 * roll.sin() + 0.05 * (roll * 2.7).sin();
             let notch = if w.tear > 0.0 {
-                1.0 - 0.8 * (-((f - w.tear) / 0.05).powi(2)).exp()
+                1.0 - (-((f - w.tear) / 0.04).powi(2)).exp()
             } else {
                 1.0
             };
@@ -136,7 +139,7 @@ impl Shot<'_> {
             pts.push(c);
             // the under edge: on the water, or torn too where the wisp is lifted off it
             let down = if lift > 0.0 {
-                (lift - high * 0.45 * hump).max(0.0)
+                (lift - high * 0.45 * hump * notch).max(0.0)
             } else {
                 -0.01
             };
@@ -149,7 +152,7 @@ impl Shot<'_> {
         pts.extend(lows.into_iter().rev());
         let o = at.px(x0, d, lift);
         // the white core of the torn edge, showing a little above the wisp's top
-        let core_lift = at.pt(1.8);
+        let core_lift = at.pt(1.2);
         let fringe: Vec<[f32; 2]> = pts
             .iter()
             .enumerate()

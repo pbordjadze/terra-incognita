@@ -37,6 +37,8 @@ const BRIGHT: [f32; 2] = [1300.0, 3400.0];
 /// (La Vieille's narrow reed has less in it, so it is given more.)
 const HORN_GAIN: [f32; 2] = [0.82, 1.45];
 const BARK: f32 = 0.6;
+/// Your own horn, sounded by your tap, stands well clear of the surf (about 5 dB over a horn heard).
+const NEAR: f32 = 1.8;
 const DUCK: f32 = 0.88;
 const PANS: [f32; 2] = [-0.55, 0.5];
 
@@ -109,6 +111,8 @@ struct Horn {
     t: f32,
     on: bool,
     power: f32,
+    /// How much louder than a horn heard from afar: the keeper's own, under the hand.
+    near: f32,
     phase: f32,
     tone: OnePole,
 }
@@ -192,12 +196,13 @@ impl Track {
                 };
                 self.note(0.0, f, 0.0, 0.22, p);
             }
-            Event::Blast { light, power, .. } => {
+            Event::Blast { light, power, mine } => {
                 if let Some(h) = self.horns.get_mut(light) {
                     *h = Horn {
                         t: 0.0,
                         on: true,
                         power: power.clamp(0.55, 1.0),
+                        near: if mine { NEAR } else { 1.0 },
                         phase: h.phase,
                         tone: h.tone,
                     };
@@ -371,8 +376,9 @@ impl Synth for Track {
                     loud += self.horns[k].power;
                 }
                 let (hl, hr) = pan(PANS[k]);
-                l += h * hl * HORN_GAIN[k];
-                r += h * hr * HORN_GAIN[k];
+                let g = HORN_GAIN[k] * self.horns[k].near;
+                l += h * hl * g;
+                r += h * hr * g;
             }
             self.duck +=
                 ((loud.min(1.0) * DUCK) - self.duck) * (if loud > 0.0 { 40.0 } else { 3.0 }) * dt;
