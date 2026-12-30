@@ -229,32 +229,80 @@ pub fn smoke(pen: &mut Pen, n: &NestLook) {
     }
 }
 
-/// The comb drawn out, then laid on the stub for the bird: honey dripping off it in beads of resin.
+/// How much of the wax the bird has eaten (0..1), from how long the nest has been open: it comes down
+/// to the wax a moment after the cut and takes it bite by bite.
+pub fn eaten(age: f64) -> (f64, f64) {
+    let bites = ((age - 2.4) * 1.4).max(0.0);
+    let n = bites.floor();
+    ((n * 0.08).min(0.4), bites - n)
+}
+
+/// The comb drawn out, then laid for the bird on a leaf on the stub below the hole, just ahead of where it
+/// perches: a big slab of wax, its
+/// cells catching the lamps, honey dripping off it, bitten smaller and squashed at each bite.
 pub fn comb(pen: &mut Pen, n: &NestLook) {
     let Some(age) = n.open else {
         return;
     };
-    // the wax, left for the bird on a stub of branch: a big slab of comb, its cells catching the lamps
     let w = n.wax;
     pen.rod(
-        [w[0] - 0.95, w[1] - 0.24],
-        [w[0] + 0.3, w[1] - 0.16],
-        0.06,
+        [w[0] - 0.95, w[1] - 0.26],
+        [w[0] + 1.25, w[1] - 0.2],
+        0.07,
         Mat::Combed,
         911,
         [0.36, 0.25, 0.18, 1.0],
     );
+    // the leaf it is laid on, pressed flat and veined with a knife
+    let lay = (age / 0.6).min(1.0);
     pen.put(
-        [w[0], w[1] - 0.02],
-        [0.3, 0.13],
+        [w[0] + 0.72, w[1] - 0.12],
+        [0.62 * lay, 0.2 * lay],
+        -0.06,
+        Shape::Leaf,
+        Mat::Sleek,
+        912,
+        [0.3, 0.5, 0.2, 1.0],
+        [0.48, 0.62, 0.26, 0.8],
+    );
+    let (gone, bite) = eaten(age);
+    let squash = if gone > 0.0 && bite < 0.25 {
+        1.0 - 0.3 * (std::f64::consts::PI * bite / 0.25).sin()
+    } else {
+        1.0
+    };
+    let hw = 0.44 * (1.0 - gone);
+    pen.put(
+        [w[0] + 1.18 - hw, w[1] - 0.17 + 0.19 * squash],
+        [hw / squash.sqrt(), 0.19 * squash],
         -0.05,
         Shape::Box,
         Mat::Cells,
         910,
         WAX,
-        [0.9, 0.64, 0.2, (0.04 * pen.v.s) as f32],
+        [0.9, 0.64, 0.2, (0.05 * pen.v.s) as f32],
     );
-    drips(pen, [w[0] + 0.05, w[1] - 0.09], age, 2);
+    drips(pen, [w[0] + 0.8, w[1] - 0.12], age, 3);
+    // a crumb of wax flicked off at each bite
+    if gone > 0.0 && bite < 0.5 {
+        for i in 0..3u32 {
+            let fi = i as f64;
+            let p = [
+                w[0] + 1.18 - 2.0 * hw + 0.6 * bite * (fi - 0.8),
+                w[1] + 0.1 + 0.5 * bite - 2.0 * bite * bite * fi,
+            ];
+            pen.put(
+                p,
+                [0.04, 0.03],
+                fi,
+                Shape::Shard,
+                Mat::Cells,
+                913 + i,
+                WAX,
+                [0.0; 4],
+            );
+        }
+    }
 }
 
 pub fn drips(pen: &mut Pen, from: [f64; 2], age: f64, n: u32) {

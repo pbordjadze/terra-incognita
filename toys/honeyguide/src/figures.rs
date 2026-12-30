@@ -24,10 +24,6 @@ pub const SEATS: [([f32; 4], [f32; 4]); 8] = [
     ([0.62, 0.66, 0.7, 1.0], [0.2, 0.3, 0.6, 1.0]),
 ];
 
-pub fn seat_colour(seat: u8) -> [f32; 4] {
-    SEATS[(seat as usize) % SEATS.len()].0
-}
-
 const SKIN: [f32; 4] = [0.45, 0.28, 0.19, 1.0];
 const SKIN_DARK: [f32; 4] = [0.32, 0.19, 0.13, 1.0];
 const EYE: [f32; 4] = [0.95, 0.93, 0.88, 1.0];
@@ -277,6 +273,7 @@ fn torso(pen: &mut Pen, l: &Look, xfb: [f64; 3], head: [f64; 2], a: f32) {
         alpha(ground, a),
         [print[0], print[1], print[2], 0.09 * pen.v.s as f32],
     );
+    crate::marks::hunter(pen, x, f, bob, l.seat, a);
     pen.rod(
         [x + f * 0.03, 1.42 + bob],
         [head[0], head[1] - 0.1],
@@ -399,33 +396,6 @@ fn honey_pot(pen: &mut Pen, hand: [f64; 2], f: f64, combs: u8, a: f32) {
         alpha([0.68, 0.36, 0.2, 1.0], a),
         [0.0; 4],
     );
-}
-
-/// A call rolls out of his mouth as a strand of clay in his colour, a zigzag for the trill and a loop
-/// for the grunt, and is drawn back in.
-pub fn call_mark(pen: &mut Pen, h: &Hunter, anim: &Anim, seat: u8, face: f64, t: f64) {
-    let age = t - anim.call_t;
-    if !(0.0..1.1).contains(&age) {
-        return;
-    }
-    let out = (age / 0.35).min(1.0) * (1.0 - ((age - 0.7) / 0.4).clamp(0.0, 1.0));
-    let mouth = [h.x + face * 0.22, 1.6];
-    let len = 1.4 * out;
-    let turns = 9;
-    let col = seat_colour(seat);
-    let mut prev = mouth;
-    for i in 1..=turns * 2 {
-        let u = i as f64 / (turns * 2) as f64;
-        // the trill's coil, then the grunt's one wide loop at the end
-        let amp = if u > 0.8 { 0.2 } else { 0.07 + 0.04 * u };
-        let side = if i % 2 == 0 { 1.0 } else { -1.0 };
-        let p = [
-            mouth[0] + face * len * u,
-            mouth[1] + 0.05 * u + side * amp * out,
-        ];
-        pen.rod(prev, p, 0.03, Mat::Coil, 60 + i as u32, col);
-        prev = p;
-    }
 }
 
 /// The bird, as drawn this frame.
@@ -601,11 +571,24 @@ pub fn bird(pen: &mut Pen, p: &Perch) {
     };
     let tilt = if flying { 0.0 } else { 0.45 - 0.9 * peck };
     let bob = if chat { 0.03 * (p.t * 30.0).sin() } else { 0.0 };
+    // clay squashes: down on each peck at the wax, and as it lands on a new tree
+    let landed = p.clock - (p.b.t0 + p.b.dur);
+    let land = if (0.0..0.35).contains(&landed) {
+        (PI * landed / 0.35).sin()
+    } else {
+        0.0
+    };
+    let sq = 1.0 - 0.16 * peck - 0.22 * land;
+    let st = 1.0 + 0.1 * peck + 0.14 * land;
     let tf = |lx: f64, ly: f64| -> [f64; 2] {
         let (s, c) = (tilt * f).sin_cos();
-        let x = f * lx;
+        let x = f * lx * st;
+        let ly = ly * sq;
         [at[0] + c * x - s * ly, at[1] + bob + s * x + c * ly]
     };
+    if (0.0..1.4).contains(&landed) && p.b.here {
+        shaken(pen, at, landed, p.b.tree as u32);
+    }
     let rot = -tilt * f;
     tail(pen, &tf, rot, f, chat || flying, flying);
     let flap = if flying {
@@ -660,32 +643,30 @@ pub fn bird(pen: &mut Pen, p: &Perch) {
         } else {
             [at[0], at[1] - 0.14]
         };
-        let sway = 0.05 * (p.t * 2.3).sin();
-        // a friend's bird wears their colour: a streamer of clay at its leg and a collar
-        let col = seat_colour(seat);
-        let mid = [leg[0] - f * 0.05 + sway, leg[1] - 0.16];
-        pen.rod(leg, mid, 0.026, Mat::Rolled, 95, col);
-        pen.rod(
-            mid,
-            [mid[0] - f * 0.06 - sway, mid[1] - 0.16],
-            0.022,
-            Mat::Rolled,
-            96,
-            col,
-        );
-        pen.put(
-            tf(0.11, 0.035),
-            [0.03, 0.07],
-            rot,
-            Shape::Ellipse,
-            Mat::Rolled,
-            97,
-            col,
-            [0.0; 4],
-        );
+        crate::marks::bird(pen, &tf, rot, f, leg, seat, p.t);
     }
     if p.t - p.anim.chat_t < 0.5 {
         flecks(pen, bill, f, p.t - p.anim.chat_t);
+    }
+}
+
+/// Leaves knocked loose as the bird lands, see-sawing down from the perch.
+fn shaken(pen: &mut Pen, at: [f64; 2], age: f64, seed: u32) {
+    for i in 0..3u32 {
+        let fi = i as f64;
+        let k = crate::hunt::mix(seed.wrapping_mul(31).wrapping_add(i)) as f64 / u32::MAX as f64;
+        let x = at[0] + (fi - 1.0) * 0.35 + 0.3 * (age * 3.0 + fi).sin();
+        let y = at[1] - 0.15 - age * (1.1 + 0.5 * k);
+        pen.put(
+            [x, y],
+            [0.13, 0.05],
+            (age * 4.0 + fi * 2.0).sin() * 0.9,
+            Shape::Leaf,
+            Mat::Sleek,
+            105 + i,
+            [0.36 + 0.2 * k as f32, 0.5, 0.2, 1.0],
+            [0.5, 0.3, 0.15, 0.8],
+        );
     }
 }
 
@@ -710,16 +691,6 @@ fn flecks(pen: &mut Pen, from: [f64; 2], f: f64, age: f64) {
     }
 }
 
-/// A streamer of a friend's colour, fallen from a bird that has gone, settling to the floor.
-pub fn thread(pen: &mut Pen, at: [f64; 2], age: f64, seat_col: [f32; 4]) {
-    let fall = (age * age * 4.0).min(at[1].max(0.0));
-    let y = at[1] - fall;
-    let sway = 0.15 * (age * 5.0).sin() * (1.0 - (age / 3.0).min(1.0));
-    let a = [at[0] + sway, y];
-    let b = [at[0] - sway * 0.5 + 0.12, (y - 0.26).max(0.01)];
-    pen.rod(a, b, 0.03, Mat::Clay, 120, seat_col);
-}
-
 /// The way a hunter looks: where he walks, or toward the bird.
 pub fn facing(h: &Hunter, bird_x: f64) -> f64 {
     if h.walking() {
@@ -734,38 +705,4 @@ pub fn facing(h: &Hunter, bird_x: f64) -> f64 {
 /// How fast a walking hunter strides (for the step's sound): steps a second.
 pub fn cadence() -> f64 {
     WALK / 1.1
-}
-
-/// Where a hunter was sent: a peg of his colour pushed into the ground there, rising and sinking back in a
-/// second (the same on every phone: it marks where his figure walks to).
-pub fn peg(pen: &mut Pen, anim: &Anim, seat: u8, t: f64) {
-    let age = t - anim.to_t;
-    if !(0.0..1.2).contains(&age) {
-        return;
-    }
-    let up = (age / 0.15).min(1.0) * (1.0 - ((age - 0.8) / 0.4).clamp(0.0, 1.0));
-    let x = anim.to_x;
-    let col = seat_colour(seat);
-    let tall = 0.42 * up;
-    pen.rod([x, 0.0], [x, tall], 0.035, Mat::Rolled, 130, col);
-    pen.put(
-        [x, tall + 0.04],
-        [0.07, 0.07],
-        0.0,
-        Shape::Ellipse,
-        Mat::Clay,
-        131,
-        col,
-        [0.0; 4],
-    );
-    pen.put(
-        [x, 0.01],
-        [0.12 * up.max(0.3), 0.03],
-        0.0,
-        Shape::Ellipse,
-        Mat::Shadow,
-        132,
-        [0.0, 0.0, 0.0, 0.3],
-        [0.0, 0.0, 0.0, 3.0],
-    );
 }

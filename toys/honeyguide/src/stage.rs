@@ -8,7 +8,7 @@ use crate::pieces::{Lamp, Pieces};
 use crate::play::{Ev, Play};
 use crate::scene;
 use crate::sound::{Hit, Sound};
-use crate::view::{Cam, Pen, View};
+use crate::view::{self, Cam, Pen, Shot, View};
 
 /// The figures are built bigger than the set, so they read: the hunters by this much, the bird more.
 pub const PUPPET: f64 = 1.65;
@@ -36,18 +36,32 @@ fn sun(v: &View, u: f64) -> [f64; 2] {
     ]
 }
 
-pub fn frame_camera(cam: &mut Cam, play: &Play, dt: f64) {
-    let mut xs = [0.0f64; 12];
-    let mut n = 0;
+/// Where the rig goes: a hunter's phone keeps the camera at a hunter's height, close on the hunters with
+/// the bird up ahead; the bird's phone rides with the bird up in the canopy, the hunters' heads below.
+pub fn frame_camera(cam: &mut Cam, play: &Play, aspect: f64, dt: f64) {
+    let aspect = if aspect.is_finite() {
+        aspect.clamp(0.4, 3.0)
+    } else {
+        2.0
+    };
+    let shot = if play.role == crate::play::Role::Bird {
+        bird_shot(play, aspect)
+    } else {
+        hunter_shot(play, aspect)
+    };
+    cam.aim(shot, dt);
+}
+
+fn hunter_shot(play: &Play, aspect: f64) -> Shot {
+    let mut lo = f64::INFINITY;
+    let mut hi = f64::NEG_INFINITY;
     let mut add = |x: f64| {
-        if n < xs.len() && x.is_finite() {
-            xs[n] = x;
-            n += 1;
+        if x.is_finite() {
+            lo = lo.min(x);
+            hi = hi.max(x);
         }
     };
-    if play.role == crate::play::Role::Hunter {
-        add(play.me.x);
-    }
+    add(play.me.x);
     for f in &play.friends {
         if let (Some(h), None) = (f.hunter, f.went) {
             add(h.x);
@@ -56,16 +70,54 @@ pub fn frame_camera(cam: &mut Cam, play: &Play, dt: f64) {
     let w = &play.world;
     let (b, _) = play.bird();
     let lead = play.lead();
+    let mut high = None;
     if b.here {
         let (at, _) = b.pos(w.clock);
-        if (at[0] - lead).abs() < 16.0 {
+        if (at[0] - lead).abs() < 7.0 {
             add(at[0]);
+            high = Some(at[1]);
         }
     }
     if matches!(w.phase, Phase::Found | Phase::Feast) {
         add(w.nest_x());
     }
-    cam.aim(&xs[..n], w.phase == Phase::Feast, dt);
+    // a friend's bird just gone: its colours falling are kept in the frame
+    if let Some(th) = play.thread.filter(|th| play.t - th.t < 4.0) {
+        add(th.at[0]);
+    }
+    let near = if w.phase == Phase::Feast { 4.4 } else { 5.2 };
+    let width = (hi - lo + 3.0).clamp(near, 7.6);
+    // raised only as far as keeps a bird perched high in the frame
+    let lift = high.map_or(0.0, |y| {
+        view::lift_for(y + 0.6, 0.08, aspect, width).clamp(0.0, 1.2)
+    });
+    // your own hunter is always in the frame, a little room either side
+    let me = play.me.x;
+    let cx = (0.5 * (lo + hi) + 0.5).clamp(me - 0.5 * width + 0.9, me + 0.5 * width - 1.4);
+    Shot { cx, w: width, lift }
+}
+
+fn bird_shot(play: &Play, aspect: f64) -> Shot {
+    let w = &play.world;
+    let (at, _) = play.my_bird.pos(w.clock);
+    let lead = play.lead();
+    let mut lo = at[0] - 1.2;
+    let mut hi = at[0] + 3.2;
+    if lead.is_finite() && lead > at[0] - 8.0 {
+        lo = lo.min(lead - 0.4);
+        hi = hi.max(lead);
+    }
+    if matches!(w.phase, Phase::Found | Phase::Feast) {
+        lo = lo.min(w.nest_x() - 0.6);
+        hi = hi.max(w.nest_x() + 0.6);
+    }
+    let near = if w.phase == Phase::Feast { 4.8 } else { 5.2 };
+    let width = (hi - lo + 0.6).clamp(near, 7.8);
+    let cx = (0.5 * (lo + hi)).clamp(at[0] + 3.4 - 0.5 * width, at[0] - 1.4 + 0.5 * width);
+    // up among the leaves: the floor below the frame's foot, the hunters' heads and shoulders at it
+    let tall = view::tall(aspect, width);
+    let lift = view::lift_for(at[1], 0.38, aspect, width).clamp(0.16 * tall, 0.37 * tall);
+    Shot { cx, w: width, lift }
 }
 
 /// Whether the camera should take every frame (24 a second): something moving fast.
@@ -202,13 +254,7 @@ pub fn build(out: &mut Pieces, play: &Play, v: &View, frame: u32, still: bool) {
     if let Some(th) = play.thread {
         let age = play.t - th.t;
         if age < 6.0 {
-            let seat = play
-                .friends
-                .iter()
-                .find(|f| f.went.is_some())
-                .map(|f| f.seat)
-                .unwrap_or(1);
-            figures::thread(&mut pen, th.at, age, figures::seat_colour(seat));
+            crate::marks::thread(&mut pen, th.at, age, th.seat);
         }
     }
     pen.boil = 0.0;
@@ -229,7 +275,7 @@ fn hunters(pen: &mut Pen, play: &Play, look: &NestLook) {
             lead = lead.min(f.seat);
         }
     }
-    let one = |pen: &mut Pen, h: &crate::hunt::Hunter, anim, seat: u8, fade: f32| {
+    let one = |pen: &mut Pen, h: &crate::hunt::Hunter, anim, (seat, pot): (u8, bool), fade: f32| {
         let at_nest = look.known && (h.x - look.hole[0]).abs() < REACH + 1.0;
         let face = if at_nest && !h.walking() {
             (look.hole[0] - h.x).signum()
@@ -243,7 +289,7 @@ fn hunters(pen: &mut Pen, play: &Play, look: &NestLook) {
             anim,
             seat,
             fade,
-            combs: (seat == lead).then_some(w.combs),
+            combs: pot.then_some(w.combs),
             smoke_to,
             comb,
             face,
@@ -252,10 +298,10 @@ fn hunters(pen: &mut Pen, play: &Play, look: &NestLook) {
         pen.scale = PUPPET;
         pen.anchor = [h.x, 0.0];
         figures::hunter(pen, &l);
-        figures::call_mark(pen, h, anim, seat, face, play.t);
+        crate::marks::call_mark(pen, h, anim, seat, face, play.t);
         pen.scale = 1.0;
         if fade > 0.99 {
-            figures::peg(pen, anim, seat, play.t);
+            crate::marks::peg(pen, anim, seat, play.t);
         }
     };
     for f in &play.friends {
@@ -265,12 +311,18 @@ fn hunters(pen: &mut Pen, play: &Play, look: &NestLook) {
                 None => ((play.t - f.came) / 0.4).clamp(0.0, 1.0) as f32,
             };
             if fade > 0.01 {
-                one(pen, &h, &f.anim, f.seat, fade);
+                one(pen, &h, &f.anim, (f.seat, f.seat == lead), fade);
             }
         }
     }
     if play.role == crate::play::Role::Hunter {
-        one(pen, &play.me, &play.my_anim, play.seat, 1.0);
+        one(
+            pen,
+            &play.me,
+            &play.my_anim,
+            (play.colour, play.seat == lead),
+            1.0,
+        );
     }
 }
 
@@ -283,7 +335,8 @@ fn bird(pen: &mut Pen, play: &Play) {
     let (at, _) = b.pos(w.clock);
     let lead = play.lead();
     let look = if w.phase == Phase::Feast {
-        b.facing()
+        // at the wax it faces the comb laid out ahead of it
+        1.0
     } else if lead < at[0] {
         -1.0
     } else {
@@ -382,37 +435,39 @@ fn figure(steps: &[i8], gap: f32, vel: f32) -> Hit {
     Hit::Figure { steps: s, gap, vel }
 }
 
-/// Places a plan can touch by name (points): your hunter, a step ahead of him, the nest, its tree's foot,
-/// the bird.
+/// Places a plan can touch by name (points, kept inside the frame): your hunter, a step ahead of him and
+/// behind, the nest, its tree's foot, the bird, a step past it on the floor, and the next tree on (for the
+/// bird: a place up in the canopy ahead of it).
 pub fn anchors(play: &Play, v: &View) -> Vec<(String, [f64; 2])> {
     let w = &play.world;
-    let pt = |p: [f64; 2]| [p[0] / v.ppp, p[1] / v.ppp];
-    let floor = v.ground + 0.04 * (v.size[1] - v.ground);
+    let pt = |p: [f64; 2]| {
+        [
+            p[0].clamp(v.size[0] * 0.04, v.size[0] * 0.96) / v.ppp,
+            p[1].clamp(v.size[1] * 0.06, v.size[1] * 0.96) / v.ppp,
+        ]
+    };
+    let floor = v.ground + 0.04 * (v.size[1] - v.ground).max(0.0);
+    let on_floor = |x: f64| pt([v.at([x, 0.0], 1.0)[0], floor]);
     let mut a = vec![
-        ("hunter".to_string(), pt(v.at([play.me.x, 0.9], 1.0))),
         (
-            "ahead".to_string(),
-            pt([v.at([play.me.x + 4.0, 0.0], 1.0)[0], floor]),
+            "hunter".to_string(),
+            pt(v.at([play.me.x, 0.9 * PUPPET], 1.0)),
         ),
-        (
-            "behind".to_string(),
-            pt([v.at([play.me.x - 4.0, 0.0], 1.0)[0], floor]),
-        ),
+        ("ahead".to_string(), on_floor(play.me.x + 4.0)),
+        ("behind".to_string(), on_floor(play.me.x - 4.0)),
         ("nest".to_string(), pt(v.at(hole(w.seed, w.nest), 1.0))),
-        (
-            "tree".to_string(),
-            pt([v.at([w.nest_x(), 0.0], 1.0)[0], floor]),
-        ),
+        ("tree".to_string(), on_floor(w.nest_x())),
     ];
     let (b, _) = play.bird();
     let (at, _) = b.pos(w.clock);
     a.push(("bird".to_string(), pt(v.at(at, 1.0))));
-    a.push((
-        "past".to_string(),
-        pt([v.at([at[0] + 3.0, 0.0], 1.0)[0], floor]),
-    ));
-    let next = crate::hunt::tree_x(w.seed, b.tree + 1);
-    a.push(("next".to_string(), pt([v.at([next, 0.0], 1.0)[0], floor])));
+    a.push(("past".to_string(), on_floor(at[0] + 3.0)));
+    let next = if play.role == crate::play::Role::Bird {
+        pt(v.at([at[0] + 2.8, at[1]], 1.0))
+    } else {
+        on_floor(crate::hunt::tree_x(w.seed, b.tree + 1))
+    };
+    a.push(("next".to_string(), next));
     a
 }
 

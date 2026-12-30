@@ -1,11 +1,11 @@
 {
- "_": "Two phones in one room: this one starts it and hunts; the friend joins as the bird (seat 1, wearing their colour in a clay collar and streamer), chatters and flies on tree by tree; this hunter follows, smokes the nest it shows and cuts it open, and the friend's bird comes down to the wax; then the friend leaves, the streamer falls, and the reserve's own bird flies on. The friend's shots and film are in <out>/friend/.",
+ "_": "Two phones in one room: this one starts it and hunts; the friend joins as the bird (seat 1, their colour in a clay bead collar and streamer, its camera riding up in the canopy with it), chatters and flies on tree by tree; this hunter (his own colour in a sash and bead) follows, smokes the nest it shows and cuts it open, and the friend's bird comes down to the wax laid on a leaf; then the friend leaves, its colours fall, the reserve's own bird flies on, and on the friend's phone they hunt on alone, still in their colour. The friend's shots and film are in <out>/friend/.",
  "size": [
   1179,
   2556
  ],
  "ppp": 3,
- "seconds": 42,
+ "seconds": 47,
  "fps": 24,
  "lag": 0.12,
  "events": [
@@ -18,47 +18,75 @@
    "tap": "past"
   },
   {
-   "t": 9.6,
+   "t": 7.0,
    "tap": "past"
   },
   {
-   "t": 13.6,
+   "t": 8.4,
    "tap": "past"
   },
   {
-   "t": 17.6,
+   "t": 9.8,
    "tap": "past"
   },
   {
-   "t": 20.4,
+   "t": 11.2,
+   "tap": "past"
+  },
+  {
+   "t": 12.6,
+   "tap": "past"
+  },
+  {
+   "t": 14.0,
+   "tap": "past"
+  },
+  {
+   "t": 15.4,
+   "tap": "past"
+  },
+  {
+   "t": 16.8,
+   "tap": "past"
+  },
+  {
+   "t": 18.2,
+   "tap": "past"
+  },
+  {
+   "t": 19.6,
+   "tap": "past"
+  },
+  {
+   "t": 21.8,
    "tap": "tree"
   },
   {
-   "t": 23.2,
+   "t": 24.2,
    "hold": "tree",
-   "for": 2.6
+   "for": 2.8
   },
   {
-   "t": 26.3,
+   "t": 27.4,
    "tap": "nest"
   },
   {
-   "t": 27.1,
+   "t": 28.2,
    "tap": "nest"
   },
   {
-   "t": 27.9,
+   "t": 29.0,
    "tap": "nest"
   },
   {
-   "t": 38.5,
+   "t": 41.0,
    "hold": "hunter",
    "for": 1.4
   }
  ],
  "film": {
   "from": 0.0,
-  "to": 42.0,
+  "to": 47.0,
   "every": 0.041666667
  },
  "audio": true,
@@ -68,19 +96,19 @@
    "name": "joined"
   },
   {
-   "t": 6.9,
-   "name": "chatter"
+   "t": 11.0,
+   "name": "leading"
   },
   {
-   "t": 24.6,
+   "t": 25.5,
    "name": "smoke"
   },
   {
-   "t": 30.0,
+   "t": 33.0,
    "name": "feast"
   },
   {
-   "t": 36.0,
+   "t": 39.7,
    "name": "left"
   }
  ],
@@ -91,7 +119,7 @@
     "together": "join"
    },
    {
-    "t": 2.6,
+    "t": 2.4,
     "hold": "bird",
     "for": 0.9
    },
@@ -100,39 +128,53 @@
     "tap": "next"
    },
    {
-    "t": 6.2,
+    "t": 6.0,
     "hold": "bird",
     "for": 0.9
    },
    {
-    "t": 8.0,
+    "t": 7.6,
     "tap": "next"
    },
    {
-    "t": 10.2,
+    "t": 9.6,
     "hold": "bird",
     "for": 0.9
    },
    {
-    "t": 12.0,
+    "t": 11.2,
     "tap": "next"
    },
    {
-    "t": 14.2,
+    "t": 13.2,
     "hold": "bird",
     "for": 0.9
    },
    {
-    "t": 16.0,
+    "t": 14.799999999999999,
     "tap": "next"
    },
    {
-    "t": 18.2,
+    "t": 16.8,
     "hold": "bird",
     "for": 0.9
    },
    {
-    "t": 35.0,
+    "t": 18.400000000000002,
+    "tap": "next"
+   },
+   {
+    "t": 21.6,
+    "hold": "bird",
+    "for": 0.9
+   },
+   {
+    "t": 25.4,
+    "hold": "bird",
+    "for": 0.9
+   },
+   {
+    "t": 38.5,
     "together": "leave"
    }
   ],
@@ -142,25 +184,25 @@
     "name": "joined"
    },
    {
-    "t": 6.9,
-    "name": "chatter"
+    "t": 11.0,
+    "name": "leading"
    },
    {
-    "t": 24.6,
+    "t": 25.5,
     "name": "smoke"
    },
    {
-    "t": 30.0,
+    "t": 33.0,
     "name": "feast"
    },
    {
-    "t": 34.8,
-    "name": "leaving"
+    "t": 39.7,
+    "name": "left"
    }
   ],
   "film": {
    "from": 0.0,
-   "to": 42.0,
+   "to": 47.0,
    "every": 0.041666667
   }
  }

@@ -138,6 +138,8 @@ pub enum Ev {
 pub struct Thread {
     pub t: f64,
     pub at: [f64; 2],
+    /// whose colour it is
+    pub seat: u8,
 }
 
 /// How long a gone friend's figure takes to go (seconds).
@@ -154,6 +156,8 @@ pub struct Play {
     pub bird_anim: Anim,
     pub role: Role,
     pub seat: u8,
+    /// the seat whose colour your figure wears: your seat in a room, kept when you go on alone
+    pub colour: u8,
     pub friends: Vec<Friend>,
     pub evs: Vec<Ev>,
     pub thread: Option<Thread>,
@@ -197,6 +201,7 @@ impl Play {
             bird_anim: Anim::default(),
             role: Role::Hunter,
             seat: 0,
+            colour: 0,
             friends: Vec::with_capacity(8),
             evs: Vec::with_capacity(16),
             thread: None,
@@ -222,7 +227,7 @@ impl Play {
     /// The bird to draw: a friend's (or yours), else the reserve's.
     pub fn bird(&self) -> (Bird, Option<u8>) {
         if self.role == Role::Bird {
-            return (self.my_bird, Some(self.seat));
+            return (self.my_bird, Some(self.colour));
         }
         for f in &self.friends {
             if let (Some(b), None) = (f.bird, f.went) {
@@ -493,7 +498,7 @@ impl Play {
         self.keep.forget(seat);
         if let Some(b) = handed {
             let (at, _) = b.pos(clock);
-            self.thread = Some(Thread { t, at });
+            self.thread = Some(Thread { t, at, seat });
             self.world.bird = b;
             self.world.bird.here = true;
             self.world.patience = 1.0;
@@ -592,6 +597,9 @@ impl Play {
         let seat = line.me().unwrap_or(0);
         let r = role(line.me(), line.with_friends());
         self.seat = seat;
+        if line.with_friends() {
+            self.colour = seat;
+        }
         if r == self.role {
             return;
         }
@@ -613,7 +621,11 @@ impl Play {
             Role::Hunter => {
                 if self.my_bird.here {
                     let (at, _) = self.my_bird.pos(self.world.clock);
-                    self.thread = Some(Thread { t: self.t, at });
+                    self.thread = Some(Thread {
+                        t: self.t,
+                        at,
+                        seat: self.colour,
+                    });
                     self.world.bird = self.my_bird;
                     self.world.patience = 1.0;
                 }
@@ -633,7 +645,7 @@ impl Play {
             let (c, x) = self.my_anim.hunter(&self.me, t);
             if c {
                 self.evs.push(Ev::Call {
-                    seat: self.seat,
+                    seat: self.colour,
                     x: self.me.x,
                     mine: true,
                 });

@@ -444,7 +444,8 @@ impl Woods {
         let dusk = self.ears.dusk.get().clamp(0.0, 1.0);
         let night = self.ears.night.get().clamp(0.0, 1.0);
         self.cicada_t += dt;
-        let swell = 0.5 + 0.5 * (TAU * self.cicada_t / 7.0).sin();
+        // the cicadas swell and ebb but never all stop at once: a second chorus fills the first one's ebb
+        let swell = 0.55 + 0.45 * (TAU * self.cicada_t / 7.0).sin();
         let pulse = 0.5 + 0.5 * (TAU * 95.0 * self.cicada_t).sin();
         let n = self.noise.white();
         let cic = self.cicada.tick(n, 5200.0, 8.0, sr).band * pulse * swell * 0.05 * (1.0 - night);

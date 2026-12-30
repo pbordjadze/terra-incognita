@@ -2,8 +2,10 @@
 //!
 //! The set is a long table: rows stand at their depths (the mountain far back, the far trees, the trail's
 //! own trees, the grass at the front), and the camera tracks along it on a rig moved by hand a notch a
-//! frame, so nearer rows slide past faster. It frames the hunters and the bird, and the nest once it is
-//! found, the same on every phone.
+//! frame, so nearer rows slide past faster. Each phone's rig follows its own player: a hunter's stays at a
+//! hunter's height, close on the hunters with the bird up ahead and the nest once it is found; the bird's is
+//! raised into the canopy beside the bird, the hunters' heads and shoulders below. The world in front of
+//! both is the same.
 //!
 //! The pen lays each piece in pixels. A figure is moved by hand between frames, so its clay never sits
 //! exactly as it sat: each piece is put down a hair off, and the fingers that moved it leave their prints
@@ -12,14 +14,25 @@
 use crate::hunt::mix;
 use crate::pieces::{Mat, Pieces, Shape};
 
-/// Metres across the frame: as near as it comes, and as far as it pulls back.
-const NEAR: f64 = 6.6;
-const WIDE: f64 = 11.5;
+/// Where the trail's own flat meets the floor, and the horizon, as fractions of the frame's height, with
+/// the camera at a hunter's height.
+const FLOOR: f64 = 0.88;
+const HORIZON: f64 = 0.79;
+
+/// What the camera is asked to frame: metres across (its own bounds for this shot), its centre, and how
+/// far the rig is raised (metres; 0 at a hunter's height, more up in the canopy with the bird).
+#[derive(Clone, Copy, Debug)]
+pub struct Shot {
+    pub cx: f64,
+    pub w: f64,
+    pub lift: f64,
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Cam {
     pub cx: f64,
     pub w: f64,
+    pub lift: f64,
     set: bool,
 }
 
@@ -27,35 +40,49 @@ impl Default for Cam {
     fn default() -> Cam {
         Cam {
             cx: 0.0,
-            w: NEAR,
+            w: 6.0,
+            lift: 0.0,
             set: false,
         }
     }
 }
 
 impl Cam {
-    /// Eases toward framing `xs` (with a little room ahead of `lead`).
-    pub fn aim(&mut self, xs: &[f64], close: bool, dt: f64) {
-        let mut lo = f64::INFINITY;
-        let mut hi = f64::NEG_INFINITY;
-        for x in xs.iter().filter(|x| x.is_finite()) {
-            lo = lo.min(*x);
-            hi = hi.max(*x);
-        }
-        if !lo.is_finite() {
+    /// Eases the rig toward the shot (cut to it the first time).
+    pub fn aim(&mut self, s: Shot, dt: f64) {
+        if !(s.cx.is_finite() && s.w.is_finite() && s.lift.is_finite()) {
             return;
         }
-        let near = if close { NEAR - 2.3 } else { NEAR };
-        let w = (hi - lo + 7.0).clamp(near, WIDE);
-        let cx = 0.5 * (lo + hi) + 0.8;
         if !self.set {
-            *self = Cam { cx, w, set: true };
+            *self = Cam {
+                cx: s.cx,
+                w: s.w,
+                lift: s.lift,
+                set: true,
+            };
             return;
         }
         let k = 1.0 - (-dt.clamp(0.0, 0.5) * 1.3).exp();
-        self.cx += (cx - self.cx) * k;
-        self.w += (w - self.w) * k * 0.7;
+        self.cx += (s.cx - self.cx) * k;
+        self.w += (s.w - self.w) * k * 0.7;
+        self.lift += (s.lift - self.lift) * k * 0.8;
     }
+}
+
+/// The frame's height in metres of the trail's flat, for a frame `w` metres across of shape `aspect`
+/// (height over width).
+pub fn tall(aspect: f64, w: f64) -> f64 {
+    aspect * w
+}
+
+/// How high the rig must be raised to put a height `y` (metres) at `frac` of the frame from its top.
+pub fn lift_for(y: f64, frac: f64, aspect: f64, w: f64) -> f64 {
+    y - (FLOOR - frac) * tall(aspect, w)
+}
+
+/// The floor's place in a frame raised `lift` (fraction of the height from the top).
+pub fn floor_at(lift: f64, aspect: f64, w: f64) -> f64 {
+    FLOOR + lift / tall(aspect, w).max(1e-3)
 }
 
 /// The frame as the camera takes it.
@@ -73,13 +100,15 @@ pub struct View {
 impl View {
     pub fn new(size: [f64; 2], ppp: f64, cam: &Cam) -> View {
         let s = size[0] / cam.w.max(1.0);
+        // raised, the near rows sink further down the frame than the far ones
+        let up = cam.lift * s;
         View {
             size,
             ppp,
             s,
             cx: cam.cx,
-            ground: size[1] * 0.8,
-            horizon: size[1] * 0.69,
+            ground: size[1] * FLOOR + up,
+            horizon: size[1] * HORIZON + up * 0.35,
         }
     }
 

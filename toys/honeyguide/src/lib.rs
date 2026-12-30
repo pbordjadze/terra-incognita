@@ -14,6 +14,7 @@
 
 pub mod figures;
 pub mod hunt;
+pub mod marks;
 pub mod nest;
 pub mod net;
 pub mod pieces;
@@ -59,6 +60,10 @@ pub struct Honeyguide {
 const CAMERA: &str = include_str!("camera.wgsl");
 
 impl Honeyguide {
+    fn aspect(&self) -> f64 {
+        self.size[1] as f64 / self.size[0].max(1) as f64
+    }
+
     fn view(&self) -> View {
         View::new(
             [self.size[0] as f64, self.size[1] as f64],
@@ -88,7 +93,8 @@ impl Toy for Honeyguide {
             lamp: Lamp::default(),
             t: 0.0,
         };
-        stage::frame_camera(&mut me.cam, &me.play, 0.0);
+        let aspect = me.aspect();
+        stage::frame_camera(&mut me.cam, &me.play, aspect, 0.0);
         Ok(me)
     }
 
@@ -139,7 +145,8 @@ impl Toy for Honeyguide {
         };
         self.t = t;
         self.play.update(&mut ctx.together, t, dt);
-        stage::frame_camera(&mut self.cam, &self.play, dt);
+        let aspect = self.aspect();
+        stage::frame_camera(&mut self.cam, &self.play, aspect, dt);
         let v = self.view();
         stage::voice(&self.play, &self.sound, &v, &self.cam);
         if self.play.evs.iter().any(|e| matches!(e, play::Ev::Feast)) {
@@ -243,9 +250,9 @@ impl Toy for Honeyguide {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Honey-hunters in Niassa, Mozambique, call \u{201c}brrr-hm\u{201d}, and a honeyguide leads them to bees, for the wax.",
-            "The rules are above. Which one keeps the bird with you?",
+            "The rules are above. Switch off the smoke: what do the bees do then?",
             "Hold to call, tap to follow. At the nest, hold to smoke, tap to cut.",
-            "A friend who joins is the bird: hold to chatter, tap a tree to fly.",
+            "A friend who joins is the bird: hold to chatter, tap ahead to fly.",
         ]))
     }
 
