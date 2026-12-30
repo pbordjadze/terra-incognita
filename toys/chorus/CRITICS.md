@@ -55,3 +55,6 @@ The verdict and the answer are in `critics/LOG.md` (The Chorus on Kinemacolor). 
 pale and blooming at their dawn, heard softer with a room of their own; every bird a silhouette by its kind;
 the horn shut over 4.5 kHz with its middle lifted; the dawn's edge fringed while the hour is hurried; the
 doves' drone thinned.
+
+After round 3 (the loop closed): the others' birds rim-lit, not burnt out; poses and sizes wider, fewer dark birds; the
+dawn edge fringed at full size; each coo its own; the crowd strung along the whole dawn line.

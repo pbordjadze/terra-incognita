@@ -87,13 +87,25 @@ pub struct Pose {
     pub gape: f32,
 }
 
-/// A bird's own size, lean and facing from its seed: the same bird the same every frame.
+/// A bird's own size, lean and facing from its seed: the same bird the same every frame (some birds half
+/// as big again as others, some hunched, some upright).
 pub fn individual(seed: u32) -> (f32, f32, f32) {
     let h = seed.wrapping_mul(0x9E37_79B9) ^ (seed >> 15);
     let a = (h >> 8 & 0xFF) as f32 / 255.0;
     let b = (h >> 16 & 0xFF) as f32 / 255.0;
     let dir = if h & 0x10 == 0 { 1.0 } else { -1.0 };
-    (0.82 + 0.4 * a, (b - 0.5) * 0.35, dir)
+    (0.72 + 0.62 * a * a.sqrt(), (b - 0.5) * 0.6, dir)
+}
+
+/// How a bird holds its head while it doesn't sing (0 down at rest .. about half up, looking about).
+pub fn rest_head(seed: u32) -> f32 {
+    let h = seed.wrapping_mul(0x85EB_CA6B) ^ (seed >> 13);
+    let u = (h >> 24) as f32 / 255.0;
+    if u < 0.4 {
+        0.0
+    } else {
+        0.5 * (u - 0.4) / 0.6
+    }
 }
 
 /// The tip of the bill (pixels) and the way it points (a unit vector), for the song to leave from.

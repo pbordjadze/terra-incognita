@@ -76,10 +76,11 @@ struct Other {
 /// The most of the others' phrases started for the ear in a second: a crowd is more voices, never a din.
 const OTHERS_A_SECOND: usize = 3;
 /// With the hour hurried, the green record is exposed this much of the Earth's time after the red (days):
-/// twelve minutes (three degrees of the turning Earth), so the dawn's soft edge, moving over the land between
-/// them, stands fringed red on one side and green on the other. (Invented: a real time-lapse at this pace
-/// would put about twenty seconds between them, a hair's width.)
-const LAPSE: f64 = 12.0 / 1440.0;
+/// twenty-four minutes (six degrees of the turning Earth, a little wider than the daylight's own ramp on the
+/// ground), so the dawn's edge, moving over the land between them, stands fringed red on one side and green on
+/// the other, seen at full size. (Invented: a real time-lapse at this pace would put about twenty seconds
+/// between them, a hair's width.)
+const LAPSE: f64 = 24.0 / 1440.0;
 
 pub struct Chorus {
     film: Film,
@@ -346,8 +347,9 @@ impl Chorus {
     }
 
     /// Where a stranger of the check's crowd puts its bird (seat `seat`): land facing the eye as the toy opened,
-    /// most of them in the dawn or in the night just west of it (where the dawn comes next, as people would
-    /// set them: the toy asks for the land in the dawn), a few anywhere in view; the same place every time.
+    /// strung out along the whole dawn line, pole to pole (each seat its own latitude, spread by the golden
+    /// ratio, and its own hour: from the night just west of the dawn, where it comes next, to just past
+    /// sunrise), the land nearest that; a few anywhere in view; the same place every time.
     fn stranger_site(&self, seat: u32) -> Option<(f64, f64)> {
         let (c, r) = layout(self.size);
         let (slon, _) = sky::subsolar(self.opened);
@@ -355,17 +357,29 @@ impl Chorus {
         let (lon, lat) = sky::subsolar(self.opened);
         let sun = sky::unit(lon, lat);
         let sites = &self.wild.sites;
-        let n = sites.len().max(1);
-        let from = (seat as usize).wrapping_mul(2_654_435_761) % n;
+        let gold = |k: f64| (seat as f64 * k).fract();
+        let want_lat = -50.0 + 120.0 * gold(0.618_034);
+        let want_alt = -28.0 + 34.0 * gold(0.414_214);
         let anywhere = seat.is_multiple_of(5);
-        (0..n)
-            .map(|k| &sites[(from + k * 7919) % n])
-            .find(|s| {
-                let alt = sky::altitude(s.p, sun);
-                let ahead = birds::morning(s.p, sun) && (-34.0..1.0).contains(&alt);
-                view.project(s.p).1 > 0.3 && (anywhere || ahead)
-            })
-            .map(|s| sky::lonlat(s.p))
+        let miss = |s: &&birds::Site| {
+            let alt = sky::altitude(s.p, sun);
+            let ahead = birds::morning(s.p, sun) && (-34.0..8.0).contains(&alt);
+            if view.project(s.p).1 <= 0.25 || !(anywhere || ahead) {
+                return f64::INFINITY;
+            }
+            let dalt = if anywhere { 0.0 } else { alt - want_alt };
+            // (and a little of the seat's own hash, so two seats wanting one latitude don't share a perch)
+            let jitter = ((s.lat * 91.7 + seat as f64 * 12.9898).sin() * 43_758.5)
+                .fract()
+                .abs();
+            (s.lat - want_lat).abs() + 0.35 * dalt.abs() + 6.0 * jitter
+        };
+        sites
+            .iter()
+            .map(|s| (miss(&s), s))
+            .filter(|(m, _)| m.is_finite())
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, s)| sky::lonlat(s.p))
     }
 
     /// The eye at exposure `k` of this frame (the older of two due in one frame is shot from where the eye was

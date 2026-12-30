@@ -29,7 +29,7 @@ pub struct Figure {
 
 /// The most wild singers drawn at once: past this the band is thinned evenly, so it stays a band of song over
 /// land that still reads as land, never glitter over all of it.
-pub const WILD_DRAWN: usize = 28;
+pub const WILD_DRAWN: usize = 16;
 
 /// A song shown as the process would catch it: rings of sound running out from the singer, fast enough that
 /// between the red exposure and the green one a ring has grown by a few pixels, so each stands doubled, red
@@ -92,7 +92,7 @@ pub fn wild(p: &mut Painter, w: &Wild, view: &View, sun: [f64; 3], t: f64, px: f
             head_up: if s.voice.singing(t) {
                 0.5 + 0.5 * g
             } else {
-                0.0
+                figures::rest_head(s.voice.seed)
             },
             gape: g,
         };
@@ -128,41 +128,44 @@ pub fn bloom(age: f64) -> f32 {
     }
 }
 
-/// Someone else's bird: pale, as if it alone caught the light, with a dark edge; faint while it waits for its
-/// dawn or sits in the day, and as its dawn comes (or its person asks it) it sings, blooms with light and
-/// fades again. Its own build by its kind, its own size, lean and facing. Mine alone has colours and a ring.
+/// Someone else's bird: a dark bird lit from behind, a warm rim of light round its whole shape (so it reads as
+/// a bird, never a patch of light), dim while it waits for its dawn or sits in the day; as its dawn comes (or
+/// its person asks it) it sings and the rim brightens and fades again. Its own build by its kind, its own size,
+/// lean, facing and set of its head. Mine alone has colours and a ring.
 pub fn other(p: &mut Painter, f: &Figure, view: &View, px: f32) {
     let (q, facing) = view.project(f.at);
     if facing <= 0.0 || f.alpha <= 0.0 {
         return;
     }
-    let (size, lean, dir) = figures::individual(f.seed.wrapping_mul(0x2545_F491) ^ 0x5bd1);
+    let seed = f.seed.wrapping_mul(0x2545_F491) ^ 0x5bd1;
+    let (size, lean, dir) = figures::individual(seed);
     let b = figures::of_kind(f.song);
-    let s = px * 0.66 * size * (0.55 + 0.45 * facing.min(1.0) as f32);
+    let s = px * 0.76 * size * (0.55 + 0.45 * facing.min(1.0) as f32);
     let lift = f.lift as f32 * 22.0 * s;
     let c = [q[0] as f32 * px, q[1] as f32 * px - lift];
     let bl = bloom(f.age) * f.alpha;
     let edge = (facing as f32 / 0.2).min(1.0);
-    let rest = 0.24 + 0.2 * f.lit.max(f.awake);
-    let a = f.alpha * edge * (rest + (1.0 - rest) * bl);
+    let rest = 0.3 + 0.2 * f.lit.max(f.awake);
+    let a = f.alpha * edge;
     if bl > 0.0 {
-        p.glow(c, c, 6.0 * s, 10.0 * s, [1.0, 0.84, 0.6, 0.16 * bl * edge]);
+        // the light it stands in: soft and small, under the rim, never over the bird
+        p.glow(c, c, 3.0 * s, 9.0 * s, [1.0, 0.74, 0.46, 0.05 * bl * edge]);
     }
     let pose = figures::Pose {
         c,
         s,
         dir,
         lean,
-        head_up: f.singing,
+        head_up: f.singing.max(figures::rest_head(seed)),
         gape: f.singing,
     };
-    let v = 0.55 + 0.45 * f.lit.max(bl);
+    let rim = rest + (1.0 - rest) * bl;
     figures::silhouette(
         p,
         &b,
         &pose,
-        [0.95 * v, 0.88 * v, 0.74 * v, a],
-        Some(([0.03, 0.025, 0.02, 0.8 * a], 0.55)),
+        [0.11, 0.075, 0.05, 0.92 * a],
+        Some(([0.86 * rim, 0.62 * rim, 0.36 * rim, a], 0.38)),
     );
     if f.singing > 0.0 {
         let (tip, d) = figures::bill_tip(&b, &pose);
@@ -173,7 +176,7 @@ pub fn other(p: &mut Painter, f: &Figure, view: &View, px: f32) {
             f.age,
             8.0 * px,
             0.45 * px,
-            [1.0, 0.92, 0.78, 0.6 * f.alpha * edge],
+            [1.0, 0.86, 0.64, 0.55 * a],
         );
     }
 }
