@@ -435,33 +435,7 @@ impl Toy for Pahoehoe {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Early Abstractions",
-                "Harry Smith, 16mm film, 1937 to 1947",
-                "Nos. 2 and 3 were batiked on the film: dots masked the strip, colour was sprayed over, Vaseline sealed it, the dots came off.",
-            )
-            .see("See it at the Walker Art Center", "https://www.walkerart.org/collections/artwork/early-abstractions/"),
-            Exhibit::sound(
-                "Manteca",
-                "Dizzy Gillespie's big band with Chano Pozo, New York, 1947",
-                "Pozo brought the Cuban conga drum into bebop. The tune premiered at Carnegie Hall; it was recorded that December.",
-            )
-            .see("Read about it at Carnegie Hall", "https://timeline.carnegiehall.org/stories/caribbean-and-latin-connections-in-jazz"),
-            Exhibit::real(
-                "Pāhoehoe toes",
-                "U.S. Geological Survey, Kīlauea's coastal plain, July 2016",
-                "Molten toes break out of the flow's leading edge, shiny and silvery over the old lava.",
-            )
-            .see("See the photograph at the USGS", "https://www.usgs.gov/media/images/kilaueas-puu-oo-lava-flow-advances-toward-ocean-0"),
-            Exhibit::place(
-                "Hawaiʻi Volcanoes National Park",
-                "Open day and night, all year; $30 a car",
-                "Both pāhoehoe and ʻaʻā flows are in the park. Kīlauea now erupts inside Halemaʻumaʻu crater, seen from the rim.",
-            )
-            .see("Plan a visit at the National Park Service", "https://www.nps.gov/havo/learn/nature/lava.htm"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -484,3 +458,34 @@ impl Toy for Pahoehoe {
 }
 
 toy_kit::ios_shell!(Pahoehoe);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Early Abstractions",
+            "Harry Smith, 16mm film, 1937 to 1947",
+            "Nos. 2 and 3 were batiked on the film: dots masked the strip, colour was sprayed over, Vaseline sealed it, the dots came off.",
+        ).at(-122.42, 37.77)
+        .see("See it at the Walker Art Center", "https://www.walkerart.org/collections/artwork/early-abstractions/"),
+        Exhibit::sound(
+            "Manteca",
+            "Dizzy Gillespie's big band with Chano Pozo, New York, 1947",
+            "Pozo brought the Cuban conga drum into bebop. The tune premiered at Carnegie Hall; it was recorded that December.",
+        ).at(-73.99, 40.73)
+        .see("Read about it at Carnegie Hall", "https://timeline.carnegiehall.org/stories/caribbean-and-latin-connections-in-jazz"),
+        Exhibit::real(
+            "Pāhoehoe toes",
+            "U.S. Geological Survey, Kīlauea's coastal plain, July 2016",
+            "Molten toes break out of the flow's leading edge, shiny and silvery over the old lava.",
+        ).here()
+        .see("See the photograph at the USGS", "https://www.usgs.gov/media/images/kilaueas-puu-oo-lava-flow-advances-toward-ocean-0"),
+        Exhibit::place(
+            "Hawaiʻi Volcanoes National Park",
+            "Open day and night, all year; $30 a car",
+            "Both pāhoehoe and ʻaʻā flows are in the park. Kīlauea now erupts inside Halemaʻumaʻu crater, seen from the rim.",
+        )
+        .see("Plan a visit at the National Park Service", "https://www.nps.gov/havo/learn/nature/lava.htm"),
+    ]
+}

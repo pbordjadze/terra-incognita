@@ -40,6 +40,7 @@ impl crate::Terra {
         match step {
             10 if since > 1.0 => {
                 if atlas && self.card.is_none() {
+                    self.tally.notes.found = toy_kit::play::Found::Link;
                     self.raise_card(ctx, i, t);
                     11
                 } else {
