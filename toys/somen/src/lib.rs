@@ -270,9 +270,9 @@ impl Toy for Somen {
             f.drops as f64,
             snaps as f64,
             eaten as f64,
-            0.0,
+            f.score() as f64,
             f.tub as f64,
-            0.0,
+            f.rounds as f64,
         ];
         Ok(s)
     }

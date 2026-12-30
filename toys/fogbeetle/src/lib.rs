@@ -294,8 +294,7 @@ impl Toy for FogBeetle {
                 // a touch once the payoff has been seen starts the next morning at once
                 if let Phase::Show(at) = self.dune.phase {
                     if self.dune.t - at > 2.0 {
-                        self.dune.begin();
-                        self.round = self.dune.round;
+                        self.dune.begin(); // (events() sees the new round and retakes the level)
                         self.neutral_age = 0.0;
                         self.asked = 0.0;
                         self.shown_at = None;

@@ -180,6 +180,7 @@ impl Toy for Sunstone {
         );
         self.laid = None;
         self.finger = None;
+        self.helm.lift(); // (a finger down through a turn of the phone is let go, or the compass stays held)
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
