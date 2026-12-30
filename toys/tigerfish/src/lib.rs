@@ -89,6 +89,10 @@ pub struct Tigerfish {
     snap: Option<([f64; 2], f64)>,
     /// marks counted out under the iris so far
     counted: u32,
+    /// the iris has shut once and laid the new sheet behind it
+    renewed: bool,
+    /// the fish was already in the air when the round began: that leap is not the round's
+    leap_before: bool,
     /// TIGERFISH_TRACE set: every touch and hunt event to stderr, for timing the plans'
     /// taps (`tools/toys/tigerfish/plan_times.py`)
     trace: bool,
@@ -238,7 +242,7 @@ impl Tigerfish {
                     big: 0.5,
                     pan: (x / w) as f32,
                 }),
-                Event::Catch { .. } if !playing => {
+                Event::Catch { .. } if !playing || self.leap_before => {
                     // the fish hunting alone, before a round: it takes the bird, but it is no round's
                     // catch, so none of a catch's fanfare (no held beat, no star, no mark), a quiet pluck
                     self.snap = None;
@@ -286,6 +290,9 @@ impl Tigerfish {
             }
         }
         self.hunt.events.clear();
+        if !matches!(self.hunt.fish, Fish::Leap { .. }) {
+            self.leap_before = false;
+        }
     }
 
     fn run_mode(&mut self, ctx: &mut Ctx) {
@@ -294,6 +301,7 @@ impl Tigerfish {
                 if self.t - start >= ROUND && !matches!(self.hunt.fish, Fish::Leap { .. }) {
                     self.mode = Mode::Iris { start: self.t };
                     self.counted = 0;
+                    self.renewed = false;
                     self.sound.hit(Hit::Cadence);
                     ctx.feel(Haptic::Thud);
                 }
@@ -319,8 +327,9 @@ impl Tigerfish {
                     self.sound.hit(Hit::Best);
                     ctx.feel(Haptic::Firm);
                 }
-                if k > IRIS[0] + IRIS[1] + IRIS[2] && self.hunt.hard > 0.0 {
+                if k > IRIS[0] + IRIS[1] + IRIS[2] && !self.renewed {
                     // shut: a new sheet behind it
+                    self.renewed = true;
                     self.hunt.reset();
                     self.hunt.p = [0.0, -self.hunt.lie()];
                 }
@@ -397,9 +406,11 @@ impl Toy for Tigerfish {
             flier: None,
             snap: None,
             counted: 0,
+            renewed: false,
+            leap_before: false,
             trace: std::env::var_os("TIGERFISH_TRACE").is_some(),
         };
-        me.hunt.half = me.layout().inner();
+        me.hunt.half = me.layout().inner().max(0.3);
         me.pose = me.pose_now();
         Ok(me)
     }
@@ -409,7 +420,7 @@ impl Toy for Tigerfish {
         self.ppp = ctx.ppp;
         self.sheet = Layer::new(&ctx.gpu, self.size);
         self.print = Backdrop::textured(&ctx.gpu, "tigerfish print", PRINT, &self.sheet.view);
-        self.hunt.half = self.layout().inner();
+        self.hunt.half = self.layout().inner().max(0.3);
         self.drawn = None;
     }
 
@@ -422,10 +433,14 @@ impl Toy for Tigerfish {
             return;
         }
         let w = self.world_of(&e);
+        if !(w[0].is_finite() && w[1].is_finite()) {
+            return;
+        }
         match self.mode {
             Mode::Iris { .. } => return,
             Mode::Attract => {
                 self.mode = Mode::Play { start: self.t };
+                self.leap_before = matches!(self.hunt.fish, Fish::Leap { .. });
                 self.score = 0;
                 self.hunt.streak = 0;
                 self.sound.hit(Hit::Start);
