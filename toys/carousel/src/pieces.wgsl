@@ -124,7 +124,7 @@ fn laid(ink: f32, a: f32) -> vec4<f32> {
   let ang = atan2(i.uv.y, i.uv.x);
   if (kind > 7.5) {
     // the arrow over your own: one stroke of the pen bowed a little, and its head in two strokes, the
-    // nib pressed harder at the tip; drawn new each frame, so it wavers as the line does
+    // nib pressed harder at the tip, the paper scraped clean round it; drawn new each frame, so it wavers as the line does
     let H = i.half.y;
     let q = i.uv;
     let bow = (0.1 + 0.08 * i.col.r) * H * sin((q.y / H + 1.0) * 1.57);
@@ -133,11 +133,14 @@ fn laid(ink: f32, a: f32) -> vec4<f32> {
     let wing = vec2<f32>(0.42 * H, -0.5 * H);
     let hl = seg(q, tip, tip + wing);
     let hr = seg(q, tip, tip + vec2<f32>(-wing.x * 0.9, wing.y * 1.05));
-    let w = lw * mix(1.0, 1.9, smoothstep(-H, H, q.y));
-    let d = min(shaft - w, min(hl, hr) - lw * 1.7);
-    let a = (1.0 - smoothstep(-0.5, 0.5, d)) * fading(i, i.col.a);
+    let w = lw * mix(1.3, 2.2, smoothstep(-H, H, q.y));
+    let d = min(shaft - w, min(hl, hr) - lw * 1.9);
+    // the paper scraped clean round its strokes, so it reads over the ball's hatching
+    let keep = fading(i, i.col.a);
+    let pen = 1.0 - smoothstep(-0.5, 0.5, d);
+    let a = (1.0 - smoothstep(-0.5, 0.5, d - 2.2 * lw)) * keep;
     if (a < 0.01) { discard; }
-    return laid(1.0, a);
+    return laid(pen, a);
   }
   if (kind > 6.5) {
     // a drop of a blow: a short stroke of the pen along its flight
