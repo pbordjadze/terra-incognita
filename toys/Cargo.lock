@@ -356,6 +356,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "crickets"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "crunchy"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -656,6 +669,18 @@ dependencies = [
 
 [[package]]
 name = "hoh"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "howl"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -1727,6 +1752,7 @@ dependencies = [
  "bytemuck",
  "calving",
  "catatumbo",
+ "crickets",
  "delta",
  "elkmont",
  "fakarava",
@@ -1738,6 +1764,7 @@ dependencies = [
  "grunion",
  "hatchlings",
  "hoh",
+ "howl",
  "huddle",
  "ijen",
  "jellylake",

@@ -1,0 +1,29 @@
+[package]
+name = "howl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Howl (a working title): the public wolf howls at Algonquin Park, Ontario, played round one big screen with everyone's phone a wolf; hold to howl, slide to bend the note."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "howl-check"
+path = "src/bin/check.rs"
+
+[[bin]]
+name = "howl-pad-sound"
+path = "src/bin/pad_sound.rs"
+
+[lints]
+workspace = true
