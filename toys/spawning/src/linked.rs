@@ -47,6 +47,7 @@ impl Spawning {
         }
         let keeper = ctx.together.keeper();
         let me = ctx.together.me();
+        let keeper_seat = ctx.together.here().first().copied();
         for m in ctx.together.take() {
             let Some(w) = Word::read(&m.text) else {
                 continue;
@@ -54,7 +55,9 @@ impl Spawning {
             if m.from >= MOST || Some(m.from) == me {
                 continue;
             }
-            self.word(m.from, w, keeper);
+            // the shared night and dish are the keeper's alone to say
+            let follow = !keeper && Some(m.from) == keeper_seat;
+            self.word(m.from, w, keeper, follow);
         }
     }
 
@@ -113,13 +116,11 @@ impl Spawning {
         self.calls.push(([at[0] * k, at[1] * k], 0.0, seat, inward));
     }
 
-    /// One friend's word (checked), from their seat.
-    fn word(&mut self, from: u8, w: Word, keeper: bool) {
+    /// One friend's word (checked), from their seat; `follow` if it is the keeper's and this phone isn't.
+    fn word(&mut self, from: u8, w: Word, keeper: bool, follow: bool) {
         let i = SEATS[from as usize % SEATS.len()];
-        if let Some(n) = w.night() {
-            if !keeper {
-                self.follow(n);
-            }
+        if let Some(n) = w.night().filter(|_| follow) {
+            self.follow(n);
         }
         self.colony_word(i, &w);
         self.dish_word(from, &w);
@@ -135,7 +136,7 @@ impl Spawning {
                 }
             }
         }
-        if !keeper && w.q.is_some() {
+        if follow && w.q.is_some() {
             self.take_share(&w);
         }
         if let (Some(l), Some(z)) = (w.l, w.z) {
