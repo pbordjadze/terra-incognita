@@ -1,0 +1,23 @@
+[package]
+name = "argan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Argan (a working title): goats climbing an argan tree near Essaouira for its fruit, and spitting out the stones. Played as Henri Rivière's shadow theatre at the Chat Noir (Paris, 1886–97): zinc figures on runners at three distances behind a lit screen, before painted glass."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "argan-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
