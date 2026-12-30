@@ -125,7 +125,7 @@ Changed (the loop closed here by its cap of three rounds):
 - **The ending:** the winner's lamp stays lit and the loser's goes out, the winner's taken caps are squared
   beside him, and then the loser holds out his right hand at his edge, on its side (the handshake across the
   board is gone with the reach). The rules' last line says so.
-- **Measured:** worst frame in the plans 2.4 to 3.2 ms (one plan at a time; 6 ms with two run side by side);
+- **Measured:** worst frame in the plans 1.7 to 3.2 ms (one plan at a time; up to 6.4 ms with two side by side);
   chaos and chaos --deep pass (1 in 100 frame 1.25 to 1.5 ms, open about 5 ms); listen ok at 48 and 44.1 kHz;
   flashes 0.0 a second (limit 3); start film -16.6 LUFS, ending -15.0. Save, give back, save is still one
   string (keep.rs tests pass).
