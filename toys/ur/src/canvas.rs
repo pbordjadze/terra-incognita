@@ -12,7 +12,7 @@ const SEAL_Y: [u32; 2] = [320, 608];
 /// The toy's player's sealing, beside the seals: waiting, and his hand up (scene.wgsl's FIG_X, FIG_Y).
 const FIG: [[u32; 2]; 2] = [[520, 320], [520, 608]];
 /// Uniform rows (vec4 each), as scene.wgsl reads them.
-pub const ROWS: usize = 64;
+pub const ROWS: usize = 66;
 
 const SHADER: &str = include_str!("scene.wgsl");
 

@@ -57,6 +57,22 @@ impl Hands {
         [0.0, s * ABOVE * l.s]
     }
 
+    /// Whose a finger is that came down at `q` in `side`'s half: a person's own piece is theirs to lift
+    /// wherever it lies (the bridge and the exit are in player 0's half, both entries in player 1's), so
+    /// a finger on a piece of the other end's person, and on none of this end's, is that person's.
+    fn whose(table: &Table, l: &Layout, side: usize, q: [f64; 2]) -> usize {
+        let other = 1 - side.min(1);
+        let reach = l.s * 0.5;
+        if table.human[other]
+            && table.pieces.near(other, q, reach).is_some()
+            && table.pieces.near(side, q, reach).is_none()
+        {
+            other
+        } else {
+            side
+        }
+    }
+
     /// A finger came down at table point `q` in `side`'s half.
     pub fn down(
         &mut self,
@@ -67,6 +83,7 @@ impl Hands {
         q: [f64; 2],
         t: f64,
     ) {
+        let side = Self::whose(table, l, side, q);
         // the toy's token: tapped, it plays that side a step stronger (round again after the strongest)
         if !table.human[side] {
             let k = l.token(side);
@@ -217,5 +234,33 @@ impl Hands {
         } else {
             [0.0, 0.0]
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::Rules;
+    use toy_kit::seats::Edge;
+
+    #[test]
+    fn a_persons_piece_is_theirs_in_either_half() {
+        let l = Layout::new([390.0, 844.0], Edge::Bottom);
+        let mut tb = Table::new(&l, Rules::default(), 3);
+        // player 1's piece on their last square, in player 0's half (the exit is at player 0's end)
+        tb.pieces.place(1, 0, 14);
+        tb.pieces.snap(&l);
+        let q = l.square(1, 14);
+        assert_eq!(l.half(q), 0);
+        // the toy plays player 1: a finger there is player 0's (and takes nothing of the toy's)
+        assert_eq!(Hands::whose(&tb, &l, 0, q), 0);
+        // a person plays player 1: it is theirs
+        tb.human = [true, true];
+        assert_eq!(Hands::whose(&tb, &l, 0, q), 1);
+        // and a finger on one of player 0's own pieces stays theirs
+        let own = l.waiting(0, 0);
+        assert_eq!(Hands::whose(&tb, &l, 0, own), 0);
+        // empty table: the half it came down in
+        assert_eq!(Hands::whose(&tb, &l, 1, l.mid), 1);
     }
 }

@@ -115,6 +115,11 @@ pub struct Seals {
     pub hand: [f64; 2],
     /// The winner's strip, its seven figures done, fired hard and red as a record is (0 wet, 1 fired).
     pub fired: [f64; 2],
+    /// The winner's seal, its seventh figure rolled, held up large and turned slowly so its figure rolls
+    /// by big (0 its size, 1 large).
+    pub big: [f64; 2],
+    /// The toy's player at the winner's end risen off the table, his hand up (0 seated, 1 risen).
+    pub rise: [f64; 2],
 }
 
 impl Table {
@@ -395,18 +400,22 @@ impl Table {
             let sl = &mut self.seals;
             sl.lift[p] += (want_lift - sl.lift[p]) * k;
             sl.lit[p] += (want_lift - sl.lit[p]) * quick;
-            let hand = if !self.human[p] && !over && p == side {
+            let won = over && winner == Some(p);
+            let hand = if !self.human[p] && (won || (!over && p == side)) {
                 1.0
             } else {
                 0.0
             };
             sl.hand[p] += (hand - sl.hand[p]) * quick;
-            let fire = if over && winner == Some(p) && sl.roll[p] > pitch * 6.9 {
-                1.0
-            } else {
-                0.0
-            };
+            let done = won && sl.roll[p] > pitch * 6.9;
+            let fire = if done { 1.0 } else { 0.0 };
             sl.fired[p] += (fire - sl.fired[p]) * (1.0 - (-dt * 1.6).exp());
+            // the win's one moment, at the winner's end only: the seal grows in the hand as the strip
+            // fires, and the toy's player there rises
+            let slow = 1.0 - (-dt * 2.4).exp();
+            sl.big[p] += (fire - sl.big[p]) * slow;
+            let rise = if done && !self.human[p] { 1.0 } else { 0.0 };
+            sl.rise[p] += (rise - sl.rise[p]) * slow;
             let tag = if self.human[p] { 0.0 } else { 1.0 };
             sl.tag[p] += (tag - sl.tag[p]) * k;
             // rolled on at a hand's pace, one figure for each piece home (or back, the clay smoothed)
@@ -421,7 +430,8 @@ impl Table {
             if d.abs() > 0.5 {
                 sl.spin[p] = 0.0;
             } else if up {
-                sl.spin[p] += pitch * 1.2 * dt;
+                // held large, it turns slower, a figure going by in about two seconds
+                sl.spin[p] += pitch * (1.2 - 0.7 * sl.big[p]) * dt;
             }
             for x in [
                 &mut sl.roll[p],
@@ -430,6 +440,9 @@ impl Table {
                 &mut sl.lit[p],
                 &mut sl.tag[p],
                 &mut sl.hand[p],
+                &mut sl.fired[p],
+                &mut sl.big[p],
+                &mut sl.rise[p],
             ] {
                 if !x.is_finite() {
                     *x = 0.0;
@@ -681,5 +694,46 @@ mod tests {
         let throws = tb.game.record.len() as f64;
         eprintln!("a game of {throws} throws in {t:.0} s");
         assert!(t / throws < 2.6, "{} s a throw", t / throws);
+    }
+
+    #[test]
+    fn the_win_is_one_moment_at_the_winners_end() {
+        let l = Layout::new([390.0, 844.0], Edge::Bottom);
+        let mut tb = Table::new(&l, Rules::default(), 11);
+        let mut t = 0.0;
+        while !matches!(tb.phase, Phase::Over { .. }) && t < 900.0 {
+            tb.update(&l, t, 1.0 / 60.0);
+            t += 1.0 / 60.0;
+        }
+        let w = tb.game.pos.winner().expect("a winner") as usize;
+        for _ in 0..240 {
+            tb.update(&l, t, 1.0 / 60.0);
+            t += 1.0 / 60.0;
+        }
+        let sl = tb.seals;
+        // the winner's seal held large, its strip fired, the toy's player there risen with his hand up
+        assert!(sl.big[w] > 0.9 && sl.fired[w] > 0.9 && sl.rise[w] > 0.9 && sl.hand[w] > 0.9);
+        // the loser's end as it was: nothing grows, rises or fires there
+        let o = 1 - w;
+        assert!(sl.big[o] < 0.01 && sl.fired[o] < 0.01 && sl.rise[o] < 0.01 && sl.hand[o] < 0.01);
+        // a person who wins has no tag to rise; the seal still grows
+        tb.human[w] = true;
+        for _ in 0..240 {
+            tb.update(&l, t, 1.0 / 60.0);
+            t += 1.0 / 60.0;
+        }
+        assert!(tb.seals.rise[w] < 0.05 && tb.seals.big[w] > 0.9);
+        // the next game puts it all back
+        tb.new_game(&l, t);
+        for _ in 0..240 {
+            tb.update(&l, t, 1.0 / 60.0);
+            t += 1.0 / 60.0;
+        }
+        assert!(tb
+            .seals
+            .big
+            .iter()
+            .chain(&tb.seals.fired)
+            .all(|&x| x < 0.05));
     }
 }

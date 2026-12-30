@@ -91,7 +91,7 @@ Expectiminimax over the dice (Wikipedia, *Expectiminimax*, <https://en.wikipedia
 leaf, the search and its slicing are written for this toy; nothing is taken from any engine (no GPL code).
 The search is an explicit stack of frames held between frames, 10,000 positions a slice, with no thread.
 
-Three strengths, chosen by touching the toy's player at an end it plays, a clay tag sealed with a seated man at his game, beside the board on the phone's one side (one to three pits pressed under him):
+Three strengths, chosen by touching the toy's player at an end it plays, a clay tag sealed with a seated man at his game, at that end beside the dice's ground on the phone's one side (one to three pits pressed under him):
 looking no throw ahead with much noise on each move's worth, one throw ahead with a little, and four throws
 ahead with none. Measured (`cargo run --release -p ur --example think`, on this machine, shared): the
 deepest looks at about 67,000 positions a move on average, 4.9 ms of search spread over the frames, each
@@ -182,8 +182,9 @@ playing senet"; "People are depicted playing senet in a painting in the tomb of 
 Rashepses", <https://en.wikipedia.org/wiki/Senet>, fetched December 30, 2026). On his turn his hand is
 raised over the board with a piece in it; waiting, it rests on his knee. The pits pressed under him are how
 deeply he plays; a tap on him adds one, round again after three. A touch anywhere else on his end sits
-there, and his tag is taken away. The two tags lie on the same side of the phone (player 0's right,
-player 1's left), so the dice handed round the other side never pass over them.
+there, and his tag is taken away. Each tag lies at its own end, beside that end's dice and past its strip,
+both on the same side of the phone (player 0's right, player 1's left), so the dice handed round the other
+side never pass over them. When he wins, his tag rises off the table, his hand up with a piece.
 
 The board is the British Museum's, built as the original was (`inlay.rs`), laid down the table from one
 player to the other (its big block at the far end) so it fills the phone: twenty shell plaques, each
@@ -234,13 +235,15 @@ with a clipping contact in the loop that makes the bridge's buzz, over two body 
 fifths and fourths to a seven-note scale on D (147 Hz), its top two strings an octave over the lowest two.
 The game plays it, each player's hand on its own place on the strings (player 0 near the middle, round;
 player 1 near the bridge, bright): the thrower's own string sounds as their throw comes (D for player 0, the
-A over it for player 1); the white tips are counted on the high strings, one soft pluck each; a sliding
+A over it for player 1); the white tips are counted on the high strings, one soft pluck each, in a figure chosen for each throw and
+never the last throw's; a sliding
 piece plucks the string of each square it passes, louder the further along; landing plucks fuller. The moments that turn a game answer with a
 phrase, chosen among a few for each and never the same twice running (`sound::PHRASES`), each note a little
 loose in time as a hand plays: a rosette, the dichord of a fifth and a turn round its upper string; a piece
 knocked off, the lowest strings struck hard and a run falling to them in its owner's hand; one borne off, a
 phrase that climbs higher as the strip fills, with the soft hush of the seal pressed into wet clay; a game
-won, every string swept up and the winner's tune. The dice sit under the lyre in the mix, heard, never over
+won, every string swept up, the winner's tune, and a closing phrase down to the lowest string, rung with
+the fifth over it, as the winner's seal is held up large over its fired strip, its figure rolling by. The dice sit under the lyre in the mix, heard, never over
 it. A throw that moves nothing is a string stopped by the palm. The mix is held
 2 dB under full scale by a soft limiter. The dice are four stone bodies knocking on dry clay and on each
 other, from the simulation's own contacts (a click and short ringing modes, brighter stone on stone), and

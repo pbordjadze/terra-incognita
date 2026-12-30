@@ -183,6 +183,9 @@ impl Ur {
         let h = l.token_half();
         r[62] = [f(h[0]), f(h[1]), f(l.pitch()), 0.0];
         r[63] = [f(sl.hand[0]), f(sl.hand[1]), 0.0, 0.0];
+        r[64] = [f(sl.big[0]), f(sl.big[1]), f(sl.rise[0]), f(sl.rise[1])];
+        let waiting = |p: usize| self.table.pieces.on(p, 0).is_some() as u8 as f32;
+        r[65] = [waiting(0), waiting(1), 0.0, 0.0];
         r
     }
 

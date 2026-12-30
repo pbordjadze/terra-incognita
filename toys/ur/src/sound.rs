@@ -208,7 +208,7 @@ const NOTES: usize = 32;
 
 /// The phrases the lyre answers the play with, in steps up the strings from where each begins: a few for
 /// each moment, chosen at random so a game's answers vary.
-pub const PHRASES: [&[&[u8]]; 4] = [
+pub const PHRASES: [&[&[u8]]; 6] = [
     // a piece borne off: climbing
     &[
         &[0, 2, 4],
@@ -227,7 +227,28 @@ pub const PHRASES: [&[&[u8]]; 4] = [
         &[0, 4, 7, 8, 7, 4, 7],
         &[0, 3, 4, 7, 5, 7],
     ],
+    // a throw counted, a pluck for each white tip, on the high strings (steps down from the top): each
+    // throw its own figure
+    &[
+        &[0, 1, 2, 3],
+        &[2, 1, 0, 1],
+        &[1, 2, 0, 3],
+        &[0, 2, 1, 3],
+        &[2, 0, 1, 0],
+        &[1, 0, 2, 1],
+        &[3, 2, 1, 0],
+    ],
+    // the game's close, after the winner's tune: down to the lowest string, rung with the fifth over it
+    &[&[4, 2, 1, 0], &[3, 1, 0], &[5, 4, 2, 0], &[4, 3, 1, 0]],
 ];
+
+/// The moments, as `PHRASES` numbers them.
+const HOME: usize = 0;
+const KNOCKED: usize = 1;
+const ROSETTE: usize = 2;
+const TUNE: usize = 3;
+const COUNT: usize = 4;
+const CLOSE: usize = 5;
 
 struct Voice {
     shared: Arc<Mutex<Shared>>,
@@ -254,7 +275,7 @@ struct Voice {
     /// Phrase notes to come: (seconds to go, string, strength, where plucked); strength 0 is a free slot.
     notes: [(f32, u8, f32, f32); NOTES],
     /// The last phrase chosen for each moment (so the next differs), and the chooser's state.
-    last: [usize; 4],
+    last: [usize; PHRASES.len()],
     seed: u32,
 }
 
@@ -278,7 +299,7 @@ impl Voice {
             noise: Noise::new(99),
             rate: 0.0,
             notes: [(0.0, 0, 0.0, 0.2); NOTES],
-            last: [usize::MAX; 4],
+            last: [usize::MAX; PHRASES.len()],
             seed: 0x5EA1,
         };
         v.retune(48_000.0);
@@ -319,7 +340,7 @@ impl Voice {
     }
 
     /// A phrase from string `root`, a step every `beat` seconds after `delay`, the last note fullest; each
-    /// note's time and strength a little loose, as a hand plays.
+    /// note's time and strength a little loose, as a hand plays. When its last note sounds (seconds on).
     #[allow(clippy::too_many_arguments)] // a phrase is all of these: where, when, how and by whom
     fn phrase(
         &mut self,
@@ -330,10 +351,11 @@ impl Voice {
         beat: f32,
         vel: f32,
         at: f32,
-    ) {
+    ) -> f32 {
         let tune = self.choose(m);
         let top = tune.iter().copied().max().unwrap_or(0) as usize;
         let n = tune.len();
+        let mut last = delay;
         for (i, &step) in tune.iter().enumerate() {
             let s = if down {
                 root.saturating_sub(top - step as usize)
@@ -347,8 +369,10 @@ impl Voice {
                 } else {
                     0.85 + 0.1 * self.noise.uniform()
                 };
-            self.note(delay + i as f32 * beat * loose, s, v, at);
+            last = delay + i as f32 * beat * loose;
+            self.note(last, s, v, at);
         }
+        last
     }
 
     fn ping(&mut self, hz: f32, amp: f32, tau: f32, pan: f32) {
@@ -435,9 +459,13 @@ impl Voice {
         let own = |side: usize| if side == 0 { 0 } else { 4 };
         match c {
             Cue::Read { throw, side } => {
-                // the white tips counted on the high strings, one soft pluck each, falling
-                for k in 0..throw as usize {
-                    self.strings[8 - k].later_at(0.05 + k as f32 * 0.09, 0.16, hand(side));
+                // the white tips counted on the high strings, one soft pluck each, in a figure chosen
+                // for this throw (never the last throw's)
+                let figure = self.choose(COUNT);
+                let beat = 0.08 + 0.03 * self.noise.uniform();
+                for (k, &down) in figure.iter().take(throw as usize).enumerate() {
+                    let at = 0.05 + k as f32 * beat * (1.0 + 0.1 * self.noise.white());
+                    self.strings[8 - down as usize].later_at(at, 0.16, hand(side));
                 }
             }
             Cue::Step { sq, side } => {
@@ -455,7 +483,7 @@ impl Voice {
                     // turn round the upper one: another throw
                     let root = s.min(4);
                     self.strings[root + 4].later_at(0.02, 0.45, hand(side));
-                    self.phrase(2, root, false, 0.2, 0.11, 0.36, hand(side));
+                    self.phrase(ROSETTE, root, false, 0.2, 0.11, 0.36, hand(side));
                 }
                 self.click(0.8, side_pan(side));
             }
@@ -472,12 +500,12 @@ impl Voice {
                 // struck hard and low, and a run falling to them in the hand of the one knocked off
                 self.strings[0].pluck_at(0.8, 0.4);
                 self.strings[1].later(0.01, 0.6);
-                self.phrase(1, own(side) + 3, true, 0.16, 0.1, 0.42, hand(side));
+                self.phrase(KNOCKED, own(side) + 3, true, 0.16, 0.1, 0.42, hand(side));
             }
             Cue::Home { count, side } => {
                 // a phrase that climbs higher as the strip fills
                 let root = (count as usize).min(4);
-                self.phrase(0, root, false, 0.0, 0.13, 0.42, hand(side));
+                self.phrase(HOME, root, false, 0.0, 0.13, 0.42, hand(side));
                 self.press = 0.6;
             }
             Cue::Turn { side } => self.strings[own(side)].pluck_at(0.2, hand(side)),
@@ -485,8 +513,11 @@ impl Voice {
                 for s in 0..9 {
                     self.strings[s].later_at(s as f32 * 0.07, 0.4, hand(side));
                 }
-                // the winner's tune, from their own string
-                self.phrase(3, own(side).min(1), false, 0.85, 0.2, 0.42, hand(side));
+                // the winner's tune, from their own string, and the close: down to the lowest string,
+                // the fifth over it rung with the last note
+                let tune = self.phrase(TUNE, own(side).min(1), false, 0.85, 0.2, 0.42, hand(side));
+                let end = self.phrase(CLOSE, 0, false, tune + 0.45, 0.27, 0.4, 0.3);
+                self.note(end + 0.015, 4, 0.36, 0.3);
             }
             _ => {}
         }
@@ -684,5 +715,37 @@ mod tests {
             peak(17_000, 24_000) > 0.6 * peak(9_000, 16_000),
             "the phrase stopped"
         );
+    }
+
+    #[test]
+    fn the_win_closes_with_a_phrase_after_the_tune() {
+        let snd = Sound::default();
+        let mut v = snd.synth();
+        v.prepare(48_000.0);
+        snd.cue(Cue::Won { side: 0 });
+        let mut out = vec![0.0f32; 48_000 * 2 * 5];
+        v.render(&mut out, 2, 48_000.0);
+        assert!(out.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
+        let peak = |a: f32, b: f32| {
+            let (a, b) = ((a * 48_000.0) as usize, (b * 48_000.0) as usize);
+            out[a * 2..b * 2]
+                .iter()
+                .map(|x| x.abs())
+                .fold(0.0, f32::max)
+        };
+        // the close still plucking new notes well after the tune's last
+        assert!(peak(3.4, 4.2) > 0.4 * peak(1.0, 2.0), "no close");
+    }
+
+    #[test]
+    fn each_throw_is_counted_in_its_own_figure() {
+        for figure in PHRASES[COUNT] {
+            assert_eq!(figure.len(), 4);
+            assert!(figure.iter().all(|&d| d <= 8));
+        }
+        // the first two plucks (a throw of two) differ between figures, so even small throws vary
+        let mut firsts: Vec<&[u8]> = PHRASES[COUNT].iter().map(|f| &f[..2]).collect();
+        firsts.dedup();
+        assert!(firsts.len() > 4);
     }
 }

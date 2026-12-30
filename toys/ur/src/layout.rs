@@ -6,13 +6,13 @@
 //! The board runs from one player to the other down the middle of the table, so it can be as large as the
 //! phone is long: its big block of twelve at player 1's end, its small block of six at player 0's, each
 //! player's own column on their left hand. At each end, nearest the player, a strip of wet clay where their
-//! seal is rolled one figure on for each piece they bear off, the borne-off pieces stacked beside it, and
-//! between that and the board the ground their dice are thrown on. Each player's pieces wait in the notch
-//! beside the bridge on their own side, by the square they enter on, and stand there again borne off, by
-//! the square they leave from. Beside the board, both on the same side of the phone (player 0's right,
-//! player 1's left) so the dice handed round the other side never cross them, the clay tags of the toy's
-//! players, one for each end the toy plays. Every end keeps clear of the screen's corners, where the native
-//! frame's buttons sit, and of a tall phone's sensor housing and home bar.
+//! seal is rolled one figure on for each piece they bear off, and between that and the board the ground
+//! their dice are thrown on. Each player's pieces wait off the board, stacked beside its frame on their own
+//! side by the square they enter on; borne off they stand in the notch beside the bridge, by the square
+//! they leave from. At each end, beside the dice's ground and both on the same side of the phone (player
+//! 0's right, player 1's left) so the dice handed round the other side never cross them, the clay tag of
+//! the toy's player for that end, when the toy plays it. Every end keeps clear of the screen's corners,
+//! where the native frame's buttons sit, and of a tall phone's sensor housing and home bar.
 use crate::game::{cell, is_square};
 use toy_kit::seats::{Edge, Seat};
 
@@ -131,20 +131,23 @@ impl Layout {
         self.s * 0.4
     }
 
-    /// Where player `p`'s waiting pieces lie, the `k`th from the bottom: stacked in the notch beside the
-    /// bridge on their own side, by the square they enter on.
+    /// Where player `p`'s waiting pieces lie, the `k`th from the bottom: off the board, a stack beside its
+    /// frame on their own side, just their side of the table's middle (both enter beside it, on the big
+    /// block's last squares), shingled toward their end.
     pub fn waiting(&self, p: usize, k: usize) -> [f64; 2] {
-        let own = if p == 0 { 0 } else { 2 };
-        // the notch runs from the small block's frame to the big block's: this stack at its big block end,
-        // shingled toward the middle
-        let c = self.cell(4, own);
+        let out = (1.5 + FRAME + 0.2) * self.s + self.piece();
+        let (u, toward) = if p == 0 {
+            (self.mid[0] - out, -1.0)
+        } else {
+            (self.mid[0] + out, 1.0)
+        };
         [
-            c[0] + (k as f64 % 2.0 - 0.5) * self.s * 0.04,
-            self.mid[1] - (FRAME + 0.4) * self.s - k as f64 * self.s * 0.03,
+            u + (k as f64 % 2.0 - 0.5) * self.s * 0.04,
+            self.mid[1] + toward * ((FRAME + 0.4) * self.s + k as f64 * self.s * 0.03),
         ]
     }
 
-    /// Where player `p`'s borne-off pieces stand, the `k`th from the bottom: a stack in the same notch, by
+    /// Where player `p`'s borne-off pieces stand, the `k`th from the bottom: a stack in the notch beside the bridge, by
     /// the square they leave from, at its small block end.
     pub fn home(&self, p: usize, k: usize) -> [f64; 2] {
         let own = if p == 0 { 0 } else { 2 };
@@ -190,7 +193,8 @@ impl Layout {
         [u0, v0, u0 + long, v1]
     }
 
-    /// The ground the dice may roll on for player `p`, on the table: `[u0, v0, u1, v1]`.
+    /// The ground the dice may roll on for player `p`, on the table: `[u0, v0, u1, v1]`, between the strip
+    /// and the board, short of the toy's player at that end.
     pub fn dice_ground(&self, p: usize) -> [f64; 4] {
         let b = self.band();
         let (lo, hi) = (
@@ -198,32 +202,29 @@ impl Layout {
             self.board_near() - self.s * BOARD_CLEAR,
         );
         let (lo, hi) = (lo.min(hi - 10.0), hi);
-        let (u0, u1) = (self.s * 0.3, self.across - self.s * 0.3);
+        let u0 = self.s * 0.3;
+        let u1 = (self.token(0)[0] - self.token_half()[0] - self.s * 0.15).max(u0 + 10.0);
         if p == 0 {
             [u0, lo, u1, hi]
         } else {
-            [
-                self.across - u1,
-                self.deep - hi,
-                self.across - u0,
-                self.deep - lo,
-            ]
+            [u0, self.deep - hi, u1, self.deep - lo]
         }
     }
 
-    /// Where the dice wait for player `p`'s throw.
+    /// Where the dice wait for player `p`'s throw: on their ground, a little to the player's left of its
+    /// middle.
     pub fn dice_rest(&self, p: usize) -> [f64; 2] {
-        let g = self.dice_ground(0);
-        let local = [self.across * 0.36, (g[1] + g[3]) * 0.5];
-        self.local(p, local)
+        let g = self.dice_ground(p);
+        let k = if p == 0 { 0.42 } else { 0.58 };
+        [g[0] + (g[2] - g[0]) * k, (g[1] + g[3]) * 0.5]
     }
 
-    /// Where the toy's player sits for player `p`'s end: a clay tag beside the board in their half, on the
-    /// phone's one side (player 0's right, player 1's left).
+    /// Where the toy's player sits for player `p`'s end: a clay tag at that end, beside the dice's ground,
+    /// between the strip's end and the phone's side (player 0's right, player 1's left), above the corner's
+    /// buttons and short of the board.
     pub fn token(&self, p: usize) -> [f64; 2] {
-        let right = self.board_sides()[1];
-        let u = (right + self.across) * 0.5;
-        let v = self.board_near() + self.s * 1.9;
+        let u = (self.band()[2] + self.across) * 0.5;
+        let v = (CORNER + self.board_near()) * 0.5;
         if p == 0 {
             [u, v]
         } else {
@@ -236,10 +237,11 @@ impl Layout {
         -self.across * 0.3
     }
 
-    /// The tag's half size (across, along), points.
+    /// The tag's half size (across, along), points: as tall as its end allows.
     pub fn token_half(&self) -> [f64; 2] {
-        let room = (self.across - self.board_sides()[1]) * 0.5 - 4.0;
-        [(self.s * 0.62).min(room), self.s * 0.95]
+        let room = (self.across - self.band()[2]) * 0.5 - 6.0;
+        let tall = (self.board_near() - CORNER) * 0.5 - 2.0;
+        [(self.s * 0.62).min(room), (self.s * 0.95).min(tall)]
     }
 
     /// Which player's half a table point is in.
@@ -297,31 +299,73 @@ mod tests {
             if l.across > 300.0 {
                 assert!(b[0] > CORNER && b[2] < l.across - CORNER, "{size:?} {b:?}");
             }
-            // the stacks stand in the notches, off the squares
+            // the borne-off stand in the notches, off the squares; the waiting off the board, beside its
+            // frame in their own half, on the screen
+            let [a, bb] = l.board_sides();
             for p in 0..2 {
                 for k in [0, 6] {
-                    for q in [l.home(p, k), l.waiting(p, k)] {
-                        assert!(l.cell_at(q).is_none(), "{size:?} {q:?}");
-                        let [a, b] = l.board_sides();
-                        assert!(q[0] > a && q[0] < b, "{size:?} {q:?}");
-                    }
+                    let q = l.home(p, k);
+                    assert!(l.cell_at(q).is_none(), "{size:?} {q:?}");
+                    assert!(q[0] > a && q[0] < bb, "{size:?} {q:?}");
+                    let w = l.waiting(p, k);
+                    let r = l.piece();
+                    assert!(w[0] + r < a || w[0] - r > bb, "{size:?} {w:?}");
+                    assert!(
+                        w[0] - r > 8.0 && w[0] + r < l.across - 8.0,
+                        "{size:?} {w:?}"
+                    );
+                    assert_eq!(l.half(w), p, "{size:?} {w:?}");
                 }
-            }
-            for p in 0..2 {
-                let g = l.dice_ground(p);
-                assert!(g[3] - g[1] > crate::dice::EDGE * 2.0, "{size:?} {g:?}");
-                let k = l.token(p);
-                let h = l.token_half();
-                assert!(
-                    k[0] - h[0] > l.board_sides()[1] || k[0] + h[0] < l.board_sides()[0],
-                    "{size:?}"
-                );
-                // the tags lie off the dice's ground and away from the side the dice are handed round
-                assert!(k[1] - h[1] > g[3] || k[1] + h[1] < g[1], "{size:?}");
-                assert!(k[0] > l.mid[0] && l.round_side() < l.mid[0]);
             }
             // the board is the size of the phone: at least half as long as the table is deep
             assert!(l.s * 8.0 > l.deep * 0.5, "{size:?} {}", l.s);
+        }
+    }
+
+    fn sizes() -> [Layout; 4] {
+        [
+            [390.0, 844.0],
+            [320.0, 568.0],
+            [1024.0, 1366.0],
+            [844.0, 390.0],
+        ]
+        .map(|size| {
+            let edge = if size[0] > size[1] {
+                Edge::Right
+            } else {
+                Edge::Bottom
+            };
+            Layout::new(size, edge)
+        })
+    }
+
+    #[test]
+    fn each_end_has_its_dice_and_its_tag() {
+        for l in sizes() {
+            let size = [l.across, l.deep];
+            let b = l.band();
+            for p in 0..2 {
+                let g = l.dice_ground(p);
+                assert!(g[3] - g[1] > crate::dice::EDGE * 2.0, "{size:?} {g:?}");
+                assert!(g[2] - g[0] > crate::dice::EDGE * 4.0, "{size:?} {g:?}");
+                let rest = l.dice_rest(p);
+                assert!(rest[0] > g[0] && rest[0] < g[2] && rest[1] > g[1] && rest[1] < g[3]);
+                // the tag at its own end: past the strip's end and beside the dice's ground, off the
+                // board, above the corners' buttons at that end, its half of the table
+                let k = l.token(p);
+                let h = l.token_half();
+                assert_eq!(l.half(k), p, "{size:?}");
+                let own = l.local(p, k);
+                assert!(own[1] - h[1] >= CORNER - 0.5, "{size:?} {own:?} {h:?}");
+                assert!(
+                    own[1] + h[1] <= l.board_near() + 0.5,
+                    "{size:?} {own:?} {h:?}"
+                );
+                assert!(k[0] - h[0] > g[2] && k[0] - h[0] > b[2], "{size:?}");
+                assert!(k[0] + h[0] < l.across - 4.0, "{size:?}");
+                assert!(h[0] > l.s * 0.3 && h[1] > l.s * 0.5, "{size:?} {h:?}");
+                assert!(k[0] > l.mid[0] && l.round_side() < l.mid[0]);
+            }
         }
     }
 }

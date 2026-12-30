@@ -6,7 +6,7 @@
 // from their shapes. Everything is in the table's frame, points (layout.rs); the uniforms are packed as
 // lib.rs's `Uniforms` writes them.
 
-struct U { v: array<vec4<f32>, 64> };
+struct U { v: array<vec4<f32>, 66> };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var atlas: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;
@@ -174,14 +174,28 @@ fn frieze(p: u32, q: vec2<f32>) -> vec4<f32> {
 
 // where a seal is drawn: lifted off the clay toward the board, as a hand holds it up to turn
 fn seal_lift_off(p: u32) -> f32 { return lifted(p) * side() * 0.1; }
+// the winner's seal, its seventh figure rolled, held up large (0 its size, 1 large), and the toy's player
+// at the winner's end risen (0 seated, 1 risen)
+fn big(p: u32) -> f32 { return u.v[64][p]; }
+fn risen(k: u32) -> f32 { return u.v[64][2u + k]; }
+fn grow(p: u32) -> f32 { return 1.0 + 0.85 * big(p); }
+// a point in player p's frame taken back to where it lies on the seal at its own size: held large, the seal
+// grows about the end of the strip nearer its player, so it rises toward the board and keeps off the edge
+fn seal_frame(p: u32, o: vec2<f32>) -> vec2<f32> {
+  let b = band();
+  let foot = b.y - side() * 0.1;
+  return vec2<f32>(o.x + seal_shift(p), (o.y - seal_lift_off(p) - foot) / grow(p) + foot);
+}
+// held large, it is drawn back over its strip, so it keeps its place beside the toy's player
+fn seal_shift(p: u32) -> f32 { return (grow(p) - 1.0) * circ() / 6.2831853 * 1.25; }
 
 // the seal at the head of its strip: a cylinder of lapis (player 0) or dark chlorite (player 1), its
 // carving showing as it turns; colour and coverage
 fn seal(p: u32, q: vec2<f32>) -> vec4<f32> {
-  let l = own(p, q) - vec2<f32>(0.0, seal_lift_off(p));
+  let l = seal_frame(p, own(p, q));
   let b = band();
   let s = side();
-  let r = circ() / 6.2831853 * (1.0 + 0.22 * lifted(p));
+  let r = circ() / 6.2831853 * (1.0 + 0.22 * lifted(p)) * grow(p);
   let x = (l.x - seal_at(p)) / r;
   let y0 = b.y - s * 0.1; let y1 = b.w + s * 0.1;
   if (abs(x) >= 1.0 || l.y < y0 || l.y > y1) { return vec4<f32>(0.0); }
@@ -197,8 +211,9 @@ fn seal(p: u32, q: vec2<f32>) -> vec4<f32> {
   if (p == 1u) { stone = vec3<f32>(0.16, 0.17, 0.15); }
   let fleck = step(0.985, hash2(floor(l * 2.0)));
   stone = mix(stone, vec3<f32>(0.75, 0.62, 0.3), fleck * select(0.0, 1.0, p == 0u));
-  // a cut is rough and holds the dust: duller, darker
-  let albedo = stone * (1.0 - 0.45 * d) + vec3<f32>(0.06) * d;
+  // a cut is rough and holds the dust: duller, darker; held large to the light, the pale dust in its
+  // cuts shows the figure whole
+  let albedo = mix(stone * (1.0 - 0.45 * d) + vec3<f32>(0.06) * d, vec3<f32>(0.72, 0.68, 0.58), smoothstep(0.15, 0.6, d) * 0.8 * big(p));
   let c = lit(albedo, n, 0.5 * (1.0 - d), 40.0);
   return vec4<f32>(c, ends);
 }
@@ -207,10 +222,10 @@ fn seal(p: u32, q: vec2<f32>) -> vec4<f32> {
 fn seal_shadow(p: u32, q: vec2<f32>) -> f32 {
   let l3 = light();
   let s = side();
-  let up = s * (0.3 + 0.7 * lifted(p));
-  let lq = own(p, q + l3.xy / l3.z * up) - vec2<f32>(0.0, seal_lift_off(p));
+  let up = s * (0.3 + 0.7 * lifted(p) + 0.5 * big(p));
+  let lq = seal_frame(p, own(p, q + l3.xy / l3.z * up));
   let b = band();
-  let r = circ() / 6.2831853;
+  let r = circ() / 6.2831853 * grow(p);
   let cx = seal_at(p);
   let soft = 0.55 - 0.25 * lifted(p);
   let across_c = 1.0 - smoothstep(r * soft, r * 1.05 + s * 0.2 * lifted(p), abs(lq.x - cx));
@@ -363,8 +378,9 @@ fn token(k: u32, q: vec2<f32>) -> vec4<f32> {
   if (t.w <= 0.004) { return vec4<f32>(0.0); }
   let hs = u.v[62].xy;
   let s = side();
-  // in its player's own frame: across, and up toward the board
-  let d = own_dir(k, q - t.xy);
+  // in its player's own frame: across, and up toward the board; risen, it stands off the table, nearer
+  // the eye and so a little larger
+  let d = (own_dir(k, q - t.xy) - vec2<f32>(0.0, s * 0.12 * risen(k))) / (1.0 + 0.2 * risen(k));
   let wob = (noise2(d * 0.11 + f32(k) * 17.0) - 0.5) * s * 0.08;
   let inset = min(hs.x - abs(d.x), hs.y - abs(d.y)) + wob;
   if (inset < 0.0) { return vec4<f32>(0.0); }
@@ -399,6 +415,20 @@ fn token(k: u32, q: vec2<f32>) -> vec4<f32> {
   return vec4<f32>(lit(albedo, n, 0.05, 10.0), smoothstep(0.0, 1.0, inset * ppp()) * t.w);
 }
 
+// the risen tag's shadow on the table, longer and softer the higher it stands
+fn token_shadow(k: u32, q: vec2<f32>) -> f32 {
+  let t = u.v[60u + k];
+  let up = risen(k);
+  if (t.w <= 0.004 || up <= 0.004) { return 0.0; }
+  let l3 = light();
+  let s = side();
+  let hs = u.v[62].xy;
+  let d = own_dir(k, q + l3.xy / l3.z * s * 0.3 * up - t.xy) - vec2<f32>(0.0, s * 0.12 * up);
+  let soft = s * 0.2;
+  let box = max(abs(d.x) - hs.x * 1.1, abs(d.y) - hs.y * 1.1);
+  return 0.24 * up * t.w * (1.0 - smoothstep(-soft, soft, box));
+}
+
 fn over(dst: vec3<f32>, src: vec4<f32>) -> vec3<f32> { return mix(dst, src.rgb, clamp(src.a, 0.0, 1.0)); }
 
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
@@ -423,12 +453,14 @@ fn over(dst: vec3<f32>, src: vec4<f32>) -> vec3<f32> { return mix(dst, src.rgb, 
   for (var k = 0u; k < PIECES; k = k + 1u) { shade = max(shade, piece_shadow(k, q)); }
   for (var d = 0u; d < 4u; d = d + 1u) { shade = max(shade, die_shadow(d, q)); }
   for (var p = 0u; p < 2u; p = p + 1u) { shade = max(shade, seal_shadow(p, q)); }
+  for (var k = 0u; k < 2u; k = k + 1u) { shade = max(shade, token_shadow(k, q)); }
   c = c * (1.0 - shade);
-  for (var p = 0u; p < 2u; p = p + 1u) { c = over(c, seal(p, q)); }
   for (var k = 0u; k < 2u; k = k + 1u) { c = over(c, token(k, q)); }
   // pieces, the lifted ones last (their order is set on the CPU: lowest first)
   for (var k = 0u; k < PIECES; k = k + 1u) { c = over(c, piece_shade(k, q)); }
   for (var d = 0u; d < 4u; d = d + 1u) { c = over(c, die(d, q)); }
+  // the seals over the dice: a seal held up, and the winner's held large, is above the table
+  for (var p = 0u; p < 2u; p = p + 1u) { c = over(c, seal(p, q)); }
   // a lamp over the player whose turn it is: their end (strip, seal and dice), their stacks in the notch
   // and the toy's player for them, warm and bright; the other player's in the dusk
   var bright = 1.0;
@@ -438,11 +470,15 @@ fn over(dst: vec3<f32>, src: vec4<f32>) -> vec3<f32> { return mix(dst, src.rgb, 
   for (var p = 0u; p < 2u; p = p + 1u) {
     let o = own(p, q);
     var region = 1.0 - smoothstep(0.12, 0.34, o.y / deep());
-    // the stacks: the notch on their own side of the bridge (cells 4 and 5 of their own row)
+    // the stacks: those borne off in the notch on their own side of the bridge (cells 4 and 5 of their
+    // own row), those waiting off the board beside it, their side of the middle (layout.rs)
     let sx = select(1.0, -1.0, p == 0u);
     let stacks = mid() + vec2<f32>(sx * s, -s);
     let ds = (q - stacks) / vec2<f32>(s * 0.75, s * 1.35);
     region = max(region, 0.75 * (1.0 - smoothstep(0.7, 1.2, length(ds))));
+    let waiting = mid() + vec2<f32>(sx * s * 2.267, sx * s * 0.65);
+    let dw = (q - waiting) / vec2<f32>(s * 0.6, s * 0.75);
+    region = max(region, 0.75 * u.v[65][p] * (1.0 - smoothstep(0.7, 1.2, length(dw))));
     let tg = u.v[60u + p];
     let dt = (q - tg.xy) / (u.v[62].xy * 1.25);
     region = max(region, (1.0 - smoothstep(0.8, 1.25, length(dt))) * tg.w);
