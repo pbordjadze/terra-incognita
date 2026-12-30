@@ -33,6 +33,8 @@ pub enum Hit {
     },
     /// A house's seeds scooped up.
     Scoop { x: f32, seeds: u8 },
+    /// A capture's seeds lifted out of their `houses` together: the beat before they fly.
+    Rise { houses: u8, seeds: u8, mv: u16 },
     /// A house's seeds taken up.
     Take { x: f32, seeds: u8 },
     /// Taken seeds landing in a store (the `nth` of the run).
@@ -236,6 +238,12 @@ fn third_below(midi: f32) -> f32 {
     }
 }
 
+/// The loudest the toy is: a soft knee into a ceiling under −1.5 dBFS (the disc never quite clips).
+fn ceiling(x: f32) -> f32 {
+    const TOP: f32 = 0.83;
+    TOP * (x / TOP).tanh()
+}
+
 fn hz(midi: f32) -> f32 {
     440.0 * ((midi - 69.0) / 12.0).exp2()
 }
@@ -363,6 +371,16 @@ impl Voice {
             Hit::Scoop { x, seeds } => {
                 let house = (((x + 1.0) * 2.5).round() as usize).min(5);
                 self.click(house, (seeds as u16).clamp(2, 12), 0.012, 0.3);
+            }
+            Hit::Rise { houses, seeds, mv } => {
+                // a quick handful off the wood, and the bar's chord struck down hard and held
+                self.click(12, (seeds as u16).clamp(3, 10), 0.007, 0.5);
+                let (bass, chord) = ROUND[mv as usize % 4];
+                self.pluck(bass[0], 0.75, true, 0.0);
+                let vel = 0.32 + 0.04 * f32::from(houses.min(4));
+                for (i, &c) in chord.iter().enumerate() {
+                    self.pluck(c, vel, false, (i as f32 - 2.0) * 0.2);
+                }
             }
             Hit::Take { x, seeds } => {
                 let house = (((x + 1.0) * 2.5).round() as usize).min(5) + 6;
@@ -508,7 +526,7 @@ impl Synth for Voice {
             let hiss = self.noise.white() * 0.004 * self.surface;
             l = l * 1.5 + (rec[0] * 3.0 + hiss);
             r = r * 1.5 + (rec[1] * 3.0 + hiss);
-            put(frame, (l * 1.1).tanh(), (r * 1.1).tanh());
+            put(frame, ceiling(l * 1.1), ceiling(r * 1.1));
         }
     }
 }

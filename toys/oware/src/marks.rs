@@ -1,7 +1,9 @@
 //! The cloth's marks of the game round the houses: each side's store (25 places, a seed printed in each
-//! captured, the 25th place the chief), framed when it wins; and each side's seat: the toy's player printed
-//! in it when the toy plays that side, a figure seated on an Asante stool with a crown of mate masie
-//! (wisdom), one to three, for its strength; a person's seat, the stool alone.
+//! captured, the empty places a seed's outline, the 25th place the chief), framed when it wins, faded when
+//! it loses; each side's seat, a figure on an Asante stool: leaning in, a hand out to the houses, when it is
+//! that side's turn, sitting back when it waits, standing at a win; the toy's player crowned with mate
+//! masie (wisdom), one to three, for its strength, a person's figure without; and at the end each side's
+//! count printed big across its houses.
 
 use crate::draw::{wet, Look, FRESH, OLD};
 use crate::layout::Layout;
@@ -10,12 +12,21 @@ use crate::print::{hash, Cut, Press, Printer};
 use crate::stamps;
 use std::f64::consts::PI;
 
+/// A store's empty place: a seed's outline.
+const EMPTY: &[Cut] = &[
+    Cut::Bar([-0.28, 0.0], [0.28, 0.0], 0.72),
+    Cut::Hole([-0.26, 0.0], 0.56),
+    Cut::Hole([0.0, 0.0], 0.56),
+    Cut::Hole([0.26, 0.0], 0.56),
+];
+
 /// Both sides' stores and seats.
 pub fn marks(p: &mut Printer, l: &Layout, tb: &Table, look: &Look, t: f64, cuts: &mut Vec<Cut>) {
     for side in 0..2u8 {
         store(p, l, tb, look, t, side);
         seat(p, l, tb, look, t, side, cuts);
     }
+    counts(p, l, tb, look, cuts);
 }
 
 fn store(p: &mut Printer, l: &Layout, tb: &Table, look: &Look, t: f64, side: u8) {
@@ -25,7 +36,12 @@ fn store(p: &mut Printer, l: &Layout, tb: &Table, look: &Look, t: f64, side: u8)
     let landed = s.store_fresh[side as usize];
     let w = wet(t, landed);
     let turn = if side == 0 { 0.0 } else { PI };
-    let dye = look.dye(side, 0.55, FRESH + 0.08);
+    let mut dye = look.dye(side, 0.55, FRESH + 0.08);
+    let lost = matches!(look.end, Some((Some(w), _)) if w != side);
+    if let (true, Some((_, since))) = (lost, look.end) {
+        // the side that lost: its store fades as the winner's is framed
+        dye += (0.2 - dye) * (since / 0.8).clamp(0.0, 1.0);
+    }
     for i in 0..n.max(25) {
         let at = l.slot(side, i);
         let id = hash(i as u64 + 1000, side as u64);
@@ -55,13 +71,14 @@ fn store(p: &mut Printer, l: &Layout, tb: &Table, look: &Look, t: f64, side: u8)
                 },
             );
         } else {
+            // an empty place: a seed's outline, waiting to be filled
             p.stamp(
-                &[Cut::Disc([0.0, 0.0], 1.0)],
+                EMPTY,
                 Press {
                     at,
-                    size: 0.03 * u,
-                    turn,
-                    dye: OLD,
+                    size: 0.13 * u,
+                    turn: turn + 0.4,
+                    dye: OLD * 0.8,
                     wet: 0.0,
                     id,
                 },
@@ -116,29 +133,132 @@ fn frame(p: &mut Printer, l: &Layout, side: u8, since: f64) {
     }
 }
 
-/// A figure seated on a stool, in the seat's frame (x across, y toward the board, a square's side 1):
-/// the head toward the player's edge, so the player across the cloth sees it sitting up facing them.
-fn figure(out: &mut Vec<Cut>) {
+/// A figure's pose, in the stamp's frame upside down (x across, y down from the head, a square's side 1).
+/// The points: head,
+/// shoulders (left, right), neck, hip, elbows and hands (left, right), knees (left, right), feet (left,
+/// right), and the stool's offset in y.
+#[derive(Clone, Copy, Debug)]
+struct Pose([[f64; 2]; 14]);
+
+/// Sitting back on the stool, the hands on the knees: waiting.
+const SIT: Pose = Pose([
+    [0.0, -0.5],
+    [-0.22, -0.28],
+    [0.22, -0.28],
+    [0.0, -0.26],
+    [0.0, 0.1],
+    [-0.31, 0.04],
+    [-0.22, 0.17],
+    [0.31, 0.04],
+    [0.22, 0.17],
+    [-0.25, 0.18],
+    [0.25, 0.18],
+    [-0.29, 0.7],
+    [0.29, 0.7],
+    [0.0, 0.0],
+]);
+
+/// Sitting up, larger, one hand raised high with a seed in it: to move.
+const RAISE: Pose = Pose([
+    [0.0, -0.52],
+    [-0.22, -0.3],
+    [0.22, -0.3],
+    [0.0, -0.28],
+    [0.0, 0.1],
+    [-0.31, 0.04],
+    [-0.22, 0.17],
+    [0.5, -0.42],
+    [0.5, -0.8],
+    [-0.25, 0.18],
+    [0.25, 0.18],
+    [-0.29, 0.7],
+    [0.29, 0.7],
+    [0.0, 0.0],
+]);
+
+/// Stood up off the stool, both hands up: the winner.
+const STAND: Pose = Pose([
+    [0.0, -0.64],
+    [-0.22, -0.42],
+    [0.22, -0.42],
+    [0.0, -0.4],
+    [0.0, 0.08],
+    [-0.46, -0.56],
+    [-0.5, -0.86],
+    [0.46, -0.56],
+    [0.5, -0.86],
+    [-0.12, 0.1],
+    [0.12, 0.1],
+    [-0.18, 0.62],
+    [0.18, 0.62],
+    [0.0, 0.34],
+]);
+
+/// Sunk on the stool, the head down: the side that lost.
+const SLUMP: Pose = Pose([
+    [0.0, -0.3],
+    [-0.2, -0.14],
+    [0.2, -0.14],
+    [0.0, -0.12],
+    [0.0, 0.12],
+    [-0.28, 0.1],
+    [-0.14, 0.2],
+    [0.28, 0.1],
+    [0.14, 0.2],
+    [-0.25, 0.2],
+    [0.25, 0.2],
+    [-0.29, 0.7],
+    [0.29, 0.7],
+    [0.0, 0.0],
+]);
+
+impl Pose {
+    fn toward(self, to: Pose, k: f64) -> Pose {
+        let mut out = self;
+        for (o, b) in out.0.iter_mut().zip(to.0) {
+            o[0] += (b[0] - o[0]) * k;
+            o[1] += (b[1] - o[1]) * k;
+        }
+        out
+    }
+
+    fn head(&self) -> [f64; 2] {
+        self.0[0]
+    }
+}
+
+/// A figure in `pose` on its Asante stool, cut as one stamp.
+fn figure(pose: &Pose, out: &mut Vec<Cut>) {
+    let [head, sl, sr, neck, hip, el, hl, er, hr, kl, kr, fl, fr, st] = pose.0;
+    let arm = |s: [f64; 2]| [s[0] * 1.2, s[1]];
     out.extend_from_slice(&[
         // head and shoulders
-        Cut::Disc([0.0, -0.5], 0.16),
-        Cut::Bar([-0.22, -0.28], [0.22, -0.28], 0.075),
+        Cut::Disc(head, 0.16),
+        Cut::Bar(sl, sr, 0.075),
         // the body, in its cloth worn over a shoulder
-        Cut::Bar([0.0, -0.26], [0.0, 0.1], 0.17),
-        // arms, the hands on the knees
-        Cut::Bar([-0.27, -0.27], [-0.31, 0.04], 0.06),
-        Cut::Bar([0.27, -0.27], [0.31, 0.04], 0.06),
-        Cut::Bar([-0.31, 0.04], [-0.22, 0.17], 0.055),
-        Cut::Bar([0.31, 0.04], [0.22, 0.17], 0.055),
+        Cut::Bar(neck, hip, 0.17),
+        // arms
+        Cut::Bar(arm(sl), el, 0.06),
+        Cut::Bar(arm(sr), er, 0.06),
+        Cut::Bar(el, hl, 0.055),
+        Cut::Bar(er, hr, 0.055),
+        Cut::Disc(hl, 0.06),
+        Cut::Disc(hr, 0.06),
+        // what the raised hand holds: a seed, once the hand is up
+        Cut::Bar(
+            [hr[0] - 0.04, hr[1] - 0.07],
+            [hr[0] + 0.04, hr[1] - 0.07],
+            0.1 * ((-0.4 - hr[1]) / 0.4).clamp(0.0, 1.0),
+        ),
         // lap
-        Cut::Bar([-0.25, 0.18], [0.25, 0.18], 0.07),
+        Cut::Bar(kl, kr, 0.07),
         // legs down past the stool, the feet out
-        Cut::Bar([-0.25, 0.2], [-0.29, 0.7], 0.06),
-        Cut::Bar([0.25, 0.2], [0.29, 0.7], 0.06),
-        Cut::Bar([-0.29, 0.72], [-0.4, 0.74], 0.045),
-        Cut::Bar([0.29, 0.72], [0.4, 0.74], 0.045),
+        Cut::Bar(kl, fl, 0.06),
+        Cut::Bar(kr, fr, 0.06),
+        Cut::Bar(fl, [fl[0] - 0.11, fl[1] + 0.02], 0.045),
+        Cut::Bar(fr, [fr[0] + 0.11, fr[1] + 0.02], 0.045),
     ]);
-    stool(out, 0.0);
+    stool(out, st[1]);
 }
 
 /// An Asante stool: the curved seat, its middle post and two side posts, the base (offset `dy`).
@@ -155,7 +275,30 @@ fn stool(out: &mut Vec<Cut>, dy: f64) {
     ]);
 }
 
-/// A side's seat.
+/// How `side`'s figure sits now: its pose, its size (squares) and its dye. Waiting it sits back, small and
+/// faded; to move it sits up, larger, freshly dipped, a hand raised with a seed in it; at the end the winner
+/// stands, both hands up, and the other sinks.
+fn bearing(look: &Look, side: u8) -> (Pose, f64, f64) {
+    let lit = look.lit[side as usize & 1];
+    let mut pose = SIT.toward(RAISE, lit);
+    let mut size = 0.86 + 0.34 * lit;
+    let mut dye = look.dye(side, 0.32, FRESH);
+    if let Some((w, since)) = look.end {
+        let k = (since / 0.5).clamp(0.0, 1.0);
+        let k = k * k * (3.0 - 2.0 * k);
+        let (to, sz, dy) = match w {
+            Some(w) if w == side => (STAND, 1.15, FRESH),
+            Some(_) => (SLUMP, 0.8, 0.24),
+            None => (SIT, 0.95, 0.6),
+        };
+        pose = SIT.toward(to, k);
+        size = 0.95 + (sz - 0.95) * k;
+        dye = 0.6 + (dy - 0.6) * k;
+    }
+    (pose, size, dye)
+}
+
+/// A side's seat: the toy's player (its crown of mate masie, one to three, its strength), or a person.
 #[allow(clippy::too_many_arguments)] // (a seat printed is all of these at once)
 fn seat(
     p: &mut Printer,
@@ -168,42 +311,44 @@ fn seat(
 ) {
     let u = l.u;
     let mid = l.strength(side);
-    let turn = if side == 0 { 0.0 } else { PI };
-    let sgn = if side == 0 { 1.0 } else { -1.0 };
+    // printed upright for whoever looks at it: each person their own figure, one person both (the toy's
+    // across from them), and the toy playing itself both for the phone's own way up
+    let to = match tb.human {
+        [true, true] if !tb.alone() => side,
+        [false, true] if !tb.alone() => 1,
+        _ => 0,
+    };
+    let turn = if to == 0 { PI } else { 0.0 };
+    let sgn = if to == 0 { -1.0 } else { 1.0 };
+    let (pose, size, dye) = bearing(look, side);
     cuts.clear();
-    if !tb.toy_plays(side) {
-        // a person sits here: their stool, the seat taken
-        stool(cuts, -0.45);
-        let press = Press {
-            at: mid,
-            size: 1.6 * u,
-            turn,
-            dye: look.dye(side, 0.25, 0.5),
-            wet: 0.0,
-            id: 91 + side as u64,
-        };
-        p.stamp(cuts, press);
-        return;
-    }
-    figure(cuts);
+    figure(&pose, cuts);
     p.stamp(
         cuts,
         Press {
-            at: [mid[0], mid[1] + sgn * 0.06 * u],
-            size: u,
+            at: mid,
+            size: size * u,
             turn,
-            dye: look.dye(side, 0.5, FRESH),
+            dye,
             wet: 0.0,
             id: 81 + side as u64,
         },
     );
-    // its crown: a mate masie for each step of wisdom, an empty dent for each it hasn't
+    if !tb.toy_plays(side) {
+        // a person sits here: no crown
+        return;
+    }
+    // its crown over its head: a mate masie for each step of wisdom, an empty dent for each it hasn't
     let level = tb.wise[side as usize].min(2);
     let fresh = wet(t, tb.wise_at[side as usize]);
+    let head = pose.head();
     cuts.clear();
     stamps::mate_masie(cuts);
     for k in 0..3usize {
-        let o = [(k as f64 - 1.0) * 0.32 * u, -0.8 * u];
+        let o = [
+            head[0] * size * u + (k as f64 - 1.0) * 0.26 * u,
+            head[1] * size * u - 0.3 * u,
+        ];
         let at = [mid[0] + sgn * o[0], mid[1] + sgn * o[1]];
         if k <= level {
             let w = if k == level { fresh } else { 0.0 };
@@ -211,15 +356,75 @@ fn seat(
                 cuts,
                 Press {
                     at,
-                    size: 0.15 * u,
+                    size: 0.12 * u,
                     turn,
-                    dye: FRESH,
+                    dye: dye.max(0.45),
                     wet: w,
                     id: hash(k as u64, 31 + side as u64),
                 },
             );
         } else {
-            p.dry(cuts, at, 0.15 * u, turn, 0.7);
+            p.dry(cuts, at, 0.12 * u, turn, 0.7);
         }
+    }
+}
+
+/// At a game's end, each side's count printed big across its emptied houses, facing its player: the
+/// winner's large and freshly dipped, the other's small and pale (a draw, both the same).
+pub fn counts(p: &mut Printer, l: &Layout, tb: &Table, look: &Look, cuts: &mut Vec<Cut>) {
+    let Some((w, since)) = look.end else {
+        return;
+    };
+    let since = since - 0.35;
+    if since < 0.0 {
+        return;
+    }
+    let u = l.u;
+    for side in 0..2u8 {
+        let n = tb.shown.stores[side as usize];
+        let (size, dye) = match w {
+            Some(w) if w == side => (1.0, FRESH),
+            Some(_) => (0.5, 0.36),
+            None => (0.75, 0.6),
+        };
+        let digits: Vec<u8> = n.to_string().bytes().map(|b| b - b'0').collect();
+        let pitch = 1.25 * size * u;
+        let first = -0.5 * (digits.len() as f64 - 1.0) * pitch;
+        let turn = if side == 0 { 0.0 } else { PI };
+        for (i, &d) in digits.iter().enumerate() {
+            let q = [l.x0 + 3.0 * u + first + i as f64 * pitch, l.rule(0.5)];
+            cuts.clear();
+            stamps::digit(d, cuts);
+            p.stamp(
+                cuts,
+                Press {
+                    at: l.turn(side, q),
+                    size: size * u,
+                    turn,
+                    dye,
+                    wet: wet(since, 0.0),
+                    id: hash(i as u64, 0xC0 + side as u64),
+                },
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mover_s_figure_is_larger_darker_and_its_hand_up_and_the_winner_stands() {
+        let look = |lit: [f64; 2], end| Look { lit, end };
+        let (wait, ws, wd) = bearing(&look([1.0, 0.0], None), 1);
+        let (go, gs, gd) = bearing(&look([1.0, 0.0], None), 0);
+        assert!(gs > ws * 1.3 && gd > wd * 2.0);
+        // the hand above the head, the waiting one's on its knee
+        assert!(go.0[8][1] < go.head()[1] && wait.0[8][1] > 0.0);
+        let won = look([1.0, 0.0], Some((Some(0), 2.0)));
+        let (stand, ss, _) = bearing(&won, 0);
+        let (_, ls, ld) = bearing(&won, 1);
+        assert!(stand.head()[1] < SIT.head()[1] - 0.1 && ss > ls && ld < 0.3);
     }
 }

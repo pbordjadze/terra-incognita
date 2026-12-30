@@ -245,3 +245,31 @@ fn the_hand_reaches_each_house_before_its_seed_falls() {
         }
     }
 }
+
+#[test]
+fn a_capture_s_seeds_rise_together_and_are_held_a_beat_before_they_fly() {
+    let mut tb = Table::new(Rules::ABAPA);
+    tb.lesson(1, true);
+    let (mut t, mut rose_at, mut first_take) = (0.0, None, None);
+    while t < 8.0 && first_take.is_none() {
+        t += 1.0 / 60.0;
+        tb.update(t, crate::SLICE);
+        for e in tb.events.drain(..) {
+            match e {
+                Ev::Rise { houses, seeds } => {
+                    assert_eq!((houses, seeds), (3, 7));
+                    rose_at = Some(t);
+                }
+                Ev::Take { .. } if first_take.is_none() => first_take = Some(t),
+                _ => {}
+            }
+        }
+    }
+    let (Some(r), Some(f)) = (rose_at, first_take) else {
+        panic!("no rise or take: {rose_at:?} {first_take:?}");
+    };
+    assert!(f - r >= RISE - 0.02, "held {} s", f - r);
+    // all three houses lifted at once, still full until each is taken
+    let lifted = tb.shown.rising.iter().filter(|&&at| at == r).count();
+    assert_eq!(lifted, 3);
+}

@@ -70,3 +70,119 @@ pub fn filler(kind: u8, out: &mut Vec<Cut>) {
         _ => out.extend_from_slice(DIAMOND),
     }
 }
+
+/// A numeral, carved for printing a count: digit `n`'s strokes as bars (face about −0.55..0.55 across,
+/// −0.9..0.9 up), as a carver cuts a figure in a block, the curves in short straight cuts.
+pub fn digit(n: u8, out: &mut Vec<Cut>) {
+    const W: f64 = 0.12;
+    let mut line = |pts: &[[f64; 2]]| {
+        for w in pts.windows(2) {
+            out.push(Cut::Bar(w[0], w[1], W));
+        }
+    };
+    let oval = |cx: f64, cy: f64, rx: f64, ry: f64| -> Vec<[f64; 2]> {
+        (0..=14)
+            .map(|k| {
+                let a = k as f64 * std::f64::consts::TAU / 14.0;
+                [cx + rx * a.cos(), cy + ry * a.sin()]
+            })
+            .collect()
+    };
+    match n % 10 {
+        0 => line(&oval(0.0, 0.0, 0.48, 0.86)),
+        1 => {
+            line(&[[-0.28, 0.6], [0.02, 0.9], [0.02, -0.9]]);
+            line(&[[-0.3, -0.9], [0.34, -0.9]]);
+        }
+        2 => line(&[
+            [-0.48, 0.52],
+            [-0.32, 0.8],
+            [0.0, 0.9],
+            [0.32, 0.8],
+            [0.48, 0.52],
+            [0.42, 0.18],
+            [-0.5, -0.9],
+            [0.52, -0.9],
+        ]),
+        3 => {
+            line(&[
+                [-0.48, 0.72],
+                [-0.2, 0.9],
+                [0.26, 0.88],
+                [0.46, 0.66],
+                [0.44, 0.32],
+                [0.18, 0.06],
+                [-0.12, 0.06],
+            ]);
+            line(&[
+                [0.18, 0.06],
+                [0.48, -0.22],
+                [0.48, -0.62],
+                [0.26, -0.88],
+                [-0.2, -0.9],
+                [-0.5, -0.7],
+            ]);
+        }
+        4 => {
+            line(&[[0.24, -0.9], [0.24, 0.9], [-0.54, -0.34], [0.58, -0.34]]);
+        }
+        5 => line(&[
+            [0.48, 0.9],
+            [-0.38, 0.9],
+            [-0.44, 0.1],
+            [0.0, 0.2],
+            [0.34, 0.1],
+            [0.5, -0.22],
+            [0.48, -0.6],
+            [0.26, -0.88],
+            [-0.12, -0.9],
+            [-0.5, -0.7],
+        ]),
+        6 => {
+            line(&[
+                [0.42, 0.84],
+                [0.04, 0.9],
+                [-0.32, 0.68],
+                [-0.48, 0.2],
+                [-0.46, -0.4],
+            ]);
+            line(&oval(0.0, -0.42, 0.46, 0.48));
+        }
+        7 => line(&[[-0.5, 0.9], [0.54, 0.9], [-0.06, -0.9]]),
+        8 => {
+            line(&oval(0.0, 0.48, 0.36, 0.4));
+            line(&oval(0.0, -0.44, 0.46, 0.46));
+        }
+        _ => {
+            line(&[
+                [-0.42, -0.84],
+                [-0.04, -0.9],
+                [0.32, -0.68],
+                [0.48, -0.2],
+                [0.46, 0.4],
+            ]);
+            line(&oval(0.0, 0.42, 0.46, 0.48));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_numeral_is_carved_inside_its_block() {
+        for n in 0..10 {
+            let mut cuts = Vec::new();
+            digit(n, &mut cuts);
+            assert!(cuts.len() >= 2, "{n}");
+            for c in cuts {
+                if let Cut::Bar(a, b, _) = c {
+                    for q in [a, b] {
+                        assert!(q[0].abs() <= 0.6 && q[1].abs() <= 0.92, "{n} {q:?}");
+                    }
+                }
+            }
+        }
+    }
+}

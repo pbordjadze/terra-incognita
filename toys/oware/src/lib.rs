@@ -12,6 +12,7 @@ pub mod draw;
 pub mod engine;
 pub mod game;
 pub mod layout;
+pub mod lessons;
 pub mod marks;
 pub mod play;
 pub mod print;
@@ -39,10 +40,10 @@ const PRINTS: f64 = 12.0;
 
 /// The rules a reader can switch off, in `Rules`' order.
 pub const RULES: [&str; 4] = [
-    "Pass over the emptied house",
-    "Capture back along the row",
-    "No grand slam",
-    "Feed an empty side",
+    "Skip the house you emptied",
+    "Take a run of houses",
+    "Never take every seed",
+    "Give seeds to an empty side",
 ];
 
 const CLOTH: &str = include_str!("cloth.wgsl");
@@ -129,6 +130,7 @@ impl Oware {
                     x: x_of(house),
                     seeds,
                 },
+                Ev::Rise { houses, seeds } => Hit::Rise { houses, seeds, mv },
                 Ev::Take { house, seeds, .. } => Hit::Take {
                     x: x_of(house),
                     seeds,
@@ -334,10 +336,10 @@ impl Toy for Oware {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Oware abapa, as Kumasi plays it. Lift a house on your side: its seeds are sown one by one, counter-clockwise. The darker half is to move.",
-            "A last seed making two or three on the far side takes them, and the houses behind while they hold two or three. 25 wins.",
-            "The rules are above.",
-            "Touch a house to sit down on that side; a friend sits across. The figure on a stool is the toy: tap it for more wisdom knots, one to three.",
+            "Oware abapa, as Kumasi plays it. Lift one of your six houses: its seeds are sown one to a house, counter-clockwise.",
+            "A last seed making two or three in a far house takes them, and the houses before it holding two or three. 25 wins.",
+            "The figure with a hand up is to move. The crowned one is the toy: tap it to play harder, one to three marks.",
+            "Touch a house to sit at that side; a friend sits across. The rules are above.",
         ]))
     }
 

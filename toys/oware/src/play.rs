@@ -8,6 +8,7 @@
 
 use crate::engine::{Search, Strength, STRENGTHS};
 use crate::game::{side_of, Board, Game, Move, Rules, Sowing, Status};
+pub use crate::lessons::LESSONS;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use toy_kit::rounds::{self, Event, Match, Outcome, Play, Stage};
@@ -32,6 +33,11 @@ pub enum Ev {
         seeds: u8,
         side: u8,
         nth: usize,
+    },
+    /// A capture's seeds lifted up together out of their houses, a beat before they fly.
+    Rise {
+        houses: u8,
+        seeds: u8,
     },
     /// Taken seeds come down in their store, pressed like a stamp.
     Land {
@@ -75,6 +81,8 @@ enum Step {
     /// The hand moves over a house, to drop a seed in it.
     Reach(usize),
     Drop(usize, usize),
+    /// A capture's houses (a bit each) lift their seeds together.
+    Rise(u16),
     Take(usize, usize),
     Land(usize, usize),
     Forfeit(usize),
@@ -91,6 +99,9 @@ pub struct Flight {
     pub at: f64,
     pub slot: u8,
 }
+
+/// Seconds a capture's seeds are held up before they fly.
+pub const RISE: f64 = 0.5;
 
 /// Seconds taken seeds fly.
 pub const FLIGHT: f64 = 0.55;
@@ -112,6 +123,8 @@ pub struct Shown {
     pub store_fresh: [f64; 2],
     /// The houses that were captured last, and when.
     pub taken: [f64; 12],
+    /// When each house to be captured lifted its seeds up (a beat before they fly).
+    pub rising: [f64; 12],
     /// Seeds flying to a store.
     pub flights: Vec<Flight>,
     /// The side whose turn it is (or that is sowing), and since when.
@@ -132,6 +145,7 @@ impl Shown {
             fresh: [-10.0; 12],
             store_fresh: [-10.0; 2],
             taken: [-10.0; 12],
+            rising: [-10.0; 12],
             flights: Vec::with_capacity(12),
             mover: b.to_move,
             mover_at: -10.0,
@@ -194,39 +208,6 @@ pub struct Table {
     /// Playing itself before the toy is shown: a shallow look is enough.
     pub quick: bool,
 }
-
-/// Positions that show each rule at work, and the move that shows it (with the rule on, and off): south to
-/// move, every one 48 seeds.
-pub const LESSONS: [([u8; 12], [u8; 2], Move, Move); 4] = [
-    // a house of thirteen: its sowing passes over the emptied house, or drops a seed back in it
-    (
-        [1, 2, 0, 1, 0, 13, 3, 2, 4, 1, 2, 3],
-        [8, 8],
-        Move(5),
-        Move(5),
-    ),
-    // three seeds making 2, 2 and 3: all three houses taken, or the last alone
-    (
-        [2, 3, 1, 2, 0, 3, 1, 1, 2, 4, 4, 4],
-        [10, 11],
-        Move(5),
-        Move(5),
-    ),
-    // a capture of every seed north has: given up, or taken
-    (
-        [1, 2, 0, 3, 0, 2, 1, 2, 0, 0, 0, 0],
-        [18, 19],
-        Move(5),
-        Move(5),
-    ),
-    // north has none: only the house that reaches them may be sown, or one that doesn't, and it ends
-    (
-        [3, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0],
-        [20, 20],
-        Move(2),
-        Move(0),
-    ),
-];
 
 /// Seconds between seeds falling, an eighth note of the guitar's time (a long sowing goes twice as fast).
 pub const DROP: f64 = 0.22;
@@ -471,6 +452,12 @@ impl Table {
             steps.push((at, Step::Forfeit(last)));
             at += 0.4;
         }
+        if !s.captured.is_empty() {
+            // the capture's beat: every taken house's seeds lifted up together, held, then flown
+            let mask = s.captured.iter().fold(0u16, |m, &(h, _)| m | 1 << h);
+            steps.push((at, Step::Rise(mask)));
+            at += RISE;
+        }
         for (i, &(h, _)) in s.captured.iter().enumerate() {
             let when = at + i as f64 * 0.34;
             steps.push((when, Step::Take(h, i)));
@@ -619,6 +606,17 @@ impl Table {
                         into,
                     });
                 }
+                Step::Rise(mask) => {
+                    let mut seeds = 0u8;
+                    for h in (0..12).filter(|h| mask >> h & 1 == 1) {
+                        s.rising[h] = self.t;
+                        seeds = seeds.saturating_add(s.houses[h]);
+                    }
+                    self.events.push(Ev::Rise {
+                        houses: mask.count_ones() as u8,
+                        seeds,
+                    });
+                }
                 Step::Take(h, nth) => {
                     let side = 1 - side_of(h);
                     let seeds = s.houses[h];
@@ -730,6 +728,7 @@ impl Table {
             .fresh
             .iter_mut()
             .chain(s.taken.iter_mut())
+            .chain(s.rising.iter_mut())
             .chain(s.store_fresh.iter_mut())
             .chain(self.wise_at.iter_mut())
             .chain([&mut s.moved_at, &mut s.mover_at])

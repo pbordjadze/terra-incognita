@@ -13,6 +13,8 @@ use crate::stamps;
 const FALL: f64 = 0.12;
 /// How much bigger a seed held up is printed (nearer the eye).
 const HELD: f64 = 1.3;
+/// How much bigger a capture's seeds are printed, lifted out of their house.
+const LIFTED: f64 = 1.4;
 
 /// +1 for a south house, −1 for a north one (which way is "toward the band" from it).
 pub fn side_sign(h: usize) -> f64 {
@@ -94,8 +96,19 @@ fn house(p: &mut Printer, l: &Layout, tb: &Table, look: &Look, t: f64, h: usize,
         },
     );
     let n = s.houses[h] as usize;
+    // a capture's beat: the seeds lifted up together out of the house, held, before they fly
+    let up = t - s.rising[h];
+    let rising = up >= 0.0 && s.taken[h] < s.rising[h] && n > 0;
+    if rising {
+        caught(p, l, mid, h, n, up);
+        return;
+    }
     let w = wet(t, s.fresh[h]);
-    let dye = look.dye(side, 0.5, FRESH + 0.08);
+    let mut dye = look.dye(side, 0.5, FRESH + 0.08);
+    if let Some((_, since)) = look.end {
+        // the game over, what is left on the board fades under the counts
+        dye += (0.2 - dye) * (since / 0.6).clamp(0.0, 1.0);
+    }
     let falling = t - s.fresh[h];
     for k in 0..n {
         let (o, size) = seed_spot(l, h, k, n);
@@ -137,6 +150,49 @@ fn house(p: &mut Printer, l: &Layout, tb: &Table, look: &Look, t: f64, h: usize,
             0.3 * l.u,
             0.0,
             0.7 * (1.0 - gone / 1.2),
+        );
+    }
+}
+
+/// Seeds lifted out of house `h` for a capture, `up` seconds ago: they rise, larger, their shadows falling
+/// away under them, and a ring is pressed round the house they are taken from.
+fn caught(p: &mut Printer, l: &Layout, mid: [f64; 2], h: usize, n: usize, up: f64) {
+    let k = (up / 0.15).clamp(0.0, 1.0);
+    let k = k * k * (3.0 - 2.0 * k);
+    let grow = 1.0 + (LIFTED - 1.0) * k;
+    let lift = 0.1 * l.u * k;
+    p.stamp(
+        &[Cut::Ring([0.0, 0.0], 0.9, 0.07)],
+        Press {
+            at: mid,
+            size: 0.55 * l.u * (1.0 + 0.1 * k),
+            turn: 0.0,
+            dye: FRESH * k,
+            wet: 1.0 - k,
+            id: hash(h as u64, 0xCA9),
+        },
+    );
+    for i in 0..n {
+        let (o, size) = seed_spot(l, h, i, n);
+        let at = [mid[0] + o[0], mid[1] + o[1]];
+        let turn = (hash(i as u64, h as u64) % 628) as f64 / 100.0;
+        p.dry(
+            stamps::SEED,
+            [at[0] + lift, at[1] - lift],
+            size * grow,
+            turn,
+            0.4 + 0.5 * k,
+        );
+        p.stamp(
+            stamps::SEED,
+            Press {
+                at,
+                size: size * grow,
+                turn,
+                dye: FRESH,
+                wet: 0.5,
+                id: hash(i as u64 + 300, h as u64),
+            },
         );
     }
 }
@@ -237,9 +293,10 @@ fn flight(p: &mut Printer, l: &Layout, f: &crate::play::Flight, t: f64) {
         let a = [from[0] + o[0], from[1] + o[1]];
         let b = l.slot(f.side, f.slot as usize + i);
         let at = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e];
-        let size = size * (1.0 + 0.5 * up) * (1.0 - 0.2 * e);
+        // from held up over their house, higher still, down to the store's size
+        let size = size * (LIFTED * (1.0 - e) + 0.8 * e + 0.4 * up);
         let turn = (hash(i as u64, f.house as u64) % 628) as f64 / 100.0;
-        let lift = 0.16 * l.u * up;
+        let lift = (0.1 * (1.0 - e) + 0.16 * up) * l.u;
         p.dry(
             stamps::SEED,
             [at[0] + lift, at[1] - lift],
