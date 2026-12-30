@@ -57,6 +57,14 @@ fn facets(p: vec2<f32>) -> f32 {
   return dot(g - at, tilt) * 0.05;
 }
 
+// The rock's beds: where in its bed a point is (0 at the lip, rising to 1 under the next), and whether
+// the bed holds out there as a ledge (0..1). Few and long: a ledge runs a good way across the face.
+fn beds(p: vec2<f32>) -> vec2<f32> {
+  let by = p.y * 3.6 + 0.9 * fbm(vec2<f32>(p.x * 1.6, 2.0)) + 0.5 * p.x;
+  let holds = smoothstep(0.5, 0.62, noise2(vec2<f32>(p.x * 3.2, floor(by) * 5.1)));
+  return vec2<f32>(fract(by), holds);
+}
+
 // The carved relief of the rock face: height at a point (s units), for its light. The Königssee's
 // limestone stands in great bedded slabs: buttresses and gullies running down it, benches where a bed
 // juts and dips to the north, each carved in the plaster with a chisel.
@@ -65,13 +73,12 @@ fn relief(p: vec2<f32>) -> f32 {
   let buttress = smoothstep(0.2, 0.85, fbm(vec2<f32>((p.x + warp) * 2.6, p.y * 0.3 + 4.0)));
   let rib = 1.0 - abs(2.0 * fbm(vec2<f32>((p.x + warp) * 8.0, p.y * 0.7)) - 1.0);
   // the beds: short jutting lips, each sloping back above it, dipping, only where the bed holds
-  let by = p.y * 6.0 + 1.2 * fbm(vec2<f32>(p.x * 2.0, 2.0)) + 0.8 * p.x;
-  let b = fract(by);
-  let holds = smoothstep(0.55, 0.7, noise2(vec2<f32>(p.x * 11.0, floor(by) * 5.1)));
-  let bench = smoothstep(0.0, 0.08, b) * (1.0 - b) * holds;
+  let bed = beds(p);
+  let b = bed.x;
+  let bench = smoothstep(0.0, 0.12, b) * (1.0 - b) * bed.y;
   // a few gullies where water runs
   let gully = 1.0 - smoothstep(0.0, 0.08, abs(fbm(vec2<f32>(p.x * 2.0 + warp, p.y * 0.25 + 9.0)) - 0.5));
-  return 1.0 * buttress + 0.12 * rib + 0.1 * bench - 0.12 * gully + facets(p) + 0.04 * fbm(p * 70.0);
+  return 1.0 * buttress + 0.12 * rib + 0.08 * bench - 0.12 * gully + 0.25 * facets(p) + 0.025 * fbm(p * 40.0);
 }
 
 // A fir of bristle, its foot at the origin of `q` (s units), `h` tall and `w` wide at its foot, in `tiers`
@@ -111,9 +118,16 @@ fn beech(q: vec2<f32>, h: f32, seed: f32) -> vec2<f32> {
 }
 
 // The forest on the slope: firs of bristle and a few wool beeches, each made by hand and stuck in the
-// set's slope in rows, no two alike, thick in places and thin in others; the lower in front.
-fn forest_at(s: vec2<f32>, seed: f32) -> f32 {
+// set's slope in rows, no two alike, thick in places and thin in others; the lower in front. Its grey,
+// whether a tree is there (1/0), and that tree's own draw (0..1: where the bare rock ends, whether this
+// tree was stuck in front of it), and where its foot is.
+struct Forest { grey: f32, cover: f32, draw: f32, foot: vec2<f32> };
+
+fn forest_at(s: vec2<f32>, seed: f32) -> Forest {
   var col = 0.05 + 0.03 * noise2(s * 40.0);
+  var cover = 0.0;
+  var draw = 1.0;
+  var at = s;
   for (var layer = 0; layer < 2; layer = layer + 1) {
     let lf = f32(layer);
     let sc = select(vec2<f32>(34.0, 15.0), vec2<f32>(48.0, 21.0), layer == 1);
@@ -142,11 +156,28 @@ fn forest_at(s: vec2<f32>, seed: f32) -> f32 {
         if (t.x > 0.0) {
           let grey = select(0.09 + 0.1 * hash2(c + 1.7), 0.13 + 0.06 * hs, kind < 0.1);
           col = grey * (0.55 + 0.75 * t.y) * (0.85 + 0.3 * noise2(q * 900.0));
+          cover = 1.0;
+          draw = hash2(c + vec2<f32>(lf * 5.0, 12.9));
+          at = foot;
         }
       }
     }
   }
-  return col;
+  var o: Forest;
+  o.grey = col;
+  o.cover = cover;
+  o.draw = draw;
+  o.foot = at;
+  return o;
+}
+
+// How bare the rock is at `p` (1 deep in the great face, 0 in the forest): the face, the forest closing
+// round it on the right and above.
+fn bare_at(p: vec2<f32>, yw: f32, top: f32) -> f32 {
+  let lft = -0.72 + 0.3 * (fbm(vec2<f32>(p.y * 3.0, 5.0)) - 0.5) + 0.2 * (p.y - yw);
+  let rgt = 0.2 + 0.35 * (fbm(vec2<f32>(p.y * 2.6, 8.0)) - 0.5) + 0.08 * sin(p.y * 9.0) - 0.3 * (p.y - yw);
+  let up = top - 0.28 * fbm(vec2<f32>(p.x * 3.0, 6.0));
+  return smoothstep(lft, lft + 0.12, p.x) * (1.0 - smoothstep(rgt - 0.24, rgt + 0.04, p.x)) * (1.0 - smoothstep(up - 0.16, up, p.y));
 }
 
 fn shade(px: vec2<f32>) -> vec4<f32> {
@@ -179,12 +210,21 @@ fn shade(px: vec2<f32>) -> vec4<f32> {
   // the limestone's paint: pale, with dark streaks run down from the ledges (black water stains)
   let streak = smoothstep(0.5, 0.75, fbm(vec2<f32>(s.x * 24.0 + 2.0 * fbm(vec2<f32>(s.y * 2.0, 1.0)), s.y * 0.7 + 3.0)));
   var albedo = 0.58 - 0.36 * streak - 0.2 * (fbm(s * 3.0) - 0.5) - 0.1 * fbm(s * 11.0);
+  // each ledge: the shadow it throws down the face below its lip, and its top catching the lamp
+  let bed = beds(s);
+  let under = smoothstep(0.78, 0.97, bed.x) * bed.y;
+  let top_lit = smoothstep(0.04, 0.1, bed.x) * (1.0 - smoothstep(0.16, 0.36, bed.x)) * bed.y;
+  albedo = albedo * (1.0 - 0.3 * under) + 0.2 * top_lit;
   // where the rock is bare: one great face, the forest closing round it on the right and above
-  let lft = -0.72 + 0.3 * (fbm(vec2<f32>(s.y * 3.0, 5.0)) - 0.5) + 0.2 * (s.y - yw);
-  let rgt = 0.2 + 0.35 * (fbm(vec2<f32>(s.y * 2.6, 8.0)) - 0.5) + 0.08 * sin(s.y * 9.0) - 0.3 * (s.y - yw);
-  let up = top - 0.06 - 0.28 * fbm(vec2<f32>(s.x * 3.0, 6.0)) + 0.06;
-  let bare = smoothstep(lft, lft + 0.03, s.x) * (1.0 - smoothstep(rgt - 0.03, rgt, s.x)) * (1.0 - smoothstep(up - 0.03, up, s.y));
-  let forest = forest_at(s, u.k.y);
+  let bare_far = bare_at(s, yw, top);
+  let forest3 = forest_at(s, u.k.y);
+  let forest = forest3.grey;
+  // the forest's edge is trees, not a shape: across a broad band, the firs nearer the forest are stuck
+  // in front of the rock, the ones nearer the face left out, so the edge is broken tree by tree
+  let foot = forest3.foot;
+  let tree_in_front = forest3.cover * step(bare_at(foot, yw, crest(foot.x)), 1.0 - forest3.draw);
+  let floor_shows = 1.0 - smoothstep(0.25, 0.55, bare_far);
+  let bare = (1.0 - tree_in_front) * (1.0 - floor_shows * (1.0 - forest3.cover));
   // a few firs stuck in the face where a ledge holds them
   let fc = vec2<f32>(s.x * 40.0, s.y * 22.0);
   let fi = floor(fc);
@@ -194,11 +234,11 @@ fn shade(px: vec2<f32>) -> vec4<f32> {
     let ft = fir(s - (fi + vec2<f32>(0.2 + 0.6 * hash2(fi + 0.3), 0.1)) / vec2<f32>(40.0, 22.0), fh, fh * 0.35, 3.0, 0.1 * (hash2(fi + 4.0) - 0.5), fi.x);
     albedo = mix(albedo, 0.08 + 0.12 * ft.y, ft.x * ledge);
   }
-  albedo = mix(forest / max(lit, 0.3), albedo, bare);
+  // (the forest stands in front of the face: the rock's relief doesn't light it)
   // the wet foot of the rock and the forest's shadow under the crest
   albedo = albedo * mix(0.55, 1.0, smoothstep(yw, yw + 0.03, s.y));
   albedo = albedo * mix(0.7, 1.0, smoothstep(0.0, 0.08, top - s.y));
-  var grey = albedo * lit;
+  var grey = mix(forest, albedo * lit, bare);
   // the cotton wool along the waterline: puffs, brightest where the lamp catches their tops
   let m = fbm(vec2<f32>(s.x * 7.0, (s.y - yw) * 26.0));
   let tall = 0.05 + 0.07 * fbm(vec2<f32>(s.x * 2.2, 4.0));

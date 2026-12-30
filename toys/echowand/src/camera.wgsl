@@ -5,7 +5,7 @@
 //   the camera's lamps were switched on for each exposure, so one is a touch brighter than the next (p1.y);
 //   the film sits a little differently in the gate each frame (weave), and the projector's too;
 //   the negative's grain is new in every frame, strongest in the middle greys; dust on the negative
-//   prints white, a scratch along the reel runs for a few frames;
+//   prints white (this reel is unscratched: a scratch read as a line drawn on the picture);
 //   the projector's lamp falls off toward the corners.
 // p0.x: this frame's number; p1.y: the exposure; p1.z: px a point; p1.w: 1 for Reduce Motion.
 
@@ -35,12 +35,6 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let on = select(0.0, 1.0, h > 0.86) * (1.0 - still);
     lum = mix(lum, 0.92, on * clamp(1.5 - d, 0.0, 1.0) * 0.7);
   }
-  // a fine scratch down the reel for a few frames, now and then
-  let sk = floor(e / 11.0);
-  let sc_on = select(0.0, 1.0, hash2(vec2<f32>(sk, 2.3)) > 0.93) * (1.0 - still);
-  let sx = hash2(vec2<f32>(sk, 8.9)) * size.x + sin(uv.y * 9.0 + sk) * 2.0 * ppp;
-  let sc = clamp(1.0 - abs(px.x - sx) / (0.6 * ppp), 0.0, 1.0);
-  lum = mix(lum, lum + 0.07, sc * sc_on);
   // the projector
   let vig = length((uv - 0.5) * vec2<f32>(1.0, 0.8)) * 1.35;
   lum = lum * (1.0 - 0.36 * vig * vig * vig);

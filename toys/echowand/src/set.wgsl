@@ -325,20 +325,36 @@ fn sound_glass(p: vec2<f32>, px: f32) -> f32 {
   return min(glow, 1.6);
 }
 
-// the rock answering at `p`: the lamp's light caught on it round the spot while the sound is there
-// (rising and falling over a tenth of a second or more, never a flash)
+// the rock answering at `p`: the lamp's light caught on it where the sound arrives, at the spot that
+// faces the boat, and spreading out from there over the face as the sound goes on striking it (the
+// spot's light rises over a tenth of a second or more, never a flash); it fades when the last sound has
+// struck
 fn rock_answer(p: vec2<f32>) -> f32 {
   let zw = u.a.y;
+  let kk = length(SPOT - BELL) / zw;
+  let r = length((p - SPOT) * vec2<f32>(1.0, 1.4));
   var lit = 0.0;
   for (var i = 0; i < 24; i = i + 1) {
     let n = u.notes[i];
     if (n.z > 0.0) {
       let w = 30.0;
-      lit = lit + n.z * smoothstep(-w, w, n.x - zw) * (1.0 - smoothstep(-w, w, n.y - zw));
+      let gone = n.x - zw;
+      if (gone < -w) {
+        continue;
+      }
+      // how far over the rock the light has spread (s units): from a point, at the picture's speed of
+      // sound, to the whole of the bare face
+      let reach = 0.03 + min(max(gone, 0.0) * kk * 0.8, 0.5);
+      let full = smoothstep(0.38, 0.53, reach);
+      let inside = 1.0 - smoothstep(reach * mix(0.75, 0.3, full), reach, r);
+      // brightest at its spreading edge, a glow left behind it, and the spot itself
+      let edge = exp(-sq((r - reach * 0.88) / max(reach * 0.14, 0.012)));
+      let shape = inside * (0.35 + 0.65 * exp(-sq(r / 0.16))) + 0.5 * edge * step(0.06, reach) * (1.0 - full);
+      let on = smoothstep(-w, w, gone) * (1.0 - smoothstep(-w, w, n.y - zw));
+      lit = lit + n.z * on * shape;
     }
   }
-  let near = exp(-sq(length((p - SPOT) * vec2<f32>(1.0, 1.4)) / 0.2));
-  return min(lit, 0.9) * near * u.flags.x;
+  return min(lit, 0.9) * u.flags.x;
 }
 
 fn shade(px: vec2<f32>) -> vec4<f32> {
