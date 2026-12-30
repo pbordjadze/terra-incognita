@@ -555,7 +555,7 @@ pub fn tally(p: &mut Pen, play: &Play, inked: &[f64; 9], t: f64, screen: [f64; 2
             }
             None => {
                 p.colour = GRAPHITE;
-                glyph(p, [c[0] + 0.6 * gs, c[1]], Sort::Mayfly, gs, 0.6, 0.85);
+                glyph(p, [c[0] + 0.6 * gs, c[1]], Sort::Mayfly, gs, 0.8, 1.0);
             }
         }
     }
