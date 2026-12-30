@@ -65,7 +65,9 @@ pub struct Khoomei {
     next: f64,
     now_frame: bool,
     frame_t: f64,
-    last_move: f64,
+    /// each finger's last event (its slot's, as `touch`), so a move's speed is measured from that finger's own
+    /// last event, not the other singer's
+    last_move: [f64; 2],
     /// each singer's last finger: its id, where it is (points), and whether it is on the ground
     touch: [(u64, [f64; 2], bool); 2],
 }
@@ -186,7 +188,7 @@ impl Toy for Khoomei {
             next: 0.0,
             now_frame: true,
             frame_t: 0.0,
-            last_move: 0.0,
+            last_move: [0.0; 2],
             touch: [(u64::MAX, [0.0; 2], false); 2],
         })
     }
@@ -218,24 +220,26 @@ impl Toy for Khoomei {
                 };
                 if let Some(i) = self.choir.down(f) {
                     self.touch[i] = (e.id, [e.x, e.y], ground);
+                    self.last_move[i] = e.t;
                     // heard in the next block, seen in the next frame
                     self.choir.tell(&self.ears);
                     self.now_frame = true;
                 }
             }
             Phase::Move => {
-                let dt = (e.t - self.last_move).clamp(1e-3, 0.1) as f32;
+                let Some(i) = self.touch.iter().position(|t| t.0 == e.id) else {
+                    return;
+                };
+                let dt = (e.t - self.last_move[i]).clamp(1e-3, 0.1) as f32;
+                self.last_move[i] = e.t;
                 // (told to the sound with the frame's update: a storm of moves costs nothing more)
                 self.choir.moved(e.id, hz, ground, dt);
-                for t in self.touch.iter_mut().filter(|t| t.0 == e.id) {
-                    *t = (e.id, [e.x, e.y], ground);
-                }
+                self.touch[i] = (e.id, [e.x, e.y], ground);
             }
             Phase::Up | Phase::Cancel => {
                 self.choir.up(e.id);
             }
         }
-        self.last_move = e.t;
     }
 
     fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
