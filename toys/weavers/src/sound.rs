@@ -87,6 +87,9 @@ struct String6 {
     wait: u32,
     pluck: f32,
     bright: f32,
+    /// its output's swell from a pluck (0..1), and how much it grows a sample: a thumb, not a click
+    att: f32,
+    ramp: f32,
 }
 
 const STRING_BUF: usize = 4096;
@@ -101,6 +104,8 @@ impl String6 {
             wait: u32::MAX,
             pluck: 0.0,
             bright: 0.5,
+            att: 1.0,
+            ramp: 1.0,
         }
     }
     fn tick(&mut self, n: &mut Noise) -> f32 {
@@ -113,6 +118,7 @@ impl String6 {
                 }
                 self.i = 0;
                 self.wait = u32::MAX;
+                self.att = 0.0;
             } else {
                 self.wait -= 1;
             }
@@ -122,7 +128,8 @@ impl String6 {
         let b = self.buf[j];
         self.buf[self.i] = settled(rest((a + b) * 0.5 * self.damp));
         self.i = j;
-        a
+        self.att = (self.att + self.ramp).min(1.0);
+        a * self.att
     }
 }
 
@@ -198,6 +205,8 @@ struct Band {
     beat: f64,
     strings: [String6; 6],
     bass: (f32, f32, f32, f32),
+    /// the bass's level as heard, eased, so a new pluck never steps
+    bass_gain: f32,
     whistles: [Whistle; 6],
     falcon: (u32, u32),
     noise: Noise,
@@ -209,9 +218,14 @@ struct Band {
     groove: f32,
     wind: Svf,
     last_eighth: i64,
-    /// the eighth an other's note last went on (one a beat's half at most, however many weave)
+    /// the eighth others' notes last went on, and how many went on it (two at most, however many weave)
     other_eighth: i64,
+    other_n: u8,
     side_lp: OnePole,
+    /// how many others are weaving lately (0..1), and the shaker they bring: its level, its swell, its band
+    crowd: f32,
+    shake: (f32, f32),
+    shake_bp: Svf,
     /// the limiter's gain
     lim: f32,
 }
@@ -226,10 +240,11 @@ impl Band {
             beat: 0.0,
             strings: std::array::from_fn(|_| String6::new()),
             bass: (0.0, 0.0, 0.0, 0.0),
+            bass_gain: 0.0,
             whistles: Default::default(),
             falcon: (0, 0),
             noise: Noise::new(0x7EA_C4E5),
-            track: optical::Track::new(6500.0, 0.004),
+            track: optical::Track::new(4800.0, 0.004),
             hp: [OnePole::default()],
             slit: [OnePole::default(); 2],
             crack: 0.0,
@@ -237,7 +252,11 @@ impl Band {
             wind: Svf::default(),
             last_eighth: -1,
             other_eighth: -1,
+            other_n: 0,
             side_lp: OnePole::default(),
+            crowd: 0.0,
+            shake: (0.0, 0.0),
+            shake_bp: Svf::default(),
             lim: 1.0,
         }
     }
@@ -296,7 +315,7 @@ impl Band {
     }
 
     /// A straw woven: a whistled note on the next swung eighth. Yours loud, bright and in the middle;
-    /// everyone else's an octave down, soft, without the chiff, one an eighth at most, to their side; the
+    /// everyone else's an octave down, soft, without the chiff, two an eighth at most, to their side; the
     /// colony's a quick high chip.
     fn straw(&mut self, who: u8, x: f32, pan: f32) {
         let f = self.note(x);
@@ -305,19 +324,25 @@ impl Band {
         let (slot, len, vel, bend, f) = match who {
             0 => (0, 0.32, 0.5, 1.8, f),
             1 => {
-                if self.other_eighth >= eighth {
+                self.crowd = (self.crowd + 0.06).min(1.0);
+                // a whistle section: one other on an eighth, two when the nest is busy, each where its
+                // straw went, so a crowd plays in thirds and sixths under yours, softly
+                if self.other_eighth != eighth {
+                    self.other_eighth = eighth;
+                    self.other_n = 0;
+                }
+                if self.other_n >= 2 {
                     return;
                 }
-                self.other_eighth = eighth;
-                let slot = if self.whistles[1].on { 2 } else { 1 };
-                (slot, 0.2, 0.15, 0.8, f * 0.5)
+                self.other_n += 1;
+                (usize::from(self.other_n), 0.26, 0.19, 0.8, f * 0.5)
             }
             _ => (3, 0.05, 0.05, 0.4, f * 2.0),
         };
         self.groove = (self.groove
             + match who {
                 0 => 0.18,
-                1 => 0.04,
+                1 => 0.05,
                 _ => 0.03,
             })
         .min(1.0);
@@ -344,6 +369,8 @@ impl Band {
             st.bright = if all { 0.16 } else { 0.22 };
             // the upstroke's chop is damped by the hand at once
             st.damp = if all { 0.9985 } else { 0.985 };
+            // the flesh of the thumb: each string swells in over a few milliseconds
+            st.ramp = 1.0 / ((if all { 0.006 } else { 0.004 }) * sr);
         }
     }
 
@@ -360,6 +387,11 @@ impl Band {
             } else if off {
                 self.strum(false, 0.42 * play);
             }
+        }
+        // the crowd's shaker: on every eighth while others weave, the offbeat leaning, as soft as they are few
+        if self.crowd > 0.05 && light > 0.1 {
+            let v = self.crowd.min(1.0) * light * if off { 1.0 } else { 0.55 };
+            self.shake = (self.shake.0, 0.028 * v);
         }
         if !off && (beat == 0 || beat == 2) && light > 0.1 {
             let c = self.chord();
@@ -383,7 +415,8 @@ impl Band {
         let (f, ph, env, vel) = self.bass;
         let ph = settled((ph + f / sr).fract());
         let env = rest(env * (-1.0 / (0.45 * sr)).exp());
-        let b = (sine(ph) + 0.3 * sine(ph * 2.0)) * env * vel * 0.4;
+        self.bass_gain += (env * vel - self.bass_gain) * (1.0 - (-1.0 / (0.005 * sr)).exp());
+        let b = (sine(ph) + 0.3 * sine(ph * 2.0)) * self.bass_gain * 0.4;
         self.bass = (f, ph, env, vel);
         l += b;
         r += b;
@@ -395,6 +428,26 @@ impl Band {
             let y = w.tick(sr, n);
             l += y * (0.5 - 0.4 * p);
             r += y * (0.5 + 0.4 * p);
+        }
+        // the shaker: seeds in a gourd, a band of noise swelling in over 4 ms and gone in some 40
+        let (lvl, want) = self.shake;
+        let lvl = if want > 0.0 {
+            let up = lvl + 1.0 / (0.004 * sr) * want;
+            if up >= want {
+                self.shake.1 = 0.0;
+                want.max(lvl)
+            } else {
+                up
+            }
+        } else {
+            rest(lvl * (-1.0 / (0.035 * sr)).exp())
+        };
+        self.shake.0 = lvl;
+        if lvl > 0.0 {
+            let n = self.noise.white();
+            let y = self.shake_bp.tick(n, 3300.0, 1.4, sr).band * lvl;
+            l += y * 0.35;
+            r += y * 0.65;
         }
         // the falcon's kik-kik-kik, whistled high
         if self.falcon.0 > 0 {
@@ -435,10 +488,10 @@ impl Band {
         // the print's track: mono in the hall, a narrow band; the stereo is the hall's, kept a little
         let y = self.track.tick(m + self.crack * n.signum(), sr);
         let y = y - self.hp[0].low(y, 70.0, sr);
-        let y = self.slit[0].low(y, 7000.0, sr);
-        let y = self.slit[1].low(y, 7000.0, sr);
+        let y = self.slit[0].low(y, 5200.0, sr);
+        let y = self.slit[1].low(y, 5200.0, sr);
         // the side through the same narrow band as the track, so nothing panned is brighter than the print
-        let s = self.side_lp.low(side * 0.35, 5000.0, sr);
+        let s = self.side_lp.low(side * 0.35, 3800.0, sr);
         [soft(y + s), soft(y - s)]
     }
 }
@@ -466,6 +519,7 @@ impl Synth for Band {
                 self.on_eighth(eighth);
             }
             self.groove = rest(self.groove * (1.0 - 1.0 / (7.0 * self.rate)));
+            self.crowd = rest(self.crowd * (1.0 - 1.0 / (9.0 * self.rate)));
             let s = self.sample();
             let o = self.track([s[0] * gain, s[1] * gain]);
             // a peak limiter at −1 dBFS: down at once, back up over a fifth of a second
