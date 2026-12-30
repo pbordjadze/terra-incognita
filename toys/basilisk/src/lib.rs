@@ -292,6 +292,10 @@ impl Toy for Basilisk {
         if e.phase != Phase::Down {
             return;
         }
+        // a touch that beats the first frame back from the background takes up the new clock too
+        if e.t > self.t + 1.0 {
+            self.rebase(e.t);
+        }
         let t = self.t.max(e.t.min(self.t + 0.1));
         self.touched = t;
         let foot = self.foot_at(e.x);
