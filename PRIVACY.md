@@ -1,8 +1,8 @@
-# Terraforma: Privacy Policy
+# Terra Forma: Privacy Policy
 
 *Last updated December 3, 2026*
 
-Terraforma is the whole Earth at night with a light for each of its toys, on your iPhone, iPad, Android
+Terra Forma is the whole Earth at night with a light for each of its toys, on your iPhone, iPad, Android
 phone or in a web browser. It has no accounts, no ads, no tracking and no third-party SDKs. The one thing it
 sends is a short, anonymous note each time you leave a toy, so we can tell which toys people enjoy. This page
 says exactly what that note holds.
@@ -70,7 +70,7 @@ browser's own storage on your device.
 
 ## TestFlight
 
-If you test Terraforma through Apple's TestFlight, Apple may share crash reports and any feedback you choose
+If you test Terra Forma through Apple's TestFlight, Apple may share crash reports and any feedback you choose
 to send through TestFlight with the developer, under Apple's TestFlight terms.
 
 ## Children
@@ -80,7 +80,7 @@ sends is the anonymous note described above.
 
 ## Who we are and your rights
 
-Terraforma is made by Paul Bordjadze, who is responsible for this policy. Wherever you live, you can ask us
+Terra Forma is made by Paul Bordjadze, who is responsible for this policy. Wherever you live, you can ask us
 what we hold, and we will answer. Since the notes carry nothing that identifies anyone, we hold nothing about
 you in particular. If you live in the European Union or the United Kingdom, you can also complain to your
 data protection authority.
