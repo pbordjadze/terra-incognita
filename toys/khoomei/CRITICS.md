@@ -105,3 +105,48 @@ flashes ok on every plan (at most 2 a second, in sing); playtest: tap, drag and 
 sound in the first frame (17 ms); play-all: 7 plans, 0 failed. Run in the shared target to spare the CPU.
 
 **Ready for critic round 3.**
+
+## Round 3 (Dec 30, 2026)
+
+**Verdict** (from the start film, four stills and the words): it reads as a sky now; round 2's fixes landed
+(the faint wavy idle strips, the ground's ripples, the plain switch names, the new pitch.png). Weakest: the
+second singer. When the first stops (10–11.5 s, 20.5–24 s) the sound fell about 10 dB (−29 against −19
+RMS) to a few low grey blocks; in the duet his kargyraa combs were the same cream as the first's sygyt and
+piled into one five-row tower. Ranked: the low singer's solo as full as the first's; the second voice on its
+own paper; fewer, wider blocks for kargyraa; the drone and whistle carried between phrases (the 1.5 kHz
+band fell for about a second at 8.5–9.5 s). The sound otherwise ready (−16.5 LUFS, always in tune). "Close:
+fix 1, and it ships." Couldn't judge: latency under a real finger, feel.
+
+**Fixed:**
+- The second singer's solo: after the fingers he holds the drone at full voice (kargyraa, or his own last
+  note if a finger left him one), and is ducked under the first only while the first sings (he was always
+  at 0.8 of the mix and held the wait at half voice). The start film's 10–11.5 s now measures −21 to −23
+  dBFS and 20.5–23 s −22, against a −20 median (were −26 to −31); the quietest quarter second is −25, as
+  the first singer's breath comes back before his song (`tools/toys/khoomei/gaps.py`).
+- His own paper: the strips that are mostly his are cut from a darker madder-red card (a third tint in the
+  print, warmth 2, beside the slate-blue sky card and the cream), so the duet reads as cream sygyt over red
+  kargyraa.
+- Fewer, wider blocks (fix 3, cheap, in the shader): his strips have under half the battlements, 0.7 their
+  height, and need more sound to stand solid, so the duet's tower is about three red rows, not five.
+- Between phrases: the first singer now holds his last note softly through the wait after a finger (fading
+  only into his breath before his song), and the second's drone under the scripted breaths is louder (0.62,
+  was 0.42), so the level never drops between taps (8–11 s now −20 to −23). The 1.5 kHz band at 8.5–9.5 s is
+  still low in this film: those beginner's taps happen to pick low harmonics (659 Hz, the ground), and the
+  held note is theirs; the scripted inhale still has no whistle, as a singer drawing breath has none.
+- The evidence re-rendered from this build: start.mp4 (attract, a beginner's eight taps ringed, a tune, a
+  second finger's kargyraa, the song taken back) and four half-size stills.
+
+**Left:** "Couldn't judge latency under a real finger": the film shows each finger ringed, and the playtest
+and `onset.py` measure it (below); a real finger is the owner's to try. One quick tap in the film measures
+44 ms by `onset.py` (330 Hz, the drone's own second harmonic, already sounding under it, so the band's 6 dB
+rise over the moment before comes late); the others 1–13 ms.
+
+**The loop closes after this round.** Three critic rounds are done, the project's limit (CLAUDE.md ›
+Review: done after 3 rounds); round 3 found the toy close to shipping, with one fix it would ship on, and
+that fix (the second singer's solo) is made and measured above. What is left is polish or can only be
+judged by a hand on a phone.
+
+**Gates after the fixes:** lint clean but the iOS clippy step (can't run here); chaos ok on seeds 1–3
+(0.20 ms typical, 0.47 ms 1 in 100, slowest 1.3 ms); listen ok (peak 0.885, no heap, no subnormals);
+flashes ok on every plan (at most 2 a second, in sing); playtest: tap, drag and hold answer in sight and
+sound in the first frame (17 ms); play-all: 7 plans, 0 failed. Run in the shared target to spare the CPU.
