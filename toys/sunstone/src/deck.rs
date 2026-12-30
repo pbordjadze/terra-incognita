@@ -283,7 +283,6 @@ fn sun(stand: &mut Stand, eye: &Eye, v: &Voyage) {
 /// run in a fan to the horizon that turns as the eye turns. Each a strip of paper, thinner far off.
 fn swell(stand: &mut Stand, eye: &Eye, v: &Voyage, s: &Scene) {
     const SPACING: f32 = 7.0;
-    const CREST: f32 = 0.12;
     const FACE: f32 = 0.35;
     let to = ((v.swell + 180.0) as f32).to_radians();
     let u = [to.sin(), to.cos()];
@@ -320,22 +319,8 @@ fn swell(stand: &mut Stand, eye: &Eye, v: &Voyage, s: &Scene) {
         if hi - lo < 1.0 {
             continue;
         }
-        // the crest's face: from the trough's line on the sea up and back to its top, so the strip has
-        // breadth on the sea as well as height, and a crest running straight away from the eye is a wedge
-        // narrowing to the horizon like the others, never a hair (it was only height, seen edge on)
         let qu = eye.cam(u[0] * FACE, u[1] * FACE, 0.0);
-        let at = |t: f32, up: f32| {
-            let back = up / CREST;
-            eye.px([
-                qb[0] + qw[0] * t + qu[0] * back,
-                qb[1] + qw[1] * t + qu[1] * back,
-                down + up,
-            ])
-        };
-        let mut a0 = at(lo, 0.0);
-        let mut a1 = at(lo, CREST);
-        let mut b0 = at(hi, 0.0);
-        let mut b1 = at(hi, CREST);
+        let [mut a0, mut b0, mut b1, mut a1] = face(eye, [qb, qw, qu], [lo, hi], down);
         // never thinner than a strip of paper can be cut
         let least = 1.4 * eye.ppp;
         for (p, q) in [(&mut a0, &mut a1), (&mut b0, &mut b1)] {
@@ -358,6 +343,45 @@ fn swell(stand: &mut Stand, eye: &Eye, v: &Voyage, s: &Scene) {
         };
         stand.piece(&[a0, b0, b1, a1], a0, 0.0, look);
         stand.wobble = 1.0;
+    }
+}
+
+/// A swell crest's height, m.
+const CREST: f32 = 0.12;
+
+/// A swell crest's face, `lo..hi` along it: from the trough's line on the sea up to its top and back
+/// along the swell (`q`: the crest's base, its run and its breadth, in the camera's terms), so the strip
+/// has breadth on the sea as well as height and a crest running straight away from the eye is a wedge
+/// narrowing to the horizon like the others, never a hair. Of the two ways back, the one that reads
+/// thicker on the card (height and breadth adding, not cancelling).
+fn face(eye: &Eye, q: [[f32; 3]; 3], span: [f32; 2], down: f32) -> [[f32; 2]; 4] {
+    let [qb, qw, qu] = q;
+    let at = |t: f32, top: bool, way: f32| {
+        let (up, back) = if top { (CREST, way) } else { (0.0, 0.0) };
+        eye.px([
+            qb[0] + qw[0] * t + qu[0] * back,
+            qb[1] + qw[1] * t + qu[1] * back,
+            down + up,
+        ])
+    };
+    let quad = |way: f32| {
+        [
+            at(span[0], false, way),
+            at(span[1], false, way),
+            at(span[1], true, way),
+            at(span[0], true, way),
+        ]
+    };
+    let thick = |p: &[[f32; 2]; 4]| {
+        let d = [p[1][0] - p[0][0], p[1][1] - p[0][1]];
+        let e = [p[3][0] - p[0][0], p[3][1] - p[0][1]];
+        (d[0] * e[1] - d[1] * e[0]).abs() / d[0].hypot(d[1]).max(1e-3)
+    };
+    let (one, other) = (quad(1.0), quad(-1.0));
+    if thick(&one) >= thick(&other) {
+        one
+    } else {
+        other
     }
 }
 
