@@ -10,7 +10,8 @@
 // u.p1 = (lungs A, lungs B, heard A, heard B)
 // the field's row 0: the track's widths for this frame; row 1: the combs' levels (dB) at k·F0/2 for
 // k = 0..33, cell 40 the loudest comb's k, 44 whether the folds ring, 45.. and 50.. the singers' poses
-// (lib.rs `fill`).
+// (lib.rs `fill`), 55 the drone's strength, 56.. and 59.. each singer's finger on the ground (x, y, how
+// loud), 64 + k how much of comb k is the second singer's.
 
 const PI: f32 = 3.14159265;
 
@@ -100,10 +101,12 @@ fn shade(s: Sheet, d: f32) -> Sheet {
 
 // A comb: rung `y0`, `n` teeth to a unit of width, teeth `h` high, sliding with the paper's phase; the strip
 // hangs between its ends, sagging `sag` at its middle and lifted by the wind's slow wave `wave`.
-fn comb_d(p: vec2<f32>, y0: f32, th: f32, n: f32, h: f32, phase: f32, x0: f32, x1: f32, rough: f32, sag: f32, wave: vec2<f32>) -> f32 {
+// `square` cuts the teeth as square battlements instead of points (the second singer's strips).
+fn comb_d(p: vec2<f32>, y0: f32, th: f32, n: f32, h: f32, phase: f32, x0: f32, x1: f32, rough: f32, sag: f32, wave: vec2<f32>, square: f32) -> f32 {
   let u = clamp((p.x - x0) / max(x1 - x0, 1e-4) * 2.0 - 1.0, -1.0, 1.0);
   let y = y0 + sag * (1.0 - u * u) + wave.x * sin(p.x * 9.0 + wave.y);
-  let w = 0.5 - 0.5 * cos(2.0 * PI * (p.x * n + phase));
+  let w0 = 0.5 - 0.5 * cos(2.0 * PI * (p.x * n + phase));
+  let w = mix(w0, smoothstep(0.4, 0.6, w0), square);
   let ragged = rough * (noise2(vec2<f32>(p.x * n * 3.0 + phase * 7.0, y0 * 50.0)) - 0.3);
   let top = y - h * clamp(w + ragged, 0.0, 1.0);
   let body = max(top - p.y, p.y - (y + th));
@@ -148,6 +151,13 @@ fn comb(s0: Sheet, p: vec2<f32>, k: i32, fx0: f32, fx1: f32, top: f32, bottom: f
   let voiced = cell(44.0);
   let rough = (1.0 - voiced) * 0.7;
   let fk = f32(k);
+  // a quiet strip is thin tissue that belongs to the sky, half see-through, trembling with the drone;
+  // only the ones that ring are solid card
+  let quiet = 1.0 - smoothstep(0.15, 0.5, a);
+  let th_q = th * mix(1.0, 0.45, quiet);
+  let tremble = quiet * cell(55.0) * span * 0.035;
+  // the second singer's strips are cut square, so his part reads apart from the first's
+  let square = smoothstep(0.45, 0.7, cell(64.0 + fk)) * (1.0 - quiet);
   let r1 = chance(fk, 0.618034, 0.31) - 0.5;
   let r3 = chance(fk, 0.732051, 0.53);
   let ends = strip_ends(k, fx0, fx1, mouth);
@@ -155,9 +165,10 @@ fn comb(s0: Sheet, p: vec2<f32>, k: i32, fx0: f32, fx1: f32, top: f32, bottom: f
   let a1 = ends.y;
   let sag = span * (0.12 + 0.18 * r3) * (a1 - a0) / (fx1 - fx0);
   let wave = vec2<f32>(span * 0.05, u.time * (0.5 + 0.3 * r3) + fk * 1.7);
-  let pk = vec2<f32>(p.x, p.y + (p.x - a0) * r1 * 0.02);
-  var d = comb_d(pk, y0, th, teeth, h, u.time * 0.018 * teeth, a0, a1, rough, sag, wave);
-  var ds = comb_d(pk - vec2<f32>(0.0025, 0.002), y0, th, teeth, h, u.time * 0.018 * teeth, a0, a1, rough, sag, wave);
+  let shiver = tremble * sin(p.x * 47.0 + u.time * 11.0 + fk * 2.3);
+  let pk = vec2<f32>(p.x, p.y + (p.x - a0) * r1 * 0.02 - shiver);
+  var d = comb_d(pk, y0, th_q, teeth, h, u.time * 0.018 * teeth, a0, a1, rough, sag, wave, square);
+  var ds = comb_d(pk - vec2<f32>(0.0025, 0.002), y0, th_q, teeth, h, u.time * 0.018 * teeth, a0, a1, rough, sag, wave, square);
   // one strip in four is two pieces, a gap where the scissors went through
   if (fract(fk * 0.236068 + 0.4) > 0.75) {
     let gx = mix(a0, a1, 0.3 + 0.4 * fract(fk * 0.316625));
@@ -166,9 +177,14 @@ fn comb(s0: Sheet, p: vec2<f32>, k: i32, fx0: f32, fx1: f32, top: f32, bottom: f
     ds = max(ds, gap);
   }
   d = cut(p, d, fk);
-  s = shade(s, ds);
+  // tissue throws next to no shadow
+  s = shade(s, ds + quiet * 0.004);
   let tone = select(mix(0.7, 0.97, a), mix(0.68, 0.88, a), thin);
-  return layw(s, p, d, tone, 0.45 + 0.55 * a, fk * 1.7);
+  var o = layw(s, p, d, tone, 0.45 + 0.55 * a, fk * 1.7);
+  let see = mix(1.0, 0.38, quiet);
+  o.col = mix(s.col, o.col, see);
+  o.warm = mix(s.warm, o.warm, see);
+  return o;
 }
 
 // the combs: harmonics 3..15 of the drone on full rungs, the undertone's own between them on half rungs;
@@ -340,9 +356,9 @@ fn thread(s0: Sheet, p: vec2<f32>, m0: vec2<f32>, c: f32, fx0: f32, fx1: f32, to
   let ba = to - m0;
   let h = clamp(dot(p - m0, ba) / dot(ba, ba), 0.0, 1.0);
   let bow = vec2<f32>(0.012 * sin(PI * h) * (0.6 + 0.4 * sin(u.time * 0.7 + c)), 0.0);
-  let d = length(p - m0 - ba * h - bow) - 0.0011;
+  let d = length(p - m0 - ba * h - bow) - 0.0017;
   var o = s0;
-  let a = (1.0 - smoothstep(-o.px, o.px, d)) * clamp(amp * 1.5, 0.0, 1.0) * 0.85;
+  let a = (1.0 - smoothstep(-o.px, o.px, d)) * clamp(amp * 3.0, 0.0, 1.0) * 0.9;
   o.col = mix(o.col, 0.93, a);
   o.warm = mix(o.warm, 1.0, a);
   return o;
@@ -386,6 +402,27 @@ fn print_rgb(v: f32, warm: f32) -> vec3<f32> {
   return clamp(c + dark, vec3<f32>(0.0), vec3<f32>(0.985, 0.965, 0.92));
 }
 
+// A finger held on the ground: the steppe hums under it, rings of cotton thread spreading over the card at
+// kargyraa's pulse, laid flat in the ground's perspective, and the card pressed a little round the finger.
+fn hum(s0: Sheet, p: vec2<f32>, c: f32) -> Sheet {
+  let amp = cell(c + 2.0);
+  if (amp < 0.02) { return s0; }
+  let at = vec2<f32>(cell(c), cell(c + 1.0));
+  let q = (p - at) * vec2<f32>(1.0, 2.6);
+  let r = length(q);
+  if (r > 0.16) { return s0; }
+  var o = shade(s0, r - 0.02);
+  for (var i = 0; i < 3; i = i + 1) {
+    let g = fract(u.time * 0.9 + f32(i) / 3.0);
+    let ri = 0.025 + 0.13 * g;
+    let d = abs(r - ri) - 0.0016;
+    let a = (1.0 - smoothstep(-o.px, o.px, d)) * clamp(amp * 1.6, 0.0, 1.0) * (1.0 - g) * 0.85;
+    o.col = mix(o.col, 0.93, a);
+    o.warm = mix(o.warm, 1.0, a);
+  }
+  return o;
+}
+
 fn backdrop(px0: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let frame = u.p0.x;
   let still = u.p0.y;
@@ -413,6 +450,8 @@ fn backdrop(px0: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     s = ground(s, p, hz, x0, w);
     s = yurt(s, p, vec2<f32>(x0 + w * 0.14, hz + 0.045), 0.05);
     s = horse(s, p, vec2<f32>(x0 + w * 0.86, hz + 0.075), 0.075);
+    s = hum(s, p, 56.0);
+    s = hum(s, p, 59.0);
     s = rug(s, p, vec2<f32>(x0 + w * 0.58, 0.945), w * 0.4);
     s = singer(s, p, vec2<f32>(x0 + w * 0.8, 0.94), 0.15, 50.0, u.p1.y);
     s = singer(s, p, vec2<f32>(x0 + w * 0.4, 0.955), 0.23, 45.0, u.p1.x);

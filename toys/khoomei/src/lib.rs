@@ -43,7 +43,11 @@ const RUNG_HI: f64 = 15.5;
 const STAND: &str = include_str!("stand.wgsl");
 
 /// The rules as switches.
-const RULES: [&str; 3] = ["Formants merge", "Folds ring", "False folds"];
+const RULES: [&str; 3] = [
+    "The tongue picks out a whistle",
+    "The throat hums",
+    "A low growl joins in",
+];
 
 pub struct Khoomei {
     choir: Choir,
@@ -62,6 +66,8 @@ pub struct Khoomei {
     now_frame: bool,
     frame_t: f64,
     last_move: f64,
+    /// each singer's last finger: its id, where it is (points), and whether it is on the ground
+    touch: [(u64, [f64; 2], bool); 2],
 }
 
 impl Khoomei {
@@ -117,6 +123,25 @@ impl Khoomei {
         self.cells[row + 40] = [loud, 0.0, 0.0, 0.0];
         let voiced = if self.choir.rules.folds { 1.0 } else { 0.0 };
         self.cells[row + 44] = [voiced, 0.0, 0.0, 0.0];
+        // the drone's strength, that the quiet strips tremble with
+        let drone = self.choir.s[0].amp.max(self.choir.s[1].amp) * voiced;
+        self.cells[row + 55] = [drone, 0.0, 0.0, 0.0];
+        // a finger on the ground: where (in the stand's units, the height 1) and how loud its singer is
+        let h_pt = self.size[1] as f64 / self.ppp;
+        for (i, (_, at, ground)) in self.touch.iter().enumerate() {
+            let s = &self.choir.s[i];
+            // (only the finger's own sound and its release: not the song he takes back later)
+            let fingered = s.finger.is_some() || s.since_up < singer::RELEASE;
+            let a = if *ground && fingered { s.amp } else { 0.0 };
+            let c = row + 56 + 3 * i;
+            self.cells[c] = [(at[0] / h_pt.max(1.0)) as f32, 0.0, 0.0, 0.0];
+            self.cells[c + 1] = [(at[1] / h_pt.max(1.0)) as f32, 0.0, 0.0, 0.0];
+            self.cells[c + 2] = [a, 0.0, 0.0, 0.0];
+        }
+        // how much of each comb is the second singer's
+        for (k, v) in self.choir.second.iter().enumerate() {
+            self.cells[row + 64 + k] = [*v, 0.0, 0.0, 0.0];
+        }
         for (i, base) in [(0usize, 45usize), (1, 50)] {
             let s = &self.choir.s[i];
             let m = s.mouth;
@@ -162,6 +187,7 @@ impl Toy for Khoomei {
             now_frame: true,
             frame_t: 0.0,
             last_move: 0.0,
+            touch: [(u64::MAX, [0.0; 2], false); 2],
         })
     }
 
@@ -190,7 +216,8 @@ impl Toy for Khoomei {
                     speed: 0.0,
                     still: 0.0,
                 };
-                if self.choir.down(f).is_some() {
+                if let Some(i) = self.choir.down(f) {
+                    self.touch[i] = (e.id, [e.x, e.y], ground);
                     // heard in the next block, seen in the next frame
                     self.choir.tell(&self.ears);
                     self.now_frame = true;
@@ -200,6 +227,9 @@ impl Toy for Khoomei {
                 let dt = (e.t - self.last_move).clamp(1e-3, 0.1) as f32;
                 // (told to the sound with the frame's update: a storm of moves costs nothing more)
                 self.choir.moved(e.id, hz, ground, dt);
+                for t in self.touch.iter_mut().filter(|t| t.0 == e.id) {
+                    *t = (e.id, [e.x, e.y], ground);
+                }
             }
             Phase::Up | Phase::Cancel => {
                 self.choir.up(e.id);
