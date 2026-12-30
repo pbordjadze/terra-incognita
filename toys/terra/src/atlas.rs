@@ -95,8 +95,11 @@ impl Terra {
                 self.raise_card(ctx, next, t);
             }
             Some(Hit::Many(ll)) => {
-                // a gathering: the Earth comes down toward it until its lights part
-                self.put_card_away(t);
+                // a gathering: the Earth comes down toward it until its lights part; a card that rose less
+                // than a second ago stays (a gathering and a light hopped fast would flash it)
+                if !(0.0..1.0).contains(&(t - self.raised.0)) {
+                    self.put_card_away(t);
+                }
                 let from = self.globe.camera;
                 let to = Camera {
                     lon: ll.lon,
