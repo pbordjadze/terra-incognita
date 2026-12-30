@@ -18,7 +18,7 @@ export const PER_SECOND = 40;
 /** A phone pings this often (toy-kit's together.rs, PING); one not heard from for STALE ms has gone without a
  * close (a tunnel, a phone asleep) and gives up its seat to a newcomer the room has no other seat for. */
 export const STALE = 30000;
-/** A world's room: the most seats, and the default when a phone doesn't say. */
+/** A world's room: its seats, the relay's to set (a phone's `most` is ignored), and the size toys ask for. */
 export const WORLD_MOST = 200;
 export const WORLD_DEFAULT = 64;
 /** Each world seat's pace: texts a second, and the most at once after a quiet spell (toy-kit's line keeps to 4
@@ -44,9 +44,8 @@ export function address(pathname, search) {
   const w = /^\/v1\/world-([^/]+)$/.exec(pathname);
   if (w) {
     if (!GAME.test(w[1])) return null;
-    const n = Number(new URLSearchParams(search).get('most') ?? WORLD_DEFAULT);
-    const most = Number.isInteger(n) ? Math.min(Math.max(n, 2), WORLD_MOST) : WORLD_DEFAULT;
-    return { room: `world-${w[1]}`, most, world: true };
+    // (a world's size is the relay's, never a phone's: the first in could otherwise make it a room of two)
+    return { room: `world-${w[1]}`, most: WORLD_MOST, world: true };
   }
   const m = /^\/v1\/([^/]+)\/([^/]+)$/.exec(pathname);
   if (!m || !GAME.test(m[1]) || !CODE.test(m[2])) return null;
@@ -118,6 +117,7 @@ export class Room {
           this.seats.delete(s);
           this.rate.delete(s);
           this.heard.delete(s);
+          this.paced.delete(s);
           this.drop(ws);
         }
       }

@@ -21,8 +21,9 @@ everyone with the toy open, strangers too. Off in every shipping build (toy-kit'
 turns it on. The same fan-out, nothing kept but the day's count, with a budget so one room can't spend the free
 plan (`room.mjs` has the numbers):
 
-- up to 200 seats (`most`, 2 to 200, default 64; the first in sets it); the per-socket 40 a second and 1024 bytes
-  hold as above;
+- 200 seats, the relay's number (a phone's `most` is ignored, so the first in can't shrink the room); at most 3 of
+  them from one address (the Worker keeps a one-way hash of it on that live socket only); the per-socket 40 a second
+  and 1024 bytes hold as above;
 - each seat paced to 4 texts a second, 12 at once; the room as a whole to 25 a second, 50 at once, the keeper's (the
   lowest seat's) texts apart, so the shared world goes on; past either, texts are dropped;
 - a seat with more than 120 texts dropped in a minute is told `{"full":true}` and closed;
@@ -31,6 +32,10 @@ plan (`room.mjs` has the numbers):
   day. The Worker keeps that count in the room's storage (`day`, written every 256 and once at the ceiling); the
   local relay forgets it when a room empties;
 - a seat quiet for 60 s gives way to a newcomer the room has no other seat for (phones ping every 20 s).
+
+The keeper (the lowest seat) is trusted with the shared world: in a world room that can be a stranger, who can
+rewrite what everyone sees of it, within the paces above and the toy's own checks of every message. Toys keep
+that world small and harmless (a nest, a herd), never anyone's words.
 
 A refused or unreachable world leaves the toy playing alone, without a word. Pings are answered by the Worker's
 auto-response without waking the room; whether Cloudflare counts them as requests isn't settled in its docs, so the

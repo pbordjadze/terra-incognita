@@ -11,6 +11,15 @@
 
 import { address, Room, WORLD_DAY } from './room.mjs';
 
+/** The most seats one address may hold in a world room, so one phone or script can't fill it. */
+const WORLD_PER_ADDRESS = 3;
+
+/** An address as a short one-way hash, held only on its own live socket (never stored), for WORLD_PER_ADDRESS. */
+async function who(ip) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`terra-together ${ip}`));
+  return [...new Uint8Array(d).slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -42,7 +51,17 @@ export class Rooms {
   /** The room as its sockets say (each holds its seat): built once a wake, since a hibernated room forgets, and
    * kept while awake (a world's paces and day live on it). */
   room() {
-    if (this.held) return this.held;
+    if (this.held) {
+      // (a phone's pings are answered without waking us, so a kept room learns their times here)
+      for (const ws of this.state.getWebSockets()) {
+        const a = ws.deserializeAttachment();
+        const pinged = this.state.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+        if (a && Number.isInteger(a.seat) && this.held.seats.get(a.seat) === ws) {
+          this.held.heard.set(a.seat, Math.max(this.held.heard.get(a.seat) ?? 0, pinged));
+        }
+      }
+      return this.held;
+    }
     const room = new Room(
       (ws, text) => { try { ws.send(text); } catch { /* gone */ } },
       (ws) => { try { ws.serializeAttachment({}); ws.close(1001, 'gone quiet'); } catch { /* closed */ } },
@@ -77,14 +96,18 @@ export class Rooms {
     const url = new URL(request.url);
     const at = address(url.pathname, url.search);
     const [client, server] = Object.values(new WebSocketPair());
+    const mine = at.world ? await who(request.headers.get('cf-connecting-ip') || 'none') : null;
+    const held = mine ? this.state.getWebSockets().filter((ws) => ws.deserializeAttachment()?.who === mine).length : 0;
     this.state.acceptWebSocket(server);
     const room = this.room();
     const now = Date.now();
     const before = room.day.n;
-    const seat = room.arrive(server, at.most, now, at.world);
+    const seat = held >= WORLD_PER_ADDRESS ? null : room.arrive(server, at.most, now, at.world);
     this.save(room, before);
-    if (seat === null) server.close(1008, 'full');
-    else server.serializeAttachment({ seat, most: room.most, world: room.world, second: 0, n: 0, at: now });
+    if (seat === null) {
+      if (held >= WORLD_PER_ADDRESS) { try { server.send(JSON.stringify({ full: true })); } catch { /* gone */ } }
+      server.close(1008, 'full');
+    } else server.serializeAttachment({ seat, most: room.most, world: room.world, second: 0, n: 0, at: now, who: mine });
     return new Response(null, { status: 101, webSocket: client });
   }
 

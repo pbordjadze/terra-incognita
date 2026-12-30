@@ -106,7 +106,7 @@ expect(bw === 'refused', 'a world with no good id is refused');
 for (const w of crowd) w.ws.close();
 
 // ---- a world's rules, without a relay
-expect(address('/v1/world-cranes', '?most=500').most === WORLD_MOST && address('/v1/world-cranes', '').most === 64, 'a world takes 200 at most, 64 unless asked');
+expect(address('/v1/world-cranes', '?most=500').most === WORLD_MOST && address('/v1/world-cranes', '?most=2').most === WORLD_MOST, 'a world is always the relay\'s size, whatever a phone asks');
 expect(address('/v1/world-cranes/BCDF', '').world === false, 'a friends room is never a world');
 const wt = [];
 const wd = [];

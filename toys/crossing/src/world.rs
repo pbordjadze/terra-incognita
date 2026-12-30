@@ -329,14 +329,14 @@ impl Link {
         }
     }
 
-    fn heard_part(&mut self, herd: &mut Herd, from: u32, q: u32, f: [i32; 5], now: f64) {
-        let Some(s) = State::from_u8(f[3] as u8) else {
-            return;
-        };
-        let i = f[0] as usize;
-        if i >= herd.b.len() || (!self.peers.contains_key(&from) && self.peers.len() >= MOST_PEERS)
+    /// A part heard from `from` noted as its peer's latest, unless it names no animal, is a replay or out of
+    /// order, or there are peers enough already: the peer as it now is.
+    fn heard_peer(&mut self, len: usize, from: u32, q: u32, f: [i32; 5], now: f64) -> Option<Peer> {
+        let s = State::from_u8(f[3] as u8)?;
+        if f[0] as usize >= len
+            || (!self.peers.contains_key(&from) && self.peers.len() >= MOST_PEERS)
         {
-            return;
+            return None;
         }
         let p = self.peers.entry(from).or_insert(Peer {
             q: 0,
@@ -347,9 +347,9 @@ impl Link {
             hold: false,
             beast: None,
         });
-        if q <= p.q && p.beast.is_some() {
+        if q <= p.q && (p.q > 0 || p.beast.is_some()) {
             // a replay, or out of order
-            return;
+            return None;
         }
         p.q = q;
         p.heard = now;
@@ -357,7 +357,14 @@ impl Link {
         p.z = f[2] as f64 / 10.0;
         p.s = s;
         p.hold = f[4] == 1;
-        let p = *p;
+        Some(*p)
+    }
+
+    fn heard_part(&mut self, herd: &mut Herd, from: u32, q: u32, f: [i32; 5], now: f64) {
+        let Some(p) = self.heard_peer(herd.b.len(), from, q, f, now) else {
+            return;
+        };
+        let i = f[0] as usize;
         // the animal it names: theirs already, or one of the herd's; if it is mine, the higher seat moves on
         let mine = herd.b[i].who == Who::Me;
         if mine && from < self.net.me() {
