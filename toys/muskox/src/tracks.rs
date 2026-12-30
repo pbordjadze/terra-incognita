@@ -83,7 +83,11 @@ impl Tracks {
                 self.wolf_last[i] = f.at;
             } else if d > 0.55 {
                 self.foot = self.foot.wrapping_add(1);
-                let side = if self.foot % 2 == 0 { 0.09 } else { -0.09 };
+                let side = if self.foot.is_multiple_of(2) {
+                    0.09
+                } else {
+                    -0.09
+                };
                 let n = [-(f.head.sin()), f.head.cos()];
                 self.mark(Mark::Print(
                     [f.at[0] + n[0] * side, f.at[1] + n[1] * side],

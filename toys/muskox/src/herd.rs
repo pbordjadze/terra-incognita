@@ -76,7 +76,7 @@ pub fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
 pub struct Rng(pub u64);
 
 impl Rng {
-    pub fn next(&mut self) -> f64 {
+    pub fn unit(&mut self) -> f64 {
         let mut x = self.0.max(1);
         x ^= x << 13;
         x ^= x >> 7;
@@ -85,11 +85,11 @@ impl Rng {
         (x >> 11) as f64 / (1u64 << 53) as f64
     }
     pub fn range(&mut self, a: f64, b: f64) -> f64 {
-        a + (b - a) * self.next()
+        a + (b - a) * self.unit()
     }
     /// True with probability `rate * dt` (an event that comes `rate` times a second).
     pub fn chance(&mut self, rate: f64, dt: f64) -> bool {
-        self.next() < rate * dt
+        self.unit() < rate * dt
     }
 }
 

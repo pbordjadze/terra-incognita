@@ -304,7 +304,7 @@ fn run(world: &mut World, i: usize, dt: f64) {
         world.pack.w[i].feinted = true;
         let at = world.pack.w[i].at;
         for n in [(k + 1) % N, (k + N - 1) % N] {
-            if weakness(world, n, at) > weakness(world, k, at) + 0.4 && world.rng.next() < 0.5 {
+            if weakness(world, n, at) > weakness(world, k, at) + 0.4 && world.rng.unit() < 0.5 {
                 world.pack.w[i].target = n as u8;
             }
         }
