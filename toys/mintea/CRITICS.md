@@ -38,3 +38,27 @@ places; the glasses are taken away and the first player's glass waits at once (a
 row after a moment); it sounds as the guembri's whole phrase and a clink. The served glass is held up smaller,
 on the bare wall left of the arch beside the pot. The waiting glass stays at its player's place and the pot
 moves over to it; tipped, the glass is brought in under the spout.
+
+## Round 3 · 2026-12-30 ET · build 955d958
+First: still lovely, the rose wall, the minaret at dusk, the zellige, the brass tray, an amber thread
+falling in the first second.
+| Fun and goal: readable for the played glasses: red's thick head, mint and star, blue thinner, green beaded,
+spilt and short. The round now ends, the glasses line up, the next round starts at once; the pot moves to the
+waiting glass; the raised glass clears the minaret.
+| Weakest: the untouched glass doesn't read as empty: in the line-up the saffron glass is one solid amber, the
+tea's colour, and reads as the fullest.
+| Change: 1 make the empty glass look empty (the tray through it, or turned over); 2 the wait is silent, give
+it a sound (polish); 3 the sleeve cut off at the left edge, thin marks on the left border (polish); 4 the arm
+stretched across the tile band at the far glass (polish). Sound responsive, synthetic. Rules still had no
+words.
+| Ship: no, one fix away.
+
+Maker's answer: taken, all four. The fourth glass is violet, no tint the tea's amber; a glass never poured
+is turned over as it is carried into the line and stands on its mouth as clear glass, only its gold, walls,
+rim and a thin wash of violet over the tiles and tray behind it (a full-size crop proves it). While a glass
+waits the hot pot's lid ticks now and then. The wall's torn sides now run past the frame (the marks on the
+border were its tear). The host's arm bends at a forearm's length and rises steeply out of the frame's top
+left, so a far glass is reached for and the tiles stay clear; the hand stays in frame, the sleeve enters from
+the edge as an arm must. The rules still is rendered with its words.
+
+Done after round 3: the loop's last round; its one blocker fixed and proven in a crop, the polish taken.
