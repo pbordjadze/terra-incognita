@@ -69,6 +69,13 @@ Rebuild, never hand-edit.
 | Pisa's icon | `toys/pisa/icon.png`, the toy's mark | `python3 tools/toys/pisa/icon.py` | Pisa |
 | Homeward's icon | `toys/homeward/icon.png`, the toy's mark | `python3 tools/toys/homeward/icon.py` | Homeward |
 | Hail's icon | `toys/hail/icon.png`, the toy's mark | `python3 tools/toys/hail/icon.py` | Hail |
+| Foucault's Pendulum's pass plan | `toys/pendulum/plans/turn.json`, a player turning the phone in the swing's rhythm | `python3 tools/toys/pendulum/plans.py` | Foucault's Pendulum |
+| Gold Pan side by side | two of Gold Pan's plans filmed side by side, the right one's sound, for a critic | `bash tools/toys/goldpan/beside.sh <left> <right>` | Gold Pan |
+| Hail's quick look | a plan's shots only, laid side by side at two fifths size, in seconds | `bash tools/toys/hail/look.sh <plan>` | Hail |
+| Olives' full cart | a builder's plan of five players, the full cart leaving for the mill | `tools/toys/olives/five.json` (its header says how) | Olives |
+| Mint Tea's pass plan and icon | `toys/mintea/plans/pass.json`; `toys/mintea/icon.png` cut from a render | `python3 tools/toys/mintea/plans.py`; `python3 tools/toys/mintea/icon.py` | Mint Tea |
+| Sunstone's icon and pairs | `toys/sunstone/icon.png`; two stills side by side, labelled, for a critic | `python3 tools/toys/sunstone/icon.py`; `python3 tools/toys/sunstone/pair.py <a> <b>` | Sunstone |
+| Sōmen's icon | `toys/somen/icon.png`, cut from the toy's own frame | `bash tools/toys/somen/icon.sh` | Sōmen |
 
 ## Delivery
 

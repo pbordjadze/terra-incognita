@@ -506,6 +506,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "flycast"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "flytrap"
 version = "0.1.0"
 dependencies = [
@@ -1862,7 +1874,9 @@ dependencies = [
  "elkmont",
  "fakarava",
  "floods",
+ "flycast",
  "flytrap",
+ "fogbeetle",
  "frost",
  "gates",
  "glowworms",
@@ -1883,11 +1897,13 @@ dependencies = [
  "mayflies",
  "meander",
  "minarets",
+ "mintea",
  "monarchs",
  "moonbow",
  "murmuration",
  "naneghat",
  "olives",
+ "pagoda",
  "pahoehoe",
  "pando",
  "paradise",
@@ -1904,7 +1920,9 @@ dependencies = [
  "shimmering",
  "singingice",
  "skyglow",
+ "somen",
  "strokkur",
+ "sunstone",
  "throats",
  "toy-kit",
  "uluru",
