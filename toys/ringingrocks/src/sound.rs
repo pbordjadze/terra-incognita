@@ -414,10 +414,17 @@ impl Voice {
         // the lower; all a dead rock has besides its knock, under a ringer's bell only a touch
         if len < MAX_LINES {
             let f = (s.freq * 0.13).clamp(140.0, 360.0);
-            let (a, tau) = if s.ring { (0.15, 0.03) } else { (0.55, 0.045) };
+            let (a, tau) = if s.ring { (0.34, 0.055) } else { (0.6, 0.05) };
             let ph = self.noise() * 3.1;
             lines[len] = Line::new(f, a * vel.sqrt(), tau, rate, ph);
             len += 1;
+            // and the block's rocking on its supports a fifth and an octave below, which the horn
+            // only just takes: the strike's weight, felt more than heard
+            if len < MAX_LINES {
+                let ph = self.noise() * 3.1;
+                lines[len] = Line::new(f * 1.5, a * 0.5 * vel.sqrt(), tau * 0.8, rate, ph);
+                len += 1;
+            }
         }
         len
     }

@@ -281,25 +281,80 @@ pub fn stroke(p: &mut Painter, v: &View, k: &Stroke, t: f64) {
     };
     // the handle comes up from the bottom right, toward the stone
     let from = [v.size[0] * 0.92, v.size[1] * 1.05];
-    let d = [k.at[0] - from[0], k.at[1] - from[1]];
-    let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1.0);
-    let u = [d[0] / l, d[1] / l];
     // after the blow the head rebounds up and away
     let head = [
         k.at[0] + lift * 0.3 * s * 0.6,
         k.at[1] - lift * 0.45 * s * 0.6,
     ];
-    let hand = [head[0] - u[0] * 0.32 * s, head[1] - u[1] * 0.32 * s];
+    // the handle back to the hand, and the forearm in its sleeve reaching in from below the lens: a
+    // coat's grey, not a black, tapering off the frame
     let a = 1.0 - (age / 0.45).powi(3);
-    hammer(p, hand, head, s * 0.7, k.steel, a);
-    p.disc(hand, 0.03 * s, 2.0, grey(0.3, a));
+    let back = [from[0] - head[0], from[1] - head[1]];
+    let bl = (back[0] * back[0] + back[1] * back[1]).sqrt().max(1.0);
+    let ub = [back[0] / bl, back[1] / bl];
+    let hand = [head[0] + ub[0] * 0.3 * s, head[1] + ub[1] * 0.3 * s];
+    // the forearm runs off the frame, wider nearer the lens; the cuff a little paler than the coat
+    let mid = [hand[0] + ub[0] * 0.35 * s, hand[1] + ub[1] * 0.35 * s];
+    let off = [from[0] + ub[0] * 0.3 * s, from[1] + ub[1] * 0.3 * s];
+    p.line(hand, mid, 0.03 * s, 2.5, grey(0.27, a));
+    p.line(mid, off, 0.045 * s, 3.0, grey(0.2, a));
     p.line(
-        hand,
-        [hand[0] - u[0] * 0.25 * s, hand[1] - u[1] * 0.25 * s],
-        0.05 * s,
+        [hand[0] + ub[0] * 0.03 * s, hand[1] + ub[1] * 0.03 * s],
+        [hand[0] + ub[0] * 0.07 * s, hand[1] + ub[1] * 0.07 * s],
+        0.032 * s,
         2.0,
-        grey(0.06, a),
+        grey(0.34, a),
     );
+    hammer(p, hand, head, s * 0.7, k.steel, a);
+    p.disc(hand, 0.024 * s, 2.0, grey(0.34, a));
+}
+
+/// The chips, sparks and dust a blow knocks off at `q` (sheet px, `s` px a metre there), up to `most`.
+pub fn knock(
+    motes: &mut Vec<Mote>,
+    rng: &mut crate::field::Rng,
+    q: [f32; 2],
+    s: f32,
+    rings: bool,
+    steel: bool,
+    most: usize,
+) {
+    // a ringer: chips of rind from the steel and a few sparks, no dust (the blow is too quick and
+    // the rock springs back); a dead rock or a mallet: a puff of dust knocked out low and wide
+    let n = if rings { 11 } else { 10 };
+    for i in 0..n {
+        let spark = rings && steel && i >= 7;
+        let (a, sp) = if spark {
+            (rng.range(-2.9, -0.2), rng.range(1.8, 3.2) * s)
+        } else if rings {
+            (rng.range(-2.6, -0.5), rng.range(0.6, 1.6) * s)
+        } else {
+            (rng.range(-3.3, 0.2), rng.range(0.25, 0.9) * s)
+        };
+        let dust = !rings;
+        if motes.len() < most {
+            motes.push(Mote {
+                p: q,
+                v: [a.cos() * sp, a.sin() * sp],
+                age: 0.0,
+                life: if dust {
+                    1.6
+                } else if spark {
+                    0.12
+                } else {
+                    0.5
+                },
+                size: if dust {
+                    0.06 * s + 3.0
+                } else if spark {
+                    0.005 * s + 1.0
+                } else {
+                    0.012 * s + 1.5
+                },
+                dust,
+            });
+        }
+    }
 }
 
 /// The chips and dust.
@@ -311,7 +366,7 @@ pub fn motes(p: &mut Painter, motes: &[Mote]) {
                 m.p,
                 m.size * (1.0 + 2.5 * u),
                 m.size * 1.5,
-                grey(0.62, 0.32 * (1.0 - u)),
+                grey(0.55, 0.28 * (1.0 - u)),
             );
         } else {
             p.disc(m.p, m.size, 0.7, grey(0.7, 1.0 - u * u));

@@ -228,37 +228,15 @@ impl RingingRocks {
                 });
             }
         }
-        // chips of rind from steel on a ringer, a puff of dust from a dead one or a mallet
-        let n = if rings && steel { 9 } else { 10 };
-        for i in 0..n {
-            // a dead rock's blow knocks its dust out low and wide; a ringer's throws chips up
-            let (a, sp) = if rings {
-                (self.rng.range(-2.6, -0.5), self.rng.range(0.6, 1.6) * s)
-            } else {
-                (self.rng.range(-3.3, 0.2), self.rng.range(0.25, 0.9) * s)
-            };
-            let dust = !(rings && steel) || i == 0;
-            if self.motes.len() < MOTES - 24 {
-                self.motes.push(Mote {
-                    p: q,
-                    v: [a.cos() * sp, a.sin() * sp],
-                    age: 0.0,
-                    life: if dust && !rings {
-                        1.6
-                    } else if dust {
-                        1.1
-                    } else {
-                        0.5
-                    },
-                    size: if dust {
-                        0.06 * s + 3.0
-                    } else {
-                        0.012 * s + 1.5
-                    },
-                    dust,
-                });
-            }
-        }
+        overlay::knock(
+            &mut self.motes,
+            &mut self.rng,
+            q,
+            s,
+            rings,
+            steel,
+            MOTES - 24,
+        );
         if reader {
             self.played = self.t;
             if self.strokes.len() >= 8 {
