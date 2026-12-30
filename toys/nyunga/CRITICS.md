@@ -55,3 +55,9 @@ tap being heard. Couldn't judge latency, a random tap, a miss, two players. Ship
 **Left.** "The rules are above." stays as the last rules line: it is the app's convention, and on the phone the
 switches sit just above it. There is no wrong-note sound: every key is in the six-note scale, so a wrong key is
 just another note of the chord's scale, which is what a beginner should hear.
+
+**Gates, after round 1's fixes.** Chaos seeds 1–3 ok; listen ok (peak 0.72, no subnormals, the heap asked in 0
+blocks); flashes 0 a second on every plan; play-all 5 plans, 0 failed; playtest: tap, drag and hold answer in
+17 ms (the check's frame) in sight and in sound; lint passes (the iOS and wasm clippy steps can't run here).
+
+Ready for critic round 2.
