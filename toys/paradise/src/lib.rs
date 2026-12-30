@@ -411,42 +411,7 @@ impl Toy for Paradise {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Light of the Darkness",
-                "Dušan Marek, Sydney, 1952",
-                "Silent puppets of plasticine, moved by hand and shot a frame at a time on 16 mm. Two years later he went to live in New Guinea.",
-            )
-            .see(
-                "Read about him at the Art Gallery of South Australia",
-                "https://agsa.sa.gov.au/education/resources-educators/Du%C5%A1an-and-Voitre-Marek-Surrealists-at-sea/life-in-australia-surrealism-dreams-travel-and-the-ocean",
-            ),
-            Exhibit::sound(
-                "Nagra II",
-                "Kudelski, Switzerland, 1953",
-                "A portable tape recorder with a clockwork motor and valves. Here, one track at the court's edge.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Nagra"),
-            Exhibit::real(
-                "Dramatic colour changes in a bird of paradise",
-                "Stavenga, Leertouwer, Marshall and Osorio, 2011",
-                "Each barbule of his breast is three mirrors: yellow-orange square on, blue tilted about 30 degrees.",
-            )
-            .see(
-                "Read the paper",
-                "https://pmc.ncbi.nlm.nih.gov/articles/PMC3107630/",
-            ),
-            Exhibit::place(
-                "Tari, Hela, Papua New Guinea",
-                "The centre of Huli country, 1,675 m up",
-                "The courts are on the forest floor round the valley. Go with a local guide.",
-            )
-            .see(
-                "Read about it",
-                "https://en.wikipedia.org/wiki/Tari,_Papua_New_Guinea",
-            ),
-        ]
+        crate::museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -461,3 +426,43 @@ impl Toy for Paradise {
 }
 
 toy_kit::ios_shell!(Paradise);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Light of the Darkness",
+            "Dušan Marek, Sydney, 1952",
+            "Silent puppets of plasticine, moved by hand and shot a frame at a time on 16 mm. Two years later he went to live in New Guinea.",
+        ).at(151.21, -33.87)
+        .see(
+            "Read about him at the Art Gallery of South Australia",
+            "https://agsa.sa.gov.au/education/resources-educators/Du%C5%A1an-and-Voitre-Marek-Surrealists-at-sea/life-in-australia-surrealism-dreams-travel-and-the-ocean",
+        ),
+        Exhibit::sound(
+            "Nagra II",
+            "Kudelski, Switzerland, 1953",
+            "A portable tape recorder with a clockwork motor and valves. Here, one track at the court's edge.",
+        ).at(6.60, 46.58)
+        .see("Read about it", "https://en.wikipedia.org/wiki/Nagra"),
+        Exhibit::real(
+            "Dramatic colour changes in a bird of paradise",
+            "Stavenga, Leertouwer, Marshall and Osorio, 2011",
+            "Each barbule of his breast is three mirrors: yellow-orange square on, blue tilted about 30 degrees.",
+        ).at(6.57, 53.22)
+        .see(
+            "Read the paper",
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC3107630/",
+        ),
+        Exhibit::place(
+            "Tari, Hela, Papua New Guinea",
+            "The centre of Huli country, 1,675 m up",
+            "The courts are on the forest floor round the valley. Go with a local guide.",
+        )
+        .see(
+            "Read about it",
+            "https://en.wikipedia.org/wiki/Tari,_Papua_New_Guinea",
+        ),
+    ]
+}

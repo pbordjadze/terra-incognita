@@ -534,33 +534,7 @@ impl Toy for Catatumbo {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Abstronic",
-                "Mary Ellen Bute, New York, 1952",
-                "An oscilloscope's beam, turned by knobs to music, filmed and printed through colour filters.",
-            )
-            .see("See it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Bute.htm"),
-            Exhibit::sound(
-                "Lissajous's tuning forks",
-                "Jules Antoine Lissajous, France, 1855",
-                "Two forks at right angles swing one beam of light. The ratio of their pitches draws the figure.",
-            )
-            .see("Read about it at the Whipple Museum", "https://www.whipplemuseum.cam.ac.uk/explore-whipple-collections/acoustics/lissajous-tuning-forks-standardisation-musical-sound"),
-            Exhibit::real(
-                "Catatumbo lightning",
-                "Lake Maracaibo, Venezuela",
-                "The most lightning-struck place on Earth: about 233 flashes a square kilometre a year.",
-            )
-            .see("See the satellite study", "https://www.nasa.gov/missions/trmm/earths-new-lightning-capital-revealed/"),
-            Exhibit::place(
-                "Catatumbo mouth, Lake Maracaibo",
-                "Many nights a year, after dark",
-                "The UK advises against all but essential travel there. The flashes show for miles around.",
-            )
-            .see("Read the travel advice", "https://www.gov.uk/foreign-travel-advice/venezuela"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -757,4 +731,35 @@ fn beam_of(b: &bolt::Bolt) -> Vec<[f32; 2]> {
     path.reverse();
     let step = path.len().div_ceil(sound::BEAM_POINTS).max(1);
     path.into_iter().step_by(step).collect()
+}
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Abstronic",
+            "Mary Ellen Bute, New York, 1952",
+            "An oscilloscope's beam, turned by knobs to music, filmed and printed through colour filters.",
+        ).at(-73.99, 40.73)
+        .see("See it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Bute.htm"),
+        Exhibit::sound(
+            "Lissajous's tuning forks",
+            "Jules Antoine Lissajous, France, 1855",
+            "Two forks at right angles swing one beam of light. The ratio of their pitches draws the figure.",
+        ).at(2.35, 48.86)
+        .see("Read about it at the Whipple Museum", "https://www.whipplemuseum.cam.ac.uk/explore-whipple-collections/acoustics/lissajous-tuning-forks-standardisation-musical-sound"),
+        Exhibit::real(
+            "Catatumbo lightning",
+            "Lake Maracaibo, Venezuela",
+            "The most lightning-struck place on Earth: about 233 flashes a square kilometre a year.",
+        ).here()
+        .see("See the satellite study", "https://www.nasa.gov/missions/trmm/earths-new-lightning-capital-revealed/"),
+        Exhibit::place(
+            "Catatumbo mouth, Lake Maracaibo",
+            "Many nights a year, after dark",
+            "The UK advises against all but essential travel there. The flashes show for miles around.",
+        )
+        .see("Read the travel advice", "https://www.gov.uk/foreign-travel-advice/venezuela"),
+    ]
 }

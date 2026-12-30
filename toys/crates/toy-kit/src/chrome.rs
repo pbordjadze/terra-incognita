@@ -49,6 +49,32 @@ pub struct Chrome {
     /// The reader's reaction to what is open, while one can be given (`Toy::reaction`): a small control of the
     /// frame's own, by the mark, and `In::React` when it changes. None: no such control now.
     pub reaction: Option<Reaction>,
+    /// The museum's wings as Earths of their own (Terra's halls, `Toy::halls`): the frame's small switch between
+    /// them, and `In::Hall` when the reader picks one. None: no such switch now.
+    pub halls: Option<Halls>,
+}
+
+/// The wing whose Earth shows, and every wing the switch offers, in `Kind::ALL`'s order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Halls {
+    pub shown: Kind,
+    pub wings: Vec<Wing>,
+}
+
+impl Halls {
+    /// Every wing, `shown` showing.
+    pub fn all(shown: Kind) -> Halls {
+        Halls {
+            shown,
+            wings: Kind::ALL
+                .into_iter()
+                .map(|kind| Wing {
+                    kind,
+                    name: kind.wing(),
+                })
+                .collect(),
+        }
+    }
 }
 
 /// The reader's own word on a toy, for deciding which toys stay (Nov 30 2026: little reaction buttons in
@@ -288,6 +314,8 @@ pub enum In {
     Reader { on: bool },
     /// The reader's reaction to what is open changed in the frame's control (`Chrome::reaction`).
     React(Reaction),
+    /// The reader picked a wing's Earth in the frame's switch (`Chrome::halls`).
+    Hall { kind: Kind },
     /// The phone's thermal state changed: 0 as usual, 1 warm, 2 hot enough to slow itself, 3 critical (iOS's
     /// `ProcessInfo.ThermalState`, Android's thermal status folded to the same four). Only measured
     /// (`play.rs`'s `hot`).
@@ -307,6 +335,7 @@ impl In {
             | In::Reader { .. }
             | In::Text { .. }
             | In::Wing { .. }
+            | In::Hall { .. }
             | In::React(_)
             | In::Heat { .. } => None,
         }
@@ -412,6 +441,7 @@ impl<T: Toy> Host<T> {
             senses: self.toy.senses(),
             calm,
             reaction: self.toy.reaction(),
+            halls: self.toy.halls(),
         }
     }
 
@@ -476,6 +506,7 @@ impl<T: Toy> Host<T> {
             In::Reader { on } => self.reader = on,
             In::React(r) => self.toy.react(r),
             In::Heat { level } => self.play.heat(level),
+            In::Hall { kind } => self.toy.hall(kind),
         }
     }
 
@@ -568,6 +599,17 @@ mod tests {
                 feel: None,
                 laggy: true
             })
+        );
+    }
+
+    #[test]
+    fn a_hall_is_picked_by_its_kind() {
+        let i: In = serde_json::from_str(r#"{"hall":{"kind":"sound"}}"#).unwrap();
+        assert_eq!(i, In::Hall { kind: Kind::Sound });
+        let h = serde_json::to_string(&Halls::all(Kind::Place)).unwrap();
+        assert!(
+            h.starts_with(r#"{"shown":"place","wings":[{"kind":"look","name":"Animation"}"#),
+            "{h}"
         );
     }
 

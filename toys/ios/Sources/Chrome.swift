@@ -73,6 +73,13 @@ struct Chrome: Decodable, Equatable {
     /// The reader's reaction to the open toy ("love", "meh" or none, and laggy), while it takes one.
     struct Reaction: Decodable, Equatable { let feel: String?; let laggy: Bool }
     let reaction: Reaction?
+    /// The museum's wings as Earths of their own (Halls.swift), while the switch between them shows.
+    struct Halls: Decodable, Equatable {
+        struct Wing: Decodable, Equatable { let kind: String; let name: String }
+        let shown: String
+        let wings: [Wing]
+    }
+    let halls: Halls?
 }
 
 /// What the toy asks of the frame, once.

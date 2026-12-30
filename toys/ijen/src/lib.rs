@@ -331,45 +331,7 @@ impl Toy for Ijen {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use info::Exhibit;
-        vec![
-            Exhibit::look(
-                "The Dante Quartet",
-                "Stan Brakhage, Boulder, 1987",
-                "Painted straight onto IMAX, 70 mm and 35 mm film, by hand, over six years. The paint is up to half an inch thick.",
-            )
-            .see(
-                "Read about it at the Centre Pompidou",
-                "https://centrepompidou.fr/en/ressources/oeuvre/cnyyjyz",
-            ),
-            Exhibit::sound(
-                "A silent print in the projector",
-                "Stan Brakhage, from the 1960s on",
-                "His painted films are silent. What you hear is the projector's 24 frames a second, and paint read as sound.",
-            )
-            .see(
-                "Read Brakhage on painting film, at the BFI",
-                "https://www.bfi.org.uk/sight-and-sound/interviews/all-that-light-stan-brakhage-film",
-            ),
-            Exhibit::real(
-                "The blue fire of Kawah Ijen",
-                "Ijen, East Java, Indonesia",
-                "Gas leaves the cracks at up to 600 °C. Its sulfur burns blue, and runs down the rock still burning.",
-            )
-            .see(
-                "Read it at Smithsonian",
-                "https://www.smithsonianmag.com/science-nature/why-does-indonesian-volcano-burn-bright-blue-180949576/",
-            ),
-            Exhibit::place(
-                "Kawah Ijen, East Java",
-                "Before dawn, from the crater's rim",
-                "Climb to the rim before dawn: the fire shows only in the dark. Below is a turquoise acid lake a kilometre across.",
-            )
-            .see(
-                "Read about Kawah Ijen at geology.com",
-                "https://geology.com/volcanoes/kawah-ijen/",
-            ),
-        ]
+        crate::museum()
     }
 
     fn switches(&self) -> Vec<Switch> {
@@ -384,3 +346,46 @@ impl Toy for Ijen {
 }
 
 toy_kit::ios_shell!(Ijen);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "The Dante Quartet",
+            "Stan Brakhage, Boulder, 1987",
+            "Painted straight onto IMAX, 70 mm and 35 mm film, by hand, over six years. The paint is up to half an inch thick.",
+        ).at(-105.27, 40.01)
+        .see(
+            "Read about it at the Centre Pompidou",
+            "https://centrepompidou.fr/en/ressources/oeuvre/cnyyjyz",
+        ),
+        Exhibit::sound(
+            "A silent print in the projector",
+            "Stan Brakhage, from the 1960s on",
+            "His painted films are silent. What you hear is the projector's 24 frames a second, and paint read as sound.",
+        ).at(-105.27, 40.01)
+        .see(
+            "Read Brakhage on painting film, at the BFI",
+            "https://www.bfi.org.uk/sight-and-sound/interviews/all-that-light-stan-brakhage-film",
+        ),
+        Exhibit::real(
+            "The blue fire of Kawah Ijen",
+            "Ijen, East Java, Indonesia",
+            "Gas leaves the cracks at up to 600 °C. Its sulfur burns blue, and runs down the rock still burning.",
+        ).here()
+        .see(
+            "Read it at Smithsonian",
+            "https://www.smithsonianmag.com/science-nature/why-does-indonesian-volcano-burn-bright-blue-180949576/",
+        ),
+        Exhibit::place(
+            "Kawah Ijen, East Java",
+            "Before dawn, from the crater's rim",
+            "Climb to the rim before dawn: the fire shows only in the dark. Below is a turquoise acid lake a kilometre across.",
+        )
+        .see(
+            "Read about Kawah Ijen at geology.com",
+            "https://geology.com/volcanoes/kawah-ijen/",
+        ),
+    ]
+}

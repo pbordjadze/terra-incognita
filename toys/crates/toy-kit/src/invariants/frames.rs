@@ -15,8 +15,8 @@
 //!   where it reads it (`kotlin.rs` places each read): a key of the same name elsewhere doesn't answer for it.
 
 use crate::chrome::{
-    About, Button, Chrome, Credit, Feel, In, Mark, MarkKind, Out, Page, Reaction, Senses, Sheet,
-    Visit, Wing,
+    About, Button, Chrome, Credit, Feel, Halls, In, Mark, MarkKind, Out, Page, Reaction, Senses,
+    Sheet, Visit, Wing,
 };
 use crate::info::Exhibit;
 use crate::museum::Kind;
@@ -25,7 +25,7 @@ use crate::{Haptic, Label};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-const SWIFT: [(&str, &str); 5] = [
+const SWIFT: [(&str, &str); 6] = [
     (
         "Chrome.swift",
         include_str!("../../../../ios/Sources/Chrome.swift"),
@@ -45,6 +45,10 @@ const SWIFT: [(&str, &str); 5] = [
     (
         "Reactions.swift",
         include_str!("../../../../ios/Sources/Reactions.swift"),
+    ),
+    (
+        "Halls.swift",
+        include_str!("../../../../ios/Sources/Halls.swift"),
     ),
 ];
 const KOTLIN: &str =
@@ -325,6 +329,7 @@ fn full_chrome() -> Chrome {
             feel: Some(Feel::Meh),
             laggy: true,
         }),
+        halls: Some(Halls::all(Kind::Sound)),
     }
 }
 

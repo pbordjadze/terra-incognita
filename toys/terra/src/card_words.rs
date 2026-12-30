@@ -92,13 +92,16 @@ pub fn height(words: [&str; 3], width: f64, text: f64) -> f64 {
             * s
 }
 
-/// Every toy's words (name, place, line), once.
+/// Every toy's words (name, place, line), once: in every wing of the museum (`halls::words`).
 fn all() -> &'static [[&'static str; 3]] {
     static ALL: OnceLock<Vec<[&'static str; 3]>> = OnceLock::new();
     ALL.get_or_init(|| {
         crate::doors::doors()
             .iter()
-            .map(|d| [d.name, d.place, d.line])
+            .flat_map(|d| {
+                let m = (d.museum)();
+                toy_kit::info::Kind::ALL.map(|k| crate::halls::words(d, &m, k))
+            })
             .collect()
     })
 }
