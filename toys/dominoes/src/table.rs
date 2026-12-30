@@ -401,6 +401,10 @@ impl Play {
             && h.line
                 .iter()
                 .all(|l| l.by < SEATS && l.inner <= v.top && l.outer <= v.top)
+            && h.ends.is_none() == h.line.is_empty()
+            && h.ends.is_none_or(|e| e.iter().all(|&n| n <= v.top))
+            && h.opening.is_none_or(|t| ok_tile(&t))
+            && h.result.and_then(|r| r.winner()).is_none_or(|s| s < SEATS)
             && self.phase_whole()
     }
 
@@ -414,5 +418,21 @@ impl Play {
                 Phase::Mixing { left } | Phase::Slide { left } | Phase::Count { left } => ok(left),
                 Phase::Turn { for_s } | Phase::Over { for_s } => ok(for_s),
             }
+    }
+}
+
+#[cfg(test)]
+mod whole_tests {
+    use super::*;
+
+    #[test]
+    fn a_save_with_open_ends_out_of_range_is_refused() {
+        let mut p = Play::new(Variant::default(), 7);
+        assert!(p.whole(), "a fresh table is whole");
+        p.game.hand.ends = Some([40, 3]);
+        assert!(
+            !p.whole(),
+            "ends with no line, or past the set's top, are refused"
+        );
     }
 }

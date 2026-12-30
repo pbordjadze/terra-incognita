@@ -474,7 +474,7 @@ impl Toy for Dominoes {
         let Some(round) = Match::restored(&s.round) else {
             return;
         };
-        if !s.play.whole() || s.variant != s.play.game.variant && !matches!(s.variant.top, 6 | 9) {
+        if !s.play.whole() || s.variant != s.play.game.variant {
             return;
         }
         if round.players() != SEATS {

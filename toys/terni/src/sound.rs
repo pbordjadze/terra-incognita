@@ -469,7 +469,8 @@ impl Voice {
     }
 
     fn take(&mut self) {
-        match self.shared.lock() {
+        // never wait on the main thread here: a hit held up a buffer comes in the next one
+        match self.shared.try_lock() {
             Ok(mut s) => self.pending.append(&mut s.hits),
             Err(_) => return,
         }
