@@ -25,3 +25,20 @@ showing through and the sand's light caught low on its swell, and the kept beetl
 amber (a thin black wafer if it drank little); the fog streaming onto a back held well thickened; fog as soft banks drifting and parting round the body; the puppet cut in chisel planes,
 brush-painted over wood with worn edges, photographed on twos; the beetle larger in the picture; the
 rules cut to 44 words, "tilt left" said, the number gone.
+
+## Round 2 (wave two), 2026-12-30 ET
+
+Verdict: better, not there; ship as is: no. The result is read off a paint dot on the shell, not the body;
+the drops can't be followed to the mouth; the wind and the right angle aren't seen; the next morning opens
+nearly black with a tiny kept beetle and an unexplained red peg; the body still reads as glossy CG.
+
+What round 3 changed: the dot and the next player's peg are gone (a player's beetle has its knees
+enamelled instead), and how much it drank is the belly itself: flat plates under the cases when it drank
+little, swollen round and deep below them in dark honey glass, lit through by the low sun with the lamp's
+window on it, when it drank well (an untouched morning beside a played one); the kept beetles are bigger,
+on their own lamps in front of the fog, their bellies the same; the set dims only a little between
+mornings; the last drop is carried slowly from the front of the back over the shield and down the face to
+the mouth, leaving a wet trail, and the belly swells a moment as it swallows; a gust is seen coming, a bank
+of thicker fog rolling in from upwind, and heard rising before it arrives; the body is carved in flat
+chisel planes under a satin varnish, so only the full belly shines. The museum buttons' dashes are the
+kit's (every toy's card), not this toy's.
