@@ -311,7 +311,16 @@ impl Game {
         self.over = None;
         self.rest = 0.0;
         self.splashes.clear();
-        self.sea.size = 1.0;
+    }
+
+    /// A reader takes the fish over mid-chase, as it is: the round's count starts from here.
+    pub fn take_over(&mut self) {
+        self.start = self.fish.x;
+        self.floats = 0;
+        self.chain = 0;
+        self.passed_best = false;
+        self.mark = self.best;
+        self.counts = true;
     }
 
     /// How far this round has come (m).
@@ -337,7 +346,9 @@ impl Game {
         self.t += dt;
         let d = self.distance();
         // the swell builds as the chase goes on
-        self.sea.size = 1.0 + (d / 700.0).min(0.6);
+        // (easing, so a round begun mid-sea doesn't jolt the waves)
+        let size = 1.0 + (d / 700.0).min(0.6);
+        self.sea.size += (size - self.sea.size) * (dt * 0.5).min(1.0);
         for s in &mut self.splashes {
             s.age += dt;
         }

@@ -459,8 +459,13 @@ impl Toy for FlyingFish {
                 }
                 self.finger = Some(e.id);
                 let over = self.game.over;
-                // a touch while it plays itself, or once a round is over, starts a new one at once
-                if self.mode == Mode::Show || over.is_some_and(|o| o > 0.5) {
+                // a touch while it plays itself takes the fish over as it is (the count starts from
+                // here); once a round is over, a touch starts a new one at once
+                if self.mode == Mode::Show && over.is_none() {
+                    self.mode = Mode::Play;
+                    self.game.take_over();
+                    self.sound.hit(sound::Hit::Start);
+                } else if self.mode == Mode::Show || over.is_some_and(|o| o > 0.5) {
                     self.mode = Mode::Play;
                     self.start_round();
                 }
