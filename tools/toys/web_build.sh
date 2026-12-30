@@ -33,6 +33,8 @@ d = Path(sys.argv[1])
 index = {p.name: p.stat().st_size for p in sorted(d.iterdir()) if p.name != 'index.json'}
 (d / 'index.json').write_text(json.dumps(index, indent=1) + '\n')
 PY
+# what may come after the first frame, a group a toy (index.html's load)
+python3 "$ROOT/tools/toys/terra/manifest.py" --later "$OUT/data/later.json"
 echo "web build in $OUT: $(du -sh "$OUT" | cut -f1), wasm $(wc -c < "$OUT/terra_web_bg.wasm" | tr -d ' ') bytes"
 if [ "$SHOT" = 1 ]; then
   node "$ROOT/tools/kit/webgpu_shot.cjs" "$OUT" "$(dirname "$OUT")/web-shot.png" --size 390x844 --dpr 1 --wait 60
