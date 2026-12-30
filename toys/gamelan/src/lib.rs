@@ -569,7 +569,7 @@ impl Toy for Gamelan {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "A village gamelan in Yogyakarta goes round in sixteen beats, and the great gong ends each round.",
-            "Who keeps the time? The small gongs, each on its own beats. The drum can slow it all to half.",
+            "The small gongs keep the time, each on its own beats. The drum can slow it all to half.",
             "Up to four of you, one instrument each, in its colour; the toy plays the rest, quietly.",
             "Tap as the rays in your colour reach their longest. The note is chosen for you: only the timing is yours.",
             "The rules are above.",
