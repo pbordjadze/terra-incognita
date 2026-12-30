@@ -147,17 +147,21 @@ fn comb(s0: Sheet, p: vec2<f32>, k: i32, fx0: f32, fx1: f32, top: f32, bottom: f
   let th = select(0.30, 0.15, thin) * span;
   // the loud teeth stand up past the rung above
   let h = span * select(0.2 * a + 0.95 * a * a, 0.34 * a, thin);
-  let teeth = n * 7.0;
+  let fk = f32(k);
+  // how much of the strip is the second singer's: his low growl laid as fewer, wider blocks
+  let sec = smoothstep(0.45, 0.7, cell(64.0 + fk));
+  let teeth = n * 7.0 * mix(1.0, 0.45, sec);
+  let hs = h * mix(1.0, 0.7, sec);
   let voiced = cell(44.0);
   let rough = (1.0 - voiced) * 0.7;
-  let fk = f32(k);
   // a quiet strip is thin tissue that belongs to the sky, half see-through, trembling with the drone;
   // only the ones that ring are solid card
-  let quiet = 1.0 - smoothstep(0.15, 0.5, a);
+  // (his strips need more sound to stand solid, so his growl stacks fewer rows)
+  let quiet = 1.0 - smoothstep(mix(0.15, 0.3, sec), mix(0.5, 0.66, sec), a);
   let th_q = th * mix(1.0, 0.45, quiet);
   let tremble = quiet * cell(55.0) * span * 0.035;
   // the second singer's strips are cut square, so his part reads apart from the first's
-  let square = smoothstep(0.45, 0.7, cell(64.0 + fk)) * (1.0 - quiet);
+  let square = sec * (1.0 - quiet);
   let r1 = chance(fk, 0.618034, 0.31) - 0.5;
   let r3 = chance(fk, 0.732051, 0.53);
   let ends = strip_ends(k, fx0, fx1, mouth);
@@ -167,8 +171,8 @@ fn comb(s0: Sheet, p: vec2<f32>, k: i32, fx0: f32, fx1: f32, top: f32, bottom: f
   let wave = vec2<f32>(span * 0.05, u.time * (0.5 + 0.3 * r3) + fk * 1.7);
   let shiver = tremble * sin(p.x * 47.0 + u.time * 11.0 + fk * 2.3);
   let pk = vec2<f32>(p.x, p.y + (p.x - a0) * r1 * 0.02 - shiver);
-  var d = comb_d(pk, y0, th_q, teeth, h, u.time * 0.018 * teeth, a0, a1, rough, sag, wave, square);
-  var ds = comb_d(pk - vec2<f32>(0.0025, 0.002), y0, th_q, teeth, h, u.time * 0.018 * teeth, a0, a1, rough, sag, wave, square);
+  var d = comb_d(pk, y0, th_q, teeth, hs, u.time * 0.018 * teeth, a0, a1, rough, sag, wave, square);
+  var ds = comb_d(pk - vec2<f32>(0.0025, 0.002), y0, th_q, teeth, hs, u.time * 0.018 * teeth, a0, a1, rough, sag, wave, square);
   // one strip in four is two pieces, a gap where the scissors went through
   if (fract(fk * 0.236068 + 0.4) > 0.75) {
     let gx = mix(a0, a1, 0.3 + 0.4 * fract(fk * 0.316625));
@@ -179,8 +183,10 @@ fn comb(s0: Sheet, p: vec2<f32>, k: i32, fx0: f32, fx1: f32, top: f32, bottom: f
   d = cut(p, d, fk);
   // tissue throws next to no shadow
   s = shade(s, ds + quiet * 0.004);
-  let tone = select(mix(0.7, 0.97, a), mix(0.68, 0.88, a), thin);
-  var o = layw(s, p, d, tone, 0.45 + 0.55 * a, fk * 1.7);
+  let tone0 = select(mix(0.7, 0.97, a), mix(0.68, 0.88, a), thin);
+  // and cut from his own paper: a darker madder-red card (warmth 2), beside the first one's cream
+  let tone = tone0 * mix(1.0, 0.8, square);
+  var o = layw(s, p, d, tone, mix(0.45 + 0.55 * a, 2.0, square), fk * 1.7);
   let see = mix(1.0, 0.38, quiet);
   o.col = mix(s.col, o.col, see);
   o.warm = mix(s.warm, o.warm, see);
@@ -392,11 +398,14 @@ fn track(px: vec2<f32>, tw: f32) -> f32 {
 }
 
 // The print, toned: the cards and papers keep their own colours, faded, as a tinted print of the time keeps
-// them; slate-blue card at warmth 0, cream cartridge paper at 1, the blacks a warm brown-black.
+// them; slate-blue card at warmth 0, cream cartridge paper at 1, the second singer's madder-red card at 2, the
+// blacks a warm brown-black.
 fn print_rgb(v: f32, warm: f32) -> vec3<f32> {
   let cool = vec3<f32>(0.84, 0.91, 1.02);
   let hot = vec3<f32>(1.06, 0.97, 0.79);
-  let c = v * mix(cool, hot, clamp(warm, 0.0, 1.0));
+  let red = vec3<f32>(1.16, 0.74, 0.58);
+  let tint = select(mix(hot, red, clamp(warm - 1.0, 0.0, 1.0)), mix(cool, hot, clamp(warm, 0.0, 1.0)), warm <= 1.0);
+  let c = v * tint;
   // the shadows warm toward sepia, the whites never quite paper-white
   let dark = vec3<f32>(0.07, 0.05, 0.035) * (1.0 - v);
   return clamp(c + dark, vec3<f32>(0.0), vec3<f32>(0.985, 0.965, 0.92));

@@ -289,7 +289,12 @@ impl Choir {
             self.alone = 0.0;
         }
         let rules = self.rules;
-        for s in &mut self.s {
+        // with every finger up, the wait's fade: the first singer's held voice dies away over its last
+        // stretch, into his breath before his song (the second's drone carries on under it)
+        let fade = ((WAIT - self.alone) / 0.6).clamp(0.0, 1.0) as f32;
+        for (i, s) in self.s.iter_mut().enumerate() {
+            // what a released voice holds while they wait (none while another finger sings)
+            let hold = if fingers == 0 { held(i, s, fade) } else { 0.0 };
             if let Some(f) = s.finger.as_mut() {
                 f.still += dt;
                 f.speed *= (-dt / 0.08).exp() as f32;
@@ -298,31 +303,16 @@ impl Choir {
                 s.amp = 1.0;
                 s.lungs = (s.lungs - dt as f32 / 40.0).max(0.0);
             } else if s.since_up < RELEASE {
-                // the breath's end: the drone sags a little and fades
+                // the breath's end: the drone sags a little and fades, or eases down to the voice he
+                // holds through the wait
                 s.since_up += dt;
                 let u = (s.since_up / RELEASE).min(1.0) as f32;
-                s.amp = (1.0 - u).powi(2);
-                s.f0 = F0 * (1.0 - 0.025 * u * u);
+                s.amp = hold + (1.0 - hold) * (1.0 - u).powi(2);
+                s.f0 = F0 * (1.0 - 0.025 * u * u * (1.0 - hold.min(1.0)));
             }
         }
         if fingers == 0 && self.alone <= WAIT {
-            // while they wait to sing again, a singer whose breath has ended keeps a quiet drone going (the
-            // second, once his own has), so the steppe never falls to the wind alone
-            let holder = if self.s[1].since_up >= RELEASE { 1 } else { 0 };
-            for (i, b) in self.s.iter_mut().enumerate() {
-                if b.since_up < RELEASE {
-                    continue;
-                }
-                let target = if i == holder { 0.5 } else { 0.0 };
-                b.f0 = F0;
-                b.amp += (target - b.amp) * (1.0 - (-dt / 0.25).exp()) as f32;
-                b.mouth = Mouth {
-                    focus: F0 * 0.5 * 5.0,
-                    sharp: 0.1,
-                    karg: 1.0,
-                };
-                b.breath = 0.0;
-            }
+            self.wait(dt, fade);
         }
         if fingers == 0 && self.alone > WAIT {
             if self.alone - dt <= WAIT {
@@ -336,6 +326,29 @@ impl Choir {
         } else if fingers == 1 && self.s[1].finger.is_none() && self.s[1].since_up >= RELEASE {
             // a second singer is quiet while one finger sings
             self.s[1].amp = 0.0;
+        }
+    }
+
+    /// The wait after the fingers.
+    fn wait(&mut self, dt: f64, fade: f32) {
+        // while they wait to sing again the drone and the whistle carry on: the first singer holds his
+        // last note softly, the second growls the drone at full voice (his own note if a finger left him
+        // one), so the steppe never falls to the wind alone and his part is as full as the first's
+        for (i, b) in self.s.iter_mut().enumerate() {
+            if b.since_up < RELEASE {
+                continue;
+            }
+            if i == 1 && b.mouth.karg < 0.5 && b.amp < 0.05 {
+                b.mouth = Mouth {
+                    focus: F0 * 0.5 * 5.0,
+                    sharp: 0.1,
+                    karg: 1.0,
+                };
+            }
+            let target = held(i, b, fade);
+            b.f0 = F0;
+            b.amp += (target - b.amp) * (1.0 - (-dt / 0.2).exp()) as f32;
+            b.breath = 0.0;
         }
     }
 
@@ -386,7 +399,7 @@ impl Choir {
             let target = if under {
                 0.55
             } else if gap {
-                0.42
+                0.62
             } else {
                 0.0
             };
@@ -468,6 +481,18 @@ impl Choir {
             let whisper = (1.0 - voiced) * 0.03;
             *c += h * (src * voiced + whisper);
         }
+    }
+}
+
+/// The level singer `i` holds through the wait after the fingers: the second's growl as full as a sung
+/// note, the first's whistle (or whatever his finger left him) softer, under it, dying away by `fade`.
+fn held(i: usize, s: &Singer, fade: f32) -> f32 {
+    if i == 1 && s.mouth.karg >= 0.5 {
+        0.9
+    } else if i == 1 {
+        0.6
+    } else {
+        0.45 * fade
     }
 }
 

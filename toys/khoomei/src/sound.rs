@@ -289,8 +289,10 @@ impl Synth for Sound {
             let b = self.voices[1].tick(&self.ears.v[1], rules, sr, None);
             let w = self.wind_level.to(wl, Glide::rate(0.5, sr));
             let wind = self.wind.tick(w, sr);
-            // the recordist's level: never past the track's full width
-            let mix = soft(a + b * 0.8 + wind);
+            // the recordist's level: never past the track's full width; the second singer a little under
+            // the first in the duet, as loud as him alone
+            let duck = 1.0 - 0.2 * self.voices[0].amp.v.min(1.0);
+            let mix = soft(a + b * duck + wind);
             let y = self.track.tick(mix * 0.92);
             for s in frame.iter_mut() {
                 *s = y;
