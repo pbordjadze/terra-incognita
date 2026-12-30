@@ -322,7 +322,7 @@ impl World {
         let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
         let calves = std::array::from_fn(|i| {
             let a = TAU * i as f64 / CALVES as f64 + 0.4;
-            let at = [0.7 * a.cos(), 0.7 * a.sin()];
+            let at = [0.7 * a.cos(), 0.5 * a.sin() + 0.6];
             Calf {
                 at,
                 to: at,
@@ -666,14 +666,19 @@ impl World {
                 CalfState::Inside => {
                     if c.t <= 0.0 && own {
                         c.t = self.rng.range(1.5, 4.0);
-                        let (r0, r1) = if phase == Phase::Won && pt > 2.0 || phase == Phase::Rest {
-                            (1.6, 2.4)
+                        let out = phase == Phase::Won && pt > 2.0 || phase == Phase::Rest;
+                        let (r0, r1) = if out { (2.9, 4.0) } else { (0.2, 1.0) };
+                        // the pack gone, they step out into the near snow, in front of the ring
+                        let a = if out {
+                            self.rng.range(-PI + 0.5, -0.5)
                         } else {
-                            (0.2, 1.0)
+                            self.rng.range(0.0, TAU)
                         };
-                        let a = self.rng.range(0.0, TAU);
                         let r = self.rng.range(r0, r1);
-                        c.to = [r * a.cos(), r * a.sin()];
+                        // in the ring they keep to its far half, among the cows, where the camera sees
+                        // them over the backs of the front
+                        let back = if out { 0.0 } else { 0.6 };
+                        c.to = [r * a.cos(), r * a.sin() * 0.7 + back];
                     }
                     step_to(c, 0.7, dt);
                 }

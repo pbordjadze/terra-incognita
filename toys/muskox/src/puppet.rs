@@ -104,13 +104,16 @@ pub fn hand(t: f64, seed: f64, gait: f64, stride: f64) -> Hand {
     let tau = std::f64::consts::TAU;
     let step = (tau * gait * 2.0).sin().abs();
     let st = stride.min(1.6);
+    // the hand that holds the control is never still: a sway the strings carry down, a bob as it breathes,
+    // a rock fore and aft, all a puppeteer's arm's slow drift, and each footfall lifted
+    let bob = (t * 1.7 + s * 2.0).sin();
     Hand {
-        fwd: 0.03 * surge + 0.06 * st * (tau * gait * 2.0).sin(),
-        side: 0.035 * sway,
-        lift: 0.012 * (t * 2.2 + s).sin() + 0.008 * tremble + 0.06 * st * step,
-        roll: 0.05 * sway + 0.012 * tremble + 0.03 * st * (tau * gait).sin(),
-        pitch: 0.03 * surge - 0.035 * st * (tau * gait * 2.0).cos(),
-        over: [0.5 * sway + 0.2 * surge, 0.3 * surge],
+        fwd: 0.05 * surge + 0.07 * st * (tau * gait * 2.0).sin(),
+        side: 0.07 * sway,
+        lift: 0.035 * (0.5 + 0.5 * bob) + 0.012 * tremble + 0.09 * st * step,
+        roll: 0.09 * sway + 0.015 * tremble + 0.045 * st * (tau * gait).sin(),
+        pitch: 0.05 * surge + 0.025 * bob - 0.05 * st * (tau * gait * 2.0).cos(),
+        over: [0.9 * sway + 0.3 * surge, 0.45 * surge],
     }
 }
 
@@ -341,7 +344,8 @@ impl Maker<'_> {
         [a[0], a[1] + 1.0, a[2]]
     }
 
-    /// A puff of cotton wool (breath, kicked snow) at `c` (m), `r` across, tinted `tint`.
+    /// A puff of cotton wool (breath, kicked snow) at `c` (x, height, z on the set, m), `r` across, tinted
+    /// `tint`.
     #[allow(clippy::too_many_arguments)] // a puff is its place, size, alpha, seed, depth and tint
     pub fn puff_tinted(
         &mut self,
@@ -355,10 +359,11 @@ impl Maker<'_> {
         if alpha <= 0.003 || r <= 0.0 {
             return;
         }
+        // a frame's own order is forward, side, up: on the set's frame that is x, z, height
         let fr = Frame::stand([0.0, 0.0], 0.0, 0.0, 0.0, 0.0);
         self.blob(
             &fr,
-            c,
+            [c[0], c[2], c[1]],
             [r, r, r * 0.85],
             PUFF,
             [tint[0], tint[1], tint[2], alpha],

@@ -66,6 +66,7 @@ pub fn build(m: &mut Maker, w: &World, room: &Room, fx: &[Fx], t: f64) {
                 t: w.t,
             },
         );
+        bleat(m, c.at, c.face, c.fright, i);
     }
     for (i, f) in w.pack.w.iter().enumerate() {
         if !shown(f) {
@@ -77,13 +78,14 @@ pub fn build(m: &mut Maker, w: &World, room: &Room, fx: &[Fx], t: f64) {
             State::Leave | State::Fled => 0.0,
             _ => 0.25 * (1.0 - w.nerve / crate::herd::NERVE).clamp(0.0, 1.0),
         };
+        // the start back, from 0 to 1 over the flinch and a little after, then gone
         let flinch = if f.state == State::Recoil {
-            (1.0 - f.t / 0.8).clamp(0.0, 1.0)
+            (f.t / (crate::wolves::FLINCH + 0.4)).clamp(0.0, 1.0)
         } else {
             0.0
         };
         let tuck = if matches!(f.state, State::Recoil | State::Fled) {
-            (f.t / 0.25).min(1.0) * (1.0 - (f.t - 1.8).clamp(0.0, 1.0))
+            (f.t / 0.12).min(1.0) * (1.0 - (f.t - 2.2).clamp(0.0, 1.0))
         } else {
             0.0
         };
@@ -219,6 +221,34 @@ fn strings_of(room: &Room, k: usize, t: f64) -> (Option<Collar>, [Option<Hang>; 
             off: u,
         };
         (Some(collar), [Some(herd), (u < 1.0).then_some(mine)])
+    }
+}
+
+/// A frightened calf's bleats seen in the cold: a cloud from its muzzle at each of its two jumps, rising
+/// over the herd's backs so it shows from wherever the calf stands.
+fn bleat(m: &mut Maker, at: [f64; 2], face: f64, fright: f64, i: usize) {
+    if fright <= 0.0 {
+        return;
+    }
+    let e = (1.0 - fright.min(1.0)) / 0.8;
+    for (j, from) in [0.12, 0.55].iter().enumerate() {
+        let u = (e - from) / 0.7;
+        if !(0.0..1.0).contains(&u) {
+            continue;
+        }
+        let lift = crate::ox_puppet::calf_jump(fright);
+        let out = 0.7 + 0.7 * u;
+        m.puff(
+            [
+                at[0] + face.cos() * out,
+                0.85 + lift + 1.1 * u,
+                at[1] + face.sin() * out,
+            ],
+            0.16 + 0.62 * u,
+            (0.85 * (1.0 - u) * (u / 0.1).min(1.0)) as f32,
+            (i * 3 + j) as f32 + 0.4,
+            -0.06,
+        );
     }
 }
 

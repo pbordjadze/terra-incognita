@@ -78,7 +78,7 @@ fn orbit_point(a: f64, r: f64) -> [f64; 2] {
     let z = a.sin();
     [
         r * 0.66 * a.cos(),
-        r * if z < 0.0 { 0.72 } else { 1.05 } * z,
+        r * if z < 0.0 { 0.76 } else { 1.05 } * z,
     ]
 }
 
@@ -225,12 +225,15 @@ fn circle(world: &mut World, i: usize, dt: f64) {
     let a = (w.at[1] / 1.05).atan2(w.at[0] / 0.66);
     let ahead = a + w.dir * 0.42;
     let to = orbit_point(ahead, w.orbit);
-    go(w, to, 2.6, dt);
+    // slower across the near side, where it looks the herd's front over
+    let near = w.at[1] < -2.0;
+    go(w, to, if near { 1.9 } else { 3.2 }, dt);
     if rng.chance(0.05, dt) {
         w.dir = -w.dir;
     }
-    // bolder as the round goes on; a second wolf joins a first's rush now and then
-    let bold = if others_running > 0 { 0.16 } else { 0.24 };
+    // bolder as the round goes on; a second wolf joins a first's rush now and then; most runs come from
+    // the near side, where the herd's front stands (and the camera sees them come across the snow)
+    let bold = if near { 2.2 } else { 0.35 } * if others_running > 0 { 0.16 } else { 0.24 };
     if w.t > 2.0 && others_running < 2 && rng.chance(bold, dt) {
         w.state = State::Stare;
         w.t = 0.0;
@@ -350,10 +353,21 @@ fn contact(world: &mut World, i: usize, at: [f64; 2]) {
     }
 }
 
+/// How long a balked wolf starts back from the horns, still facing them, before it wheels away (s).
+pub const FLINCH: f64 = 0.7;
+
 fn fall_back(world: &mut World, i: usize, dt: f64) {
     let w = &mut world.pack.w[i];
     let a = bearing([0.0, 0.0], w.at);
     let fled = w.state == State::Fled;
+    if !fled && w.t < FLINCH {
+        // the start back: a jump away from the horns, eyes still on them, then a pause before it turns
+        let back = 3.2 * (1.0 - w.t / FLINCH).max(0.0);
+        w.at[0] += a.cos() * back * dt;
+        w.at[1] += a.sin() * back * dt;
+        w.speed *= (-dt * 8.0).exp();
+        return;
+    }
     let r = if fled { w.orbit + 1.8 } else { w.orbit };
     let to = orbit_point(a, r);
     let speed = if fled { 8.0 } else { 5.5 };
@@ -362,7 +376,7 @@ fn fall_back(world: &mut World, i: usize, dt: f64) {
         // runs looking back over its shoulder at the bull
         w.head = bearing(w.at, to);
     }
-    if left < 0.3 || w.t > 3.0 {
+    if left < 0.3 || w.t > 3.0 + FLINCH {
         w.state = State::Circle;
         w.t = if fled { -2.5 } else { 0.0 };
     }

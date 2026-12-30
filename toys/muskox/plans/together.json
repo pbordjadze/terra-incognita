@@ -1,5 +1,5 @@
 {
- "_": "Two phones in one room: this one starts it, the friend joins and their ox, front left, has its strings of blue wool lowered to it and its collar knitted on, with an accordion's rising chord; each turns their horns and charges wolves, the friend's doings in a pool of blue light, the snow thrown up blue, and on the accordion, yours in red and on the fiddle; then the friend leaves: on this phone the hand lets their blue strings fall slack, the collar slips off onto the snow and the herd's linen strings are lowered to the ox, with the chord falling; on the friend's phone, alone now, the same happens to this phone's red ox while theirs stays blue. The friend's shots and film are in <out>/friend/.",
+ "_": "Two phones in one room: this one starts it, the friend joins and their ox, front left, has its strings of blue wool lowered to it and its collar knitted on, with an accordion's rising chord; a calf starts and bleats where a wolf stares, a balked wolf leaps back from the horns; each turns their horns and charges wolves, the friend's doings in a pool of blue light, the snow thrown up blue, and on the accordion, yours in red and on the fiddle; then the friend leaves: on this phone the hand lets their blue strings fall slack, the collar slips off onto the snow and the herd's linen strings are lowered to the ox, with the chord falling; on the friend's phone, alone now, the same happens to this phone's red ox while theirs stays blue. The friend's shots and film are in <out>/friend/.",
  "size": [
   1179,
   2556
@@ -14,7 +14,7 @@
    "together": "start"
   },
   {
-   "t": 3.0,
+   "t": 4.0,
    "drag": [
     "left",
     "right"
@@ -22,15 +22,15 @@
    "for": 1.2
   },
   {
-   "t": 6.0,
+   "t": 6.5,
    "tap": "near"
   },
   {
-   "t": 11.5,
+   "t": 14.0,
    "tap": "near"
   },
   {
-   "t": 16.0,
+   "t": 18.5,
    "tap": "near"
   }
  ],
@@ -45,6 +45,14 @@
   {
    "t": 2.5,
    "name": "joined"
+  },
+  {
+   "t": 3.3,
+   "name": "warning"
+  },
+  {
+   "t": 4.62,
+   "name": "flinch"
   },
   {
    "t": 8.6,
@@ -100,6 +108,14 @@
    {
     "t": 2.5,
     "name": "joined"
+   },
+   {
+    "t": 3.3,
+    "name": "warning"
+   },
+   {
+    "t": 4.62,
+    "name": "flinch"
    },
    {
     "t": 8.6,

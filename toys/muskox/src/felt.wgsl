@@ -120,17 +120,25 @@ fn ellipse_part(i: O, kind: i32) -> vec4<f32> {
     // the clumps never in rows: the pile pushed about as it was glued
     let warp = vec2<f32>(n2(cq * 0.7 + vec2<f32>(3.0, 1.0)), n2(cq * 0.7 + vec2<f32>(8.0, 5.0))) - 0.5;
     let c = clumps(cq + warp * 1.1);
+    // fabric, not hair: the clumps only a soft unevenness in the pile, which drinks the lamp's light
     let dome = 1.0 - smoothstep(0.0, 0.85, c.x);
     let parting = 0.35 + 0.65 * smoothstep(0.0, 0.3, c.y - c.x);
     let k = clamp(i.p.x * 2.6, 0.3, 1.0);
-    albedo = albedo * mix(1.0, (0.8 + 0.3 * c.z) * (0.7 + 0.4 * dome) * (0.72 + 0.28 * parting), k);
-    // the pile's own fibres, combed down each clump
+    albedo = albedo * mix(1.0, (0.86 + 0.2 * c.z) * (0.86 + 0.18 * dome) * (0.8 + 0.2 * parting), k);
+    // the pile's own fibres, combed down each clump, and the backing's weave a fibre or two across,
+    // fixed to the part
     let fib = n2(vec2<f32>(cq.x * 9.0, cq.y * 2.0));
-    albedo = albedo * (0.9 + 0.2 * fib);
-    let tilt = vec2<f32>(c.z - 0.5, -0.4) * 0.5 * dome;
-    n = normalize(n + vec3<f32>(rot2(tilt, i.rk.x), 0.0));
-    occl = 0.75 + 0.25 * parting;
-    wrap = 0.45;
+    let weave = h2(floor(local / (0.9 * u.ppp)) + vec2<f32>(seed * 5.0, 1.0));
+    albedo = albedo * (0.9 + 0.16 * fib + 0.14 * (weave - 0.5));
+    let tilt = vec2<f32>(c.z - 0.5, -0.4) * 0.3 * dome;
+    // the pile scatters the light, so the form shades flat and soft: the normal half turned to the lens
+    n = normalize(mix(n, vec3<f32>(0.0, 0.0, 1.0), 0.4) + vec3<f32>(rot2(tilt, i.rk.x), 0.0));
+    occl = 0.85 + 0.15 * parting;
+    wrap = 0.8;
+    // under the film's lamp, the fibres standing off the edge catch it: a pale fuzz on the lit rim
+    let ld = normalize(u.light.xy + vec2<f32>(1e-4));
+    let fuzz = smoothstep(0.72, 1.0, d) * max(dot(sd / max(d, 1e-3), ld), 0.0);
+    albedo = albedo + vec3<f32>(0.2, 0.17, 0.13) * fuzz * (0.6 + 0.8 * fib);
     // where the fabric is glued round the form: a darker turned edge a little inside the rim
     let glue = smoothstep(0.78, 0.86, d) * (1.0 - smoothstep(0.86, 0.95, d));
     albedo = albedo * (1.0 - 0.25 * glue * (1.0 - down));
@@ -138,8 +146,9 @@ fn ellipse_part(i: O, kind: i32) -> vec4<f32> {
     // felt: matte, mottled where the wool was pressed thicker, its fibres crossing
     let mott = n2(q * 3.0 + vec2<f32>(seed * 11.0));
     let fibre = h2(floor(local / (0.8 * u.ppp)) + vec2<f32>(seed * 3.0));
-    albedo = albedo * (0.9 + 0.14 * mott + 0.1 * (fibre - 0.5));
-    wrap = 0.6;
+    albedo = albedo * (0.9 + 0.14 * mott + 0.12 * (fibre - 0.5));
+    n = normalize(mix(n, vec3<f32>(0.0, 0.0, 1.0), 0.3));
+    wrap = 0.75;
     if (i.p.z > 0.5) {
       // a blanket-stitched seam along the middle, the thread pale over the felt
       let along = q.x * minr / (3.0 * u.ppp);

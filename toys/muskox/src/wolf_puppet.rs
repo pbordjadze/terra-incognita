@@ -24,7 +24,8 @@ pub struct WolfPose {
     /// Head low and still (staring, running in).
     pub stalk: f64,
     pub tumble: f64,
-    /// Balked at the horns: the start back (1 fading to 0), and the tail tucked under (0 .. 1).
+    /// Balked at the horns: how far through its start back (0 .. 1, 0 when not flinching), and the tail
+    /// tucked under (0 .. 1).
     pub flinch: f64,
     pub tuck: f64,
     pub seed: f32,
@@ -39,9 +40,16 @@ pub fn wolf(m: &mut Maker, p: &WolfPose) {
         0.0
     };
     let h = hand(p.t, p.seed as f64, p.gait, stride * 2.0);
-    let fl = (p.flinch * std::f64::consts::PI * 0.5).sin().max(0.0);
+    let pi = std::f64::consts::PI;
+    // the hand jerks the strings up and back: the wolf leaps off its feet, rearing, then lands crouched,
+    // head turned from the horns, ears flat, and stays low a moment before it turns away
+    let f = p.flinch.clamp(0.0, 1.0);
+    let leap = if f > 0.0 { (f / 0.32).min(1.0) } else { 0.0 };
+    let air = (leap * pi).sin() * (f < 0.32) as i32 as f64;
+    let rear = (leap * pi).sin() * (1.0 - f).powi(2);
+    let fl = if f > 0.0 { (1.0 - f).sqrt() } else { 0.0 };
     let (c, s) = (p.head.cos(), p.head.sin());
-    let back = h.fwd * 0.5 - 0.3 * fl;
+    let back = h.fwd * 0.5 - 0.25 * fl;
     let at = [
         p.at[0] + c * back - s * h.side,
         p.at[1] + s * back + c * h.side,
@@ -50,9 +58,9 @@ pub fn wolf(m: &mut Maker, p: &WolfPose) {
     let bob = 0.05 * stride * (std::f64::consts::TAU * p.gait * 2.0).cos().abs();
     let fr = Frame::stand(
         at,
-        tum * 0.25 + h.lift * 0.6 + bob,
+        tum * 0.25 + h.lift * 0.6 + bob + 0.55 * air - 0.12 * fl * (1.0 - air),
         p.head,
-        -0.05 * p.stalk - 0.32 * fl + 0.5 * h.pitch,
+        -0.05 * p.stalk - 0.55 * rear - 0.15 * fl * (1.0 - rear) + 0.5 * h.pitch,
         tum * 1.7 + h.roll * 0.7,
     );
     let sd = p.seed;
@@ -89,11 +97,13 @@ pub fn wolf(m: &mut Maker, p: &WolfPose) {
     );
     tail(m, &fr, p);
     head(m, &fr, p, fl);
+    // the jerk shows in the strings: their tops snatched back over the wolf as it leaps
+    let over = [h.over[0] - 2.5 * air * c, h.over[1] - 2.5 * air * s];
     m.strings(
         &fr,
         &[[0.5, 0.0, 0.85], [0.1, 0.0, 0.82], [-0.35, 0.0, 0.8]],
         &Hang::HERD,
-        h.over,
+        over,
     );
 }
 
@@ -122,8 +132,8 @@ fn tail(m: &mut Maker, fr: &Frame, p: &WolfPose) {
 
 fn head(m: &mut Maker, fr: &Frame, p: &WolfPose, fl: f64) {
     let s = p.seed;
-    let away = if s as i32 % 2 == 0 { 0.75 } else { -0.75 };
-    let h = fr.head([0.62, 0.0, 0.8], away * fl, 0.5 * p.stalk - 0.45 * fl);
+    let away = if s as i32 % 2 == 0 { 1.1 } else { -1.1 };
+    let h = fr.head([0.62, 0.0, 0.8], away * fl, 0.5 * p.stalk - 0.5 * fl);
     let felt = |m: &mut Maker, c, ax, col: [f32; 3], k: f32| {
         m.blob(&h, c, ax, FELT, rgba(col, k, 1.0), 0.0, s + 0.4, -0.01)
     };
@@ -173,7 +183,14 @@ fn legs(m: &mut Maker, fr: &Frame, p: &WolfPose, stride: f64) {
             -0.06 - up * 0.8
         };
         let knee = fr.at([f + sw * 0.5 + bend, sd, 0.27 + up * 0.6]);
-        let foot = fr.at([f + sw, sd, up]);
+        // in the leap the legs hang off their pins, the forelegs braced out ahead
+        let fl = if p.flinch > 0.0 {
+            (1.0 - p.flinch.min(1.0)).sqrt()
+        } else {
+            0.0
+        };
+        let fling = 0.2 * fl * f.signum();
+        let foot = fr.at([f + sw + fling, sd, up]);
         let foot = [foot[0], foot[1].max(0.0), foot[2]];
         let col = rgba(PELT, 0.9, 1.0);
         m.rod(hip, knee, 0.055, 0.042, col, [0.5, p.seed, 0.0, 0.0], 0.2);

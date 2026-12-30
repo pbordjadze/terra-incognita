@@ -292,7 +292,7 @@ impl Toy for Muskox {
         let tracks = tracks::Tracks::new(&ctx.gpu);
         let set = Backdrop::textured(&ctx.gpu, "muskox set", SET, &tracks.map.view);
         let camera = Backdrop::textured(&ctx.gpu, "muskox camera", CAMERA, &stage.view);
-        let world = World::new(122);
+        let world = World::new(106);
         Ok(Muskox {
             shown: world.clone(),
             world,

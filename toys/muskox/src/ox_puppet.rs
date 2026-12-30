@@ -291,8 +291,7 @@ pub struct CalfPose {
 }
 
 pub fn calf(m: &mut Maker, p: &CalfPose) {
-    // the hop, in the fright's first half
-    let jump = (((p.fright - 0.5) * 2.0).clamp(0.0, 1.0) * std::f64::consts::PI).sin() * 0.22;
+    let jump = calf_jump(p.fright);
     let (fr, over) = framed(
         p.at,
         p.body,
@@ -364,6 +363,24 @@ pub fn calf(m: &mut Maker, p: &CalfPose) {
         &Hang::HERD,
         over,
     );
+}
+
+/// A frightened calf's two jumps, as the hand above jerks it up twice (m above the snow): the fright runs
+/// 1 down to 0 over 1.25 s, the jumps in its first 0.8 s, the first high enough to clear the herd's backs.
+pub fn calf_jump(fright: f64) -> f64 {
+    if fright <= 0.0 {
+        return 0.0;
+    }
+    let e = (1.0 - fright.min(1.0)) / 0.8;
+    let hop = |from: f64, len: f64, h: f64| {
+        let u = (e - from) / len;
+        if (0.0..1.0).contains(&u) {
+            (u * std::f64::consts::PI).sin() * h
+        } else {
+            0.0
+        }
+    };
+    hop(0.0, 0.4, 1.0) + hop(0.46, 0.32, 0.6)
 }
 
 /// A calf's head: felt, a darker muzzle, bead eyes, felt ears laid back when it is frightened.

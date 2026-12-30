@@ -7,7 +7,7 @@ const EYE: [f64; 3] = [0.0, 4.0, -7.2];
 const AT: [f64; 3] = [0.0, 0.0, 1.0];
 /// The lens: half the picture's width at a metre away (m), and where on the screen it looks (part of the height).
 pub const WIDE: f64 = 0.56;
-pub const LOOK: f64 = 0.61;
+pub const LOOK: f64 = 0.70;
 
 #[derive(Clone, Copy, Debug)]
 pub struct View {
@@ -64,8 +64,8 @@ impl View {
         let fwd = norm(sub(AT, EYE));
         let right = norm(cross([0.0, 1.0, 0.0], fwd));
         let up = cross(fwd, right);
-        // low and close: the ring fills the lower part of a phone held upright, the wolves at its sides
-        // just in, the near snow under the thumb; on a wider screen as tall
+        // close, and tilted up: the ring sits in the lower half of a phone held upright, the wolves at its
+        // sides just in and their near path in the bottom fifth, under the thumb; on a wider screen as tall
         let f = (w / (2.0 * WIDE)).min(h / (2.0 * WIDE * 1.875));
         View {
             w,

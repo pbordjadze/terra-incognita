@@ -23,7 +23,7 @@ fn ray(px: vec2<f32>) -> vec3<f32> {
   let up = cross(fwd, right);
   let f = min(u.size.x / 1.12, u.size.y / 2.1);
   let x = (px.x - u.size.x * 0.5) / f;
-  let y = -(px.y - u.size.y * 0.61) / f;
+  let y = -(px.y - u.size.y * 0.70) / f;
   return normalize(fwd + right * x + up * y);
 }
 

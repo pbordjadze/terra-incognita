@@ -68,12 +68,14 @@ pub fn play(s: &mut Sound, kind: Kind, who: Who, pan: f32) {
         (Kind::Balk, Who::Friend(seat)) => {
             chord(s, reed_root(seat) * 2.0, 0.18, 0.75, pan, false);
             s.hit(Hit::Burst(1600.0, 0.0, 0.3, 0.45, pan));
+            yip(s, pan);
         }
         (Kind::Balk, _) => {
             let v = if who == Who::Me { 0.8 } else { 0.55 };
             s.hit(Hit::Bow(A4, 0.16, v, pan, 0.0));
             s.hit(Hit::Bow(E5, 0.16, v, pan, 0.0));
             s.hit(Hit::Burst(1600.0, 0.0, 0.3, 0.45, pan));
+            yip(s, pan);
         }
         (Kind::Breach, _) => {
             s.hit(Hit::Bow(E5, 0.9, 0.7, pan, A4 * 0.94));
@@ -86,13 +88,20 @@ pub fn play(s: &mut Sound, kind: Kind, who: Who, pan: f32) {
         (Kind::Lost, _) => s.hit(Hit::Bow(A4, 2.5, 0.4, 0.0, D4)),
         (Kind::Round, _) => s.hit(Hit::Howl([A4, D5, E5, A4], 3.2, 0.7, 0.3)),
         (Kind::Warn, _) => {
-            // a calf's bleat, and the fiddle's low string plucked twice, quick: turn your horns there
-            s.hit(Hit::Burst(1500.0, 470.0, 0.32, 0.42, pan));
+            // a calf's bleat at each of its two jumps, and the fiddle's low string plucked twice, quick:
+            // turn your horns there
+            s.hit(Hit::Burst(1500.0, 470.0, 0.32, 0.5, pan));
+            s.hit_in(0.5, Hit::Burst(1650.0, 500.0, 0.26, 0.42, pan));
             let v = if who == Who::Me { 0.75 } else { 0.45 };
             s.hit(Hit::Pluck(220.0, v, pan));
             s.hit_in(0.14, Hit::Pluck(220.0, v * 0.8, pan));
         }
     }
+}
+
+/// A balked wolf's yip as it starts back from the horns: short, high, falling.
+fn yip(s: &mut Sound, pan: f32) {
+    s.hit_in(0.04, Hit::Burst(1350.0, 640.0, 0.12, 0.42, pan));
 }
 
 /// The pack gives up: a springar's phrase on the fiddle, and the bulls bellowing.
@@ -136,10 +145,20 @@ pub fn touch(s: &mut Sound, offset: f64, pan: f32) {
     s.hit(Hit::Bow(hz, 0.22, 0.4, pan, 0.0));
 }
 
-/// A friend comes: their accordion's chord rising, and their ox's bellow; goes: the chord falling.
+/// A friend comes: their accordion's chord rising, and their ox's bellow; goes: the chord falling, the
+/// bellows letting out their last air, and the fiddle closing a phrase down to the home note.
 pub fn arrive(s: &mut Sound, seat: usize, came: bool, pan: f32) {
-    chord(s, reed_root(seat) * 2.0, 0.7, 0.75, pan, came);
     if came {
+        chord(s, reed_root(seat) * 2.0, 0.7, 0.75, pan, true);
         s.hit(Hit::Burst(440.0, 92.0, 1.0, 0.5, pan));
+        return;
+    }
+    chord(s, reed_root(seat) * 2.0, 1.1, 0.9, pan, false);
+    s.hit_in(0.2, Hit::Reed(reed_root(seat), 1.6, 0.6, pan));
+    for (i, (hz, long)) in [(A4, 0.28), (FS4, 0.28), (E5 * 0.5, 0.3), (D4, 1.5)]
+        .iter()
+        .enumerate()
+    {
+        s.hit_in(0.45 + 0.3 * i as f64, Hit::Bow(*hz, *long, 0.7, 0.0, 0.0));
     }
 }
