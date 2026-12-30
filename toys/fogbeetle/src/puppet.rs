@@ -388,7 +388,7 @@ pub fn squall(p: &mut Painter, view: &View, middle: [f64; 2], until: f64, peak: 
         let lean = 0.28 * y + 0.1 * (y * 3.1 + until * 2.0).sin() + (h - 0.5) * 0.12;
         let high = (1.0 - smooth(0.6, 1.5, y)) as f32;
         // the billow at its edge, and the thicker fog it drives, behind it
-        for (back, size, alpha) in [(0.0, 0.3, 0.17), (0.45, 0.42, 0.09), (0.95, 0.5, 0.05)] {
+        for (back, size, alpha) in [(0.0, 0.26, 0.12), (0.45, 0.36, 0.065), (0.95, 0.44, 0.035)] {
             let at = [middle[0] + (x + lean - back) * l, middle[1] - y * l];
             let r = (l * (size + 0.08 * h)) as f32;
             p.disc(f(at), r, r, [0.95, 0.96, 0.97, alpha * a * high]);
