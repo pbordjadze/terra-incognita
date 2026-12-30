@@ -1,0 +1,23 @@
+[package]
+name = "sunstone"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Sunstone (a working title): the Norse crossing from Norway to Greenland under cloud; turn the phone until the Iceland spar's two images match to find the sun, and the steersman holds west by it. Shot as Viking Eggeling cut his Diagonal-Symphonie, paper and tin foil on black, a frame at a time."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "sunstone-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
