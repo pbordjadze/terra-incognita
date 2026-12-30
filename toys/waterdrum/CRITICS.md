@@ -100,3 +100,38 @@ of 5.3); play-all 6 of 6. Playtest: tap, drag and hold answer in sight and sound
 (17 ms); the Together flag stands as before (no bot listens for the cue). Start plan: -19.4 LUFS, peak
 -6.7 dBFS; its film and four stills re-rendered (the finger's ring drawn from 4 s, hits at 9.1–11.5 s, a
 miss at 12.6 s). Run from the shared target, one check at a time, to spare the shared cores.
+
+## Round 3: a fresh critic (Dec 30, 2026), what was done, and the loop closed
+
+**Verdict:** not yet, but close and pretty. Playing from 0 s, the 6–9 s gap gone. Weakest: the balance flipped
+(the orange plunge's spoked double wheel the boldest thing, green and yellow pale on the teal, pink still
+tiny). Ranked: darker, saturated green and yellow, a smaller orange wheel, a larger pink; a miss that breaks
+apart (a muddy hole was too subtle); the "flowers close on her hands" cue must be readable in a still; the
+four women share one pose and crown. Sound: onsets tight on the grid; the miss as loud as a hit.
+
+**Fixed:**
+- Balance (`surface.rs`): the yellow and the green deep, strong crayon (marigold, leaf), each over its own
+  dark edge (the slap's ovals and the scoop's landing drops), the scoop's drops thicker; the plunge's hole,
+  lip and rings smaller and slower, the played woman's waist ring thinner; the cupped slap 2.1 times (was
+  1.6), its ring bolder over a shadow, the pink deeper.
+- The cue: the white spokes on a ring (the "wheel") are now five whole blossoms, five round petals and a
+  yellow heart over a shadow, floating in from 90 points and growing as they come, a faint dashed ring
+  joining them; at the moment they sit on her hands, ringed in her colour. A hit flings them out in her
+  colour. The start plan's stills now catch it (10.8 s, the flowers on her hands).
+- A miss breaks apart: the mud blot cracks into five lumps that drift apart, the grey ring's pieces fly
+  outward, tip and split in two, the flowers go dark and scatter as they sink.
+- A miss heard (`water.rs`): a pulse let go has no air at all and sounds only a dull, short, low thud
+  (260 Hz), no ring, bubble or spray: in the start film its half second sits about 7 dB under a hit's.
+
+**Left:** the women's one pose (fix 4): round 2 gave each her own place, size, hands and crown; from above
+on a phone that is what reads, and a new pose would be a new figure, past polish.
+
+**The loop closes after this round:** three critic rounds are done (the rule: done after three), and round
+3's findings were balance and legibility of marks already there, now fixed, with no new design problem.
+
+**Gates after round 3:** lint clean but for the iOS clippy step this machine can't run; chaos ok (open
+3.9 ms, frames 0.04 ms 1 in 100); flashes ok on every plan; listen ok (peak 0.57, block 0.5 ms at worst of
+5.3); play-all 6 of 6. Playtest: tap, drag and hold answer in sight and sound in the first frame (17 ms);
+the Together flag stands (no bot listens for the cue). Start film re-rendered (half size, with sound; true
+peak -6.0 dBFS), its stills a cue closing (10.8 s), a hit (11.1 s), a miss (12.75 s) and the four playing
+(23.05 s).
