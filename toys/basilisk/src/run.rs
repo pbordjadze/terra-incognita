@@ -25,13 +25,21 @@ pub const SLOW: f64 = 4.0;
 pub const STEP: f64 = 0.09;
 /// How fast its weight drains its support (a unit a second, screen time).
 const WEIGHT: f64 = 1.0;
+/// The forgiving first metres (m): over these the weight comes on, and a foot tapped twice is read as the
+/// other.
+pub const GRACE: f64 = 2.5;
 /// The most trail marks kept (a run is at most about 110 steps, and some splashes).
 pub const MAX_MARKS: usize = 240;
 
 /// Screen seconds after a slap that its pocket closes, where the lizard is: it tightens on the way out.
 pub fn closes(x: f64) -> f64 {
     let u = (x / CREEK).clamp(0.0, 1.0);
-    0.5 - 0.28 * u
+    0.62 - 0.4 * u
+}
+
+/// How much of its weight bears on it where it is: about half on the first step, all of it by `GRACE`.
+pub fn weight(x: f64) -> f64 {
+    WEIGHT * (0.55 + 0.45 * (x / GRACE).clamp(0.0, 1.0))
 }
 
 /// What a step was.
@@ -210,6 +218,12 @@ impl Run {
             _ => return false,
         }
         self.t = t;
+        // in the first metres a foot tapped twice is taken for the other: the lizard changes feet itself
+        let foot = if foot == self.last && self.x < GRACE && self.feet[foot].down {
+            1 - foot
+        } else {
+            foot
+        };
         if foot == self.last && self.feet[foot].down {
             // the same foot again: the other never came forward; it slaps, and stumbles
             self.events.push(Event::Stumble { foot });
@@ -225,7 +239,7 @@ impl Run {
         let i = t - self.last_t;
         let k = self.lift();
         let (q, lift) = if i < 0.42 * close {
-            (Quality::Soon, 0.25 * k)
+            (Quality::Soon, 0.2 * k)
         } else {
             let full = (i / (0.5 * close)).min(1.0);
             let sweet = i >= 0.5 * close && i <= 0.82 * close;
@@ -290,7 +304,7 @@ impl Run {
             Stage::Run => {}
         }
         let dt = dt.min(0.1);
-        self.h -= WEIGHT * dt;
+        self.h -= weight(self.x) * dt;
         self.x += (self.goal - self.x) * (1.0 - (-dt * 9.0).exp());
         let close = closes(self.x);
         for f in 0..2 {
@@ -397,6 +411,40 @@ mod tests {
         }
         assert!(matches!(r.stage, Stage::Under { .. }));
         assert!(r.x < 1.0);
+    }
+
+    /// A newcomer's first go carries a few metres: a steady alternating three taps a second gets past
+    /// 2 m (it crosses), and so do eight taps a second on one spot (the first metres forgive the same
+    /// foot twice) before the mash runs out after them.
+    #[test]
+    fn a_first_go_carries() {
+        for (gap, alternate) in [(1.0 / 3.0, true), (0.125, false), (0.3, false)] {
+            let mut r = Run::new();
+            let (mut t, mut next, mut foot, mut furthest) = (0.0, 0.0, 0, 0.0_f64);
+            while t < 60.0 && r.ended().is_none() {
+                if t >= next {
+                    r.step(foot, t);
+                    if alternate {
+                        foot = 1 - foot;
+                    }
+                    next = t + gap;
+                }
+                t += 0.01;
+                r.tick(t, 0.01);
+                furthest = furthest.max(r.x);
+            }
+            assert!(
+                furthest > 2.0,
+                "gap {gap} alternate {alternate}: {furthest}"
+            );
+            if !alternate {
+                assert!(
+                    matches!(r.stage, Stage::Under { .. }) && r.x < 4.0,
+                    "{}",
+                    r.x
+                );
+            }
+        }
     }
 
     /// Without its stroke it can't stay up however well it steps; grown, it sinks within a few metres.

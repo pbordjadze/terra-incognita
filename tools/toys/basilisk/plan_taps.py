@@ -15,7 +15,7 @@ STEP = 0.09
 
 def closes(x: float) -> float:
     u = min(max(x / 10.0, 0.0), 1.0)
-    return 0.5 - 0.28 * u
+    return 0.62 - 0.4 * u
 
 
 def taps(start: float, steps: int, late: set[int], twice: set[int], slow: frozenset[int] = frozenset()) -> list[dict]:
