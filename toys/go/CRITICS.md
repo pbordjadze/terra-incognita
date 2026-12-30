@@ -31,3 +31,42 @@ What was fixed:
 - The rules say plainly what the paper arm, the incense, the little boards and the komi coins are.
 - A room tone and the stand's hum between moves (the listening check: the quiet at about -49 dBFS).
 - The save is a fixed point (`keep.rs`, tested): given back what it saved, it saves the same.
+
+## Round 2 (Dec 30, 2026): not yet
+
+Verdict: warm and handsome; the turn, the black stones, the edge stones and the pass fixed. The end half
+fixed: the dead lift, the prisoners fly into territory, square counters line up under the board and the
+winner's bowl glows with a small placard, but no number reads: 9 squares had to be compared with 6½ coins
+across the board. White ended with almost no empty points despite owning half the board, so it still
+looked as if the computer filled its own area. The incense line still puzzled. Fixes asked: totals in
+rows the eye can compare from both sides, komi joined to White's row and brought in only at the count; a
+check that the computer doesn't fill its own territory (and a fix if it does); a winner's placard that
+reads from both sides; plain words for the incense.
+
+What was measured (`examples/selfplay.rs` prints each game's empty territory, neutral points, prisoners and
+the live stones touching nothing of the other side's, with the playouts' estimate when each was played):
+over 20 games the computer almost never set a stone in ground it surely held (0 such moves with no stone of
+the other side within two lines); the stones that end up walled in were played in fights whose other
+stones were later taken. What was wrong was elsewhere: games stopped with borders open (up to 13 empty
+points neutral), and Article 8's seki reading then gave a whole corner to no one, so White kept 2 points of
+a territory of 15; and the count's filling put up to 13 prisoners into the territory left, which read as
+filling.
+
+What was fixed:
+- Before it passes the computer fills the dame, a point the count gives no one beside a live stone of the
+  other side (`Engine::dame`): neutral points at the end went from up to 13 a game to none in 18 of 20 (test
+  `it_fills_the_dame_before_it_passes`). Once a game is beyond doubt (a win rate under 4% or over 96%
+  after the first quarter) it leaves out stones on decided points, which could only become prisoners.
+- The count (`count.rs`, `scene_count.rs`, `Layout::block`): after the filling, the territory left is
+  marked; the stones go back to their bowls in a wave; the marks are gathered into two blocks side by side
+  across the middle of the cleared board, rows of tens in fives, Black's toward Black and White's toward
+  White, both begun from the same side, so the longer block and by how much read from either side. White's
+  block begins with his six coins and the half, which now come in from his side only at the count (none
+  lie on the table while playing). The winner's block lifts into a pool of lamplight and the seal (a square
+  with the winner's stone, the same either way up) is pressed in the place after its last counter, in the
+  middle of the table; the winner's bowl lifts too. Checked at 390×844, iPad both ways, a phone on its side
+  and a small phone (`count-sizes.png`), and the blocks tested to stay on the board apart at 9, 13 and 19.
+- The count plan restores a close game of the computer's own (Black by 1½: 19 squares against 6½ and 11).
+- Words: the rules say the incense sticks show the computer's strength, tap for more, past three it goes
+  out and the side is yours; and that the territory is laid in rows, White's after the komi coins, the
+  longer row winning (85 words).
