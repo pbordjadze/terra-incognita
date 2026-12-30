@@ -65,3 +65,30 @@ its turn, it goes now; settled, it leads; while the troop is under way, it cross
 "Tap near one and it goes now, leading." The museum's Berenty line no longer mentions a guide. The comb's
 notes ring about a seventh as long, the disc's hum and the coil's buzz are a third as loud and the landings' thud
 is louder, so each landing is its own note.
+
+## Round 3 (Dec 30)
+
+Verdict (a fresh critic, from the round's stills and films): a warm sepia plate in a rounded black window, a
+big sifaka bounding at you arms up in the first second; reads as an old photograph. Not yet to ship, narrowly:
+the scene, plate and motion would show without a caveat; the doll-like figures wouldn't. Weakest: the animals
+look like wooden jointed dolls, not photographed fur: limbs are capsules with flat cut-off ends (the soles read
+as pipe ends), the tail a segmented tube, the face a black mask with two white dots. Fixes, ranked: (1) close
+the limb ends into hands and feet with fingers or toes, taper the limbs into the body, no visible joint at the
+shoulder or hip; (2) a real fur outline: soft broken edges and a fuller tail, not a smooth tube; (3) smaller,
+darker eyes in a narrower muzzle; (4) the leaf sprays are pixel-stepped cut-outs at full size: soften them;
+(5) the lower quarter of sand is still often empty.
+
+What changed (a figure-only pass, checked in full-size crops): (1) every part of a sifaka is now laid a tone
+at a time across the whole animal (all the shade, then all the half-tone, the body's tone, the light), so the
+legs, body and arms read as one furred mass with no seam at a shoulder, hip or knee; each limb tapers from
+the body to the wrist or ankle and ends in a dark hand or foot with four fingers or toes fanned past a short
+palm and the thumb or great toe set apart; the head grows out of the shoulders through a ruff. (2) The fur
+is tufts of three fanned hairs across the outline only (none inside the mass), new each picture; the tail is
+a plume nearly as thick at its tip as at its root, its tufts twice as long. (3) The bare face is a narrow
+wedge from between the eyes to the muzzle, the eyes small and dark amber with only a dim point of light, the
+brown cap a patch on the crown with white brow between it and the face. (4) The leaf sprays have more,
+smaller leaflets that shorten toward the tip, and the nearer (larger) a spray, the softer its edge, as out
+of the lens's focus. (5) Not changed: the near crossing still leaves the lower sand empty between its bounds.
+
+The loop is closed after this round (three rounds); the final stills and films are in the project's files
+(batch ten, `madagascar/final/`).
