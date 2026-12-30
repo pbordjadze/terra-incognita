@@ -2,7 +2,7 @@
 //! milliradians, hundredths of a second), so the whole herd fits in one message.
 //!
 //! - `w` (the keeper, eight times a second): the world: the round, its phase and the pack's nerve, every ox's
-//!   horns, charge and step, every wolf, every calf, the events of the last second and a half (each played
+//!   horns, charge (how far out, how far it means to go) and step, every wolf, every calf, the events of the last second and a half (each played
 //!   once by its number, on every phone), who holds which place, and the rules' switches.
 //! - `a` (a player): turn my horns toward this bearing (null: let go).
 //! - `c` (a player): charge at this point on the snow.
@@ -50,7 +50,7 @@ pub struct Snap {
     /// Seconds into the phase (cs), the nerve (tenths).
     pub pt: i32,
     pub v: i32,
-    pub o: Vec<[i32; 9]>,
+    pub o: Vec<[i32; 10]>,
     pub w: Vec<[i32; 10]>,
     pub c: Vec<[i32; 4]>,
     pub e: Vec<[i32; 5]>,
@@ -128,6 +128,7 @@ impl Snap {
                     pc(x.graze),
                     cm(x.stray[0]),
                     cm(x.stray[1]),
+                    cm(x.reach),
                 ]
             })
             .collect();
@@ -243,11 +244,11 @@ impl Snap {
             x.out = o[1] as f64 / CM;
             x.dir = a + o[2] as f64 / MR;
             x.charge = Charge::from_code(o[3] as u8);
-            x.reach = x.reach.max(x.out);
             x.cover = o[4] as f64 / 100.0;
             x.hook = o[5] as f64 / 100.0;
             x.graze = o[6] as f64 / 100.0;
             x.stray = [o[7] as f64 / CM, o[8] as f64 / CM];
+            x.reach = o[9] as f64 / CM;
         }
         for (f, v) in w.pack.w.iter_mut().zip(&self.w) {
             f.at = [v[0] as f64 / CM, v[1] as f64 / CM];
@@ -285,7 +286,7 @@ impl Snap {
     }
 }
 
-fn ox_ok(o: &[i32; 9]) -> bool {
+fn ox_ok(o: &[i32; 10]) -> bool {
     o[0].abs() <= 3200
         && (0..=500).contains(&o[1])
         && o[2].abs() <= 3200
@@ -293,6 +294,7 @@ fn ox_ok(o: &[i32; 9]) -> bool {
         && o[4..7].iter().all(|v| v.abs() <= 100)
         && o[7].abs() <= 400
         && o[8].abs() <= 400
+        && (0..=500).contains(&o[9])
 }
 
 fn wolf_ok(w: &[i32; 10]) -> bool {
