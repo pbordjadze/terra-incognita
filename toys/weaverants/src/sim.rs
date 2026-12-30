@@ -28,7 +28,7 @@ pub const RAIN_AT: f32 = 170.0;
 const RAIN_FOR: f32 = 12.0;
 /// The finale, and the beat on a woven seam before the next.
 pub const DONE_FOR: f32 = 12.0;
-pub const SHIFT_FOR: f32 = 2.6;
+pub const SHIFT_FOR: f32 = 3.6;
 /// The ratchet: short of the spring but past this share of it, the leaf holds where it is.
 const HOLD: f32 = 0.6;
 /// A pad's ant that hasn't gripped for this long steps to the back of its chain.
@@ -317,12 +317,16 @@ impl Nest {
     fn place(&mut self, a: Ant) {
         let n = self.chains.len();
         let mid = (n as f32 - 1.0) * 0.5;
+        // every other chain first (from the middle out), so players' marks on the big screen never touch
+        let apart = |i: usize| (i as isize - mid.round() as isize).rem_euclid(2);
         let best = (0..n).min_by(|&i, &j| {
             let pi = self.chains[i].ants.iter().filter(|a| a.player()).count();
             let pj = self.chains[j].ants.iter().filter(|a| a.player()).count();
             let di = (i as f32 - mid).abs();
             let dj = (j as f32 - mid).abs();
-            pi.cmp(&pj).then(di.total_cmp(&dj))
+            pi.cmp(&pj)
+                .then(apart(i).cmp(&apart(j)))
+                .then(di.total_cmp(&dj))
         });
         if let Some(ci) = best {
             let c = &mut self.chains[ci];

@@ -66,6 +66,7 @@ pub fn draw(
     let edge = you - me as f32 * sp - 0.45 * a - pull;
     let foot = (you + (grips.len() - 1 - me) as f32 * sp + 0.5 * a).min(FOOT * h);
     leaves(st, dye, size, [x, edge, foot], a, e);
+    mount(st, dye, [x, you], a, ppp);
     let stage = world.map_or(Stage::Pull, |w| stage_of(w.st));
     let rain = matches!(stage, Stage::Rain(_));
     let n = mine.map_or(1, |m| m.a);
@@ -88,7 +89,7 @@ pub fn draw(
             limp: if g { 0.0 } else { 1.0 },
             walk: 0.0,
             t,
-            scale: 1.0,
+            scale: 1.0 + 0.12 * f32::from(u8::from(is_you)),
             tone: if is_you { 0.98 } else { 0.8 },
             seed: 40 + k as u32,
             frame,
@@ -112,12 +113,27 @@ pub fn draw(
     }
 }
 
+/// Your place in the chain mounted on a white card disc, rimmed in ink, clear of the leaves and the gap.
+fn mount(st: &mut Stand, dye: &mut Dye, [x, you]: [f32; 2], a: f32, ppp: f32) {
+    let disc = crate::stand::ellipse([x, you], [1.0 * a, 1.08 * a], 0.0, 40);
+    st.piece(
+        &disc,
+        [x, you],
+        0.0,
+        [0.97, Kind::Paper as u32 as f32, 0.0, 31.0],
+    );
+    dye.wash(&disc, [1.0, 1.0, 1.0], 1.0, 0.01 * a, 31.0);
+    let mut rim = disc.clone();
+    rim.push(disc[0]);
+    st.chalk(&rim, 4.0 * ppp, 1.0, 32.0, Kind::Ink, 1.0);
+}
+
 /// The far leaf's top never lower than this share of the phone (the words sit on it).
 pub const FOOT: f32 = 0.86;
 
 /// The gesture, shown by the artist's hand while nobody holds: a finger comes down on your ant, drags
 /// down, lifts, again; a chalk arrow beside it.
-fn show(st: &mut Stand, dye: &mut Dye, [cx, cy]: [f32; 2], a: f32, h: f32, t: f32, ppp: f32) {
+pub fn show(st: &mut Stand, dye: &mut Dye, [cx, cy]: [f32; 2], a: f32, h: f32, t: f32, ppp: f32) {
     let cycle = 1.8;
     let u = (t / cycle).fract();
     let drag = 0.2 * h;
@@ -209,12 +225,12 @@ fn ring(
     let ring: Vec<[f32; 2]> = (0..=48)
         .map(|j| {
             let u = j as f32 / 48.0 * std::f32::consts::TAU + 0.5;
-            [cx + 0.66 * a * u.cos(), cy + 0.74 * a * u.sin()]
+            [cx + 0.86 * a * u.cos(), cy + 0.94 * a * u.sin()]
         })
         .collect();
     let n = mine.map_or(1, |m| m.a);
-    let w = 8.0 * ppp;
-    st.chalk(&ring, w, 0.95, 8.0, Kind::Chalk, 0.97);
+    let w = 12.0 * ppp;
+    st.chalk(&ring, w, 1.0, 8.0, Kind::Chalk, 0.97);
     // the chalk takes the colourist's dye: your ring is your colour
     for p in ring.windows(2) {
         dye.wash(
@@ -226,7 +242,7 @@ fn ring(
         );
     }
     if mine.is_some() {
-        let tc = [cx - 1.0 * a, cy - 0.62 * a];
+        let tc = [cx - 0.98 * a, cy - 1.0 * a];
         crate::marks::badge(st, dye, work, tc, 0.3 * a, n, 0.95);
     }
 }

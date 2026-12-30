@@ -10,6 +10,9 @@ use crate::sim::{Ant, Nest, Stage, Who, SHIFT_FOR, SLOTS_MAX};
 use crate::stand::{hash, Kind, Stand};
 use crate::{chalk, hand, marks};
 
+/// Seconds into a woven seam's beat when it starts to slide off the stand (before it, the stitched moment).
+pub const SLIDE_AT: f32 = 2.2;
+
 /// Where things are on this screen.
 #[derive(Clone, Copy, Debug)]
 pub struct Layout {
@@ -26,21 +29,35 @@ impl Layout {
     pub fn new(size: [u32; 2], ppp: f32) -> Layout {
         let (w, h) = (size[0].max(1) as f32, size[1].max(1) as f32);
         let wide = w >= h;
+        // close enough on a TV that the ants read from a sofa
         let a = if wide {
-            (w / 14.0).min(h / 8.6)
+            (w / 12.5).min(h / 7.4)
         } else {
             (w / 4.6).min(h / 9.0)
         };
-        // low enough that the longest chain, reaching across the widest gap, keeps its back ant on the screen
-        let seam = (3.8 * a + 0.03 * h).max(h * if wide { 0.3 } else { 0.5 });
         let slots = ((w * 0.8 / (1.45 * a)).floor() as usize).clamp(3, SLOTS_MAX);
-        Layout {
+        let mut l = Layout {
             size: [w, h],
             a,
-            seam,
+            seam: 0.0,
             slots,
             ppp,
-        }
+        };
+        l.frame(1.5);
+        l
+    }
+
+    /// The stand moved to keep the gap (`gap` ant lengths wide) in the middle of the picture: the chains
+    /// above it, the near leaf only a strip below, and never so low that a chain's back ant leaves the top.
+    pub fn frame(&mut self, gap: f32) {
+        let (a, h) = (self.a, self.size[1]);
+        let gap = if gap.is_finite() {
+            gap.clamp(0.0, 4.0)
+        } else {
+            1.5
+        };
+        let mid = 0.5 * h + 0.5 * (3.7 - gap) * a + 0.04 * h;
+        self.seam = mid.min(0.8 * h - gap * a).max(3.7 * a + 0.03 * h);
     }
 
     pub fn slot_x(&self, i: usize, n: usize) -> f32 {
@@ -82,6 +99,8 @@ pub struct View<'a> {
     pub forest: &'a [Vec<[f32; 2]>],
     pub cloud: &'a [Vec<[f32; 2]>],
     pub steady: bool,
+    /// Alone: your ant pointed out, and (while no finger is down) the hand showing the pull.
+    pub you: Option<bool>,
 }
 
 /// The whole close-up for one exposure.
@@ -105,12 +124,16 @@ pub fn close(st: &mut Stand, dye: &mut Dye, l: &Layout, v: &View, work: &mut Vec
         silk(st, dye, l, nest, v);
     }
     let mut pen: Option<([f32; 2], bool)> = None;
+    let mut mine = None;
     for (ci, c) in nest.chains.iter().enumerate() {
-        if let Some(p) = chain(st, dye, l, nest, ci, &c.ants, &tugs, v, work) {
+        if let Some(p) = chain(st, dye, l, nest, ci, &c.ants, &tugs, v, work, &mut mine) {
             if pen.is_none_or(|q| p.1 && !q.1) {
                 pen = Some(p);
             }
         }
+    }
+    if let (Some(hint), Some(p)) = (v.you, mine) {
+        yours(st, dye, l, v, p, hint, work);
     }
     // the artist's hand inks a newcomer in
     if let Some((p, _)) = pen {
@@ -118,7 +141,7 @@ pub fn close(st: &mut Stand, dye: &mut Dye, l: &Layout, v: &View, work: &mut Vec
     }
     // the woven seam slides up off the stand, the next seam's leaves up behind it into its place
     let slide = match nest.stage {
-        Stage::Shift(s) => -h * ease(((s - 1.2) / (SHIFT_FOR - 1.2)).clamp(0.0, 1.0)),
+        Stage::Shift(s) => -h * ease(((s - SLIDE_AT) / (SHIFT_FOR - SLIDE_AT)).clamp(0.0, 1.0)),
         _ => 0.0,
     };
     if slide != 0.0 && !v.steady {
@@ -137,6 +160,24 @@ pub fn close(st: &mut Stand, dye: &mut Dye, l: &Layout, v: &View, work: &mut Vec
     if nest.built > 0 && nest.seam == 0 && v.since_begin < 1.6 && !v.steady {
         let u = (v.since_begin / 1.6).clamp(0.0, 1.0);
         st.iris(l.size, [0.5 * w, 0.5 * h], w.hypot(h) * 0.6 * u.powf(1.4));
+    }
+}
+
+/// Alone: your ant pointed out, and the hand showing the pull while no finger is down.
+fn yours(
+    st: &mut Stand,
+    dye: &mut Dye,
+    l: &Layout,
+    v: &View,
+    p: [f32; 2],
+    hint: bool,
+    work: &mut Vec<[f32; 2]>,
+) {
+    if matches!(v.nest.stage, Stage::Pull | Stage::Weave) {
+        marks::you(st, dye, l, p, work);
+        if hint {
+            crate::pad::show(st, dye, p, l.a, l.size[1], v.t, l.ppp);
+        }
     }
 }
 
@@ -264,7 +305,12 @@ fn silk(st: &mut Stand, dye: &mut Dye, l: &Layout, nest: &Nest, v: &View) {
                 .step_by(2)
                 .map(|p| [p[0], mid(p) + 0.2 * l.a]),
         );
-        dye.wash(&band, [1.0, 1.0, 1.0], 0.45, 0.02 * l.a, 88.0);
+        // woven: the silk flares white along the whole seam, then settles
+        let flare = match nest.stage {
+            Stage::Shift(s) if !v.steady => (1.0 - (s - 0.15).abs() / 0.9).clamp(0.0, 1.0),
+            _ => 0.0,
+        };
+        dye.wash(&band, [1.0, 1.0, 1.0], 0.45 + 0.5 * flare, 0.02 * l.a, 88.0);
         st.chalk(&pts, 2.6 * l.ppp, 1.0, 77.0, Kind::Silk, 1.0);
         // a second pass, the sheet thickening behind the front
         for k in 1..3 {
@@ -279,6 +325,9 @@ fn silk(st: &mut Stand, dye: &mut Dye, l: &Layout, nest: &Nest, v: &View) {
                 (nest.silk * 1.4 - 0.2 * k as f32).clamp(0.0, 1.0),
             );
         }
+    }
+    if let Stage::Shift(s) = nest.stage {
+        stitches(st, l, nest, if v.steady { 9.0 } else { s });
     }
     if matches!(nest.stage, Stage::Weave) {
         for j in 0..2 {
@@ -303,6 +352,37 @@ fn silk(st: &mut Stand, dye: &mut Dye, l: &Layout, nest: &Nest, v: &View) {
     }
 }
 
+/// The stitched moment: the woven seam is cross-stitched in chalk from end to end, a stitch at a time, as a
+/// tailor's tacking shows a seam done, and held a beat before the stand moves.
+fn stitches(st: &mut Stand, l: &Layout, nest: &Nest, s: f32) {
+    let [w, _] = l.size;
+    let n = 13;
+    let (x0, x1) = (0.08 * w, 0.92 * w);
+    for k in 0..n {
+        let u = (s / 1.1 - k as f32 / n as f32) * n as f32;
+        if u <= 0.0 {
+            break;
+        }
+        let x = x0 + (x1 - x0) * (k as f32 + 0.5) / n as f32;
+        let mid = (l.edge_f(x) + l.edge_m(x, nest.gap)) * 0.5;
+        let r = 0.3 * l.a * (0.9 + 0.2 * hash(k as f32, 41.0));
+        let seed = 640.0 + 2.0 * k as f32;
+        let one = [[x - r, mid - r], [x + r, mid + r]];
+        let two = [[x + r, mid - r], [x - r, mid + r]];
+        st.chalk(&one, 4.0 * l.ppp, 1.0, seed, Kind::Ink, u.min(1.0));
+        if u > 1.0 {
+            st.chalk(
+                &two,
+                4.0 * l.ppp,
+                1.0,
+                seed + 1.0,
+                Kind::Ink,
+                (u - 1.0).min(1.0),
+            );
+        }
+    }
+}
+
 /// Where each ant of a chain is, and how it stands.
 #[allow(clippy::too_many_arguments)] // (one chain's drawing reads all of what the frame shows)
 fn chain(
@@ -315,6 +395,7 @@ fn chain(
     tugs: &[f32; SLOTS_MAX],
     v: &View,
     work: &mut Vec<[f32; 2]>,
+    mine: &mut Option<[f32; 2]>,
 ) -> Option<([f32; 2], bool)> {
     let n = nest.chains.len();
     let x = l.slot_x(ci, n);
@@ -357,6 +438,12 @@ fn chain(
         let pose = pose_of(ant_, reach, brink, hang, wi, v, number);
         // and none quite square on the line
         let tilt = (hash(ant_.seed as f32, 19.0) - 0.5) * if brink { 0.7 } else { 0.16 };
+        if ant_.who == Who::Hand {
+            *mine = Some([cx, cy]);
+        }
+        if player {
+            marks::backing(st, dye, l, [cx, cy], ant_.who, number, ant_.seed);
+        }
         if let Some(p) = ant(st, dye, [cx, cy], [tilt.sin(), tilt.cos()], a, pose) {
             if pen.is_none() || player {
                 pen = Some((p, player));
@@ -396,7 +483,11 @@ fn pose_of(
         walk: if walk_in > 0.0 { v.t * 2.5 } else { 0.0 },
         t: v.t,
         // each card cut by hand: no two quite the same size
-        scale: 0.88 + 0.2 * hash(ant_.seed as f32, 17.0),
+        scale: if player {
+            1.15
+        } else {
+            0.88 + 0.2 * hash(ant_.seed as f32, 17.0)
+        },
         tone: if player { 0.97 } else { 0.86 },
         seed: ant_.seed,
         frame: v.frame,

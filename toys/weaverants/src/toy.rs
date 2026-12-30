@@ -30,6 +30,8 @@ pub struct WeaverAnts {
     /// The room's ant numbers, for the finale.
     crew: Vec<u8>,
     layout: Layout,
+    /// The gap the stand is framed on (follows the nest's, a little behind, as the stand is moved by hand).
+    framed: f32,
     forest: Vec<Vec<[f32; 2]>>,
     cloud: Vec<Vec<[f32; 2]>>,
     sound: Sound,
@@ -80,8 +82,13 @@ impl WeaverAnts {
     fn keep(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         let e = self.effort();
         let here = self.nest.find(Who::Hand).is_some();
-        if e > 0.0 {
-            self.touched = t;
+        // alone, one of the ants is always yours (pointed out, the pull shown), so a phone handed over cold says
+        // what to do; round a big screen the screen's own finger joins only while it pulls
+        let alone = self.role == Role::Alone;
+        if e > 0.0 || alone {
+            if e > 0.0 {
+                self.touched = t;
+            }
             if !here {
                 self.nest.join(Who::Hand);
             }
@@ -103,6 +110,7 @@ impl WeaverAnts {
             self.nest.slots(self.layout.slots);
         }
         self.nest.step(dt as f32);
+        self.reframe(dt as f32);
         let phones = !self.screen.ants.is_empty();
         self.pianist.play(&self.sound, &self.nest, t, false);
         self.sound
@@ -118,6 +126,22 @@ impl WeaverAnts {
         }
         self.nest.events = events;
         self.nest.events.clear();
+    }
+
+    /// Moves the stand a little toward the gap it should be framed on: the next seam's once the woven one
+    /// is sliding off.
+    fn reframe(&mut self, dt: f32) {
+        let goal = match self.nest.stage {
+            Stage::Shift(s) if s > crate::scene::SLIDE_AT => {
+                self.nest.next_gap().unwrap_or(self.nest.gap)
+            }
+            _ => self.nest.gap,
+        };
+        self.framed += (goal - self.framed) * (dt / 1.2).clamp(0.0, 1.0);
+        if !self.framed.is_finite() {
+            self.framed = goal;
+        }
+        self.layout.frame(self.framed);
     }
 
     /// A phone's turn: say how hard it pulls, hear the world, feel and play its own ant.
@@ -194,7 +218,7 @@ impl Toy for WeaverAnts {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size = [ctx.width.max(1), ctx.height.max(1)];
         let ppp = ctx.ppp;
-        let layout = Layout::new(size, ppp as f32);
+        let mut layout = Layout::new(size, ppp as f32);
         let mut nest = Nest::new(layout.slots, 0x00da_17ee);
         // it opens on the colony already at a seam, the leaf a third come and coming now
         for _ in 0..(60 * 30) {
@@ -204,7 +228,9 @@ impl Toy for WeaverAnts {
             }
         }
         nest.events.clear();
+        layout.frame(nest.gap);
         Ok(WeaverAnts {
+            framed: nest.gap,
             nest,
             screen: room::Screen::default(),
             pad: room::Pad::default(),
@@ -236,6 +262,7 @@ impl Toy for WeaverAnts {
         self.size = [ctx.width.max(1), ctx.height.max(1)];
         self.ppp = ctx.ppp;
         self.layout = Layout::new(self.size, ctx.ppp as f32);
+        self.layout.frame(self.framed);
         self.camera.resize(&ctx.gpu, self.size, ctx.ppp as f32);
         self.stand.ppp = ctx.ppp as f32;
         self.dye.ppp = ctx.ppp as f32;
@@ -345,6 +372,7 @@ impl Toy for WeaverAnts {
                 forest: &self.forest,
                 cloud: &self.cloud,
                 steady: self.steady,
+                you: (self.role == Role::Alone).then(|| self.effort() <= 0.0),
             };
             scene::close(
                 &mut self.stand,
