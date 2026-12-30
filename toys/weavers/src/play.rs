@@ -494,9 +494,11 @@ impl Play {
                 if red {
                     self.mine_inked[c] += 1;
                 }
-                for j in 0..STROKES {
-                    self.orders
-                        .push(people_straw(c, STROKES * k + j, edges[c], red));
+                if k < INKED_MAX {
+                    for j in 0..STROKES {
+                        self.orders
+                            .push(people_straw(c, STROKES * k + j, edges[c], red));
+                    }
                 }
                 self.inked[1][c] += 1;
             }
@@ -536,7 +538,7 @@ impl Play {
             }
             self.inked[0][c] = self.colony_now[c];
             self.mine[c] = self.mine[c].min(view[c]);
-            for k in 0..STROKES * view[c] {
+            for k in 0..STROKES * view[c].min(INKED_MAX) {
                 out.push(people_straw(c, k, edges[c], k / STROKES < self.mine[c]));
             }
             self.inked[1][c] = view[c];
@@ -563,17 +565,8 @@ impl Play {
         }
         self.doors.push(site);
         let e = nest::site(site);
-        for k in 0..3 {
-            let r = 0.05 - 0.013 * k as f64;
-            let pts: Vec<[f64; 2]> = (0..=10)
-                .map(|i| {
-                    let a = i as f64 / 10.0 * std::f64::consts::TAU;
-                    [e[0] + r * a.cos(), e[1] + 0.05 + r * 0.8 * a.sin()]
-                })
-                .collect();
-            self.orders
-                .push(Stroke::new(pts, 1.5, 0.95, 90_000 + site as u64 * 10 + k));
-        }
+        let mut m = scene::mouth(e, 0.8, 90_000 + site as u64 * 10);
+        self.orders.append(&mut m);
     }
 }
 
@@ -616,7 +609,13 @@ pub fn pick(base: &[u8; CELLS], view: &[u8; CELLS], p: [f64; 2], not: &[usize]) 
     for c in 0..CELLS {
         // a straw brought goes on the nest's outside, past the colony's thatch, so the haystack swells
         // where it's laid: the cells beyond the colony's that touch the nest, the emptier the likelier
-        if base[c] > 0 || view[c] >= ADDED_MAX || not.contains(&c) || !nest::reachable(&counts, c) {
+        // (above the chamber line and off the limbs, so the underside stays clean and the limbs clear)
+        if base[c] > 0
+            || view[c] >= ADDED_MAX
+            || not.contains(&c)
+            || !nest::open(c)
+            || !nest::reachable(&counts, c)
+        {
             continue;
         }
         let q = nest::centre(c);
@@ -632,7 +631,11 @@ pub fn pick(base: &[u8; CELLS], view: &[u8; CELLS], p: [f64; 2], not: &[usize]) 
 
 /// How far (m) a straw would rather go than add to a cell that already holds one more: people's thatch
 /// spreads out a few straws deep, as a nest's new lobes do, rather than piling up in one place.
-const SPREAD: f64 = 0.15;
+const SPREAD: f64 = 0.22;
+
+/// The most straws someone brought that the pen inks in one cell: past it a cell is full and the straws
+/// still count (the nest is as deep, the chambers as warm), but the top stays a drawing, not a scribble.
+pub const INKED_MAX: u8 = 3;
 
 /// One straw as the pen inks it: the colony's in black, a little lighter on the sunlit top and only a
 /// texture inside the thatch.
@@ -644,6 +647,12 @@ pub fn straw(c: usize, k: u8, whose: Whose, edge: bool) -> Stroke {
         pts[2] = [a[0] + (b[0] - a[0]) * 1.5, a[1] + (b[1] - a[1]) * 1.5];
         pts[1] = [(a[0] + pts[2][0]) * 0.5, (a[1] + pts[2][1]) * 0.5];
     }
+    if whose == Whose::Colony {
+        // the colony's hanging straws stop just under its chamber line: an even fringe, not a beard
+        for p in pts.iter_mut() {
+            p[1] = p[1].max(nest::floor_line(p[0]) - 0.07);
+        }
+    }
     let row = (c / nest::COLS) as f64 / ROWS as f64;
     let seed = c as u64 * 64 + k as u64 + if whose == Whose::People { 1 << 30 } else { 0 };
     match whose {
@@ -653,7 +662,17 @@ pub fn straw(c: usize, k: u8, whose: Whose, edge: bool) -> Stroke {
         }
         // people's thatch is new grass on the nest's outside: firm, dark, hanging
         // (lighter on the sunlit top, as the colony's)
-        Whose::People => Stroke::new(pts, if edge { 1.0 } else { 0.85 }, 0.95 - 0.35 * row, seed),
+        // (on the crown a finer, lighter line, so the top of a busy nest stays readable)
+        Whose::People => {
+            let top = nest::centre(c)[1] > 4.6;
+            let w = if edge { 1.0 } else { 0.85 } * if top { 0.8 } else { 1.0 };
+            Stroke::new(
+                pts,
+                w,
+                (0.95 - 0.35 * row) * if top { 0.85 } else { 1.0 },
+                seed,
+            )
+        }
     }
 }
 
@@ -670,6 +689,10 @@ pub fn people_straw(c: usize, k: u8, edge: bool, mine: bool) -> Stroke {
     } else {
         straw(c, k, Whose::People, edge)
     };
+    // nothing of it below the chamber line: the lobes keep the nest's clean underside
+    for p in s.pts.iter_mut() {
+        p[1] = p[1].max(nest::floor_line(p[0]));
+    }
     if mine {
         s.ink = Ink::Rust;
         s.dark = 0.9;

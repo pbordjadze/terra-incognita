@@ -277,10 +277,10 @@ fn perched(s: &mut Sketch, puffed: bool, hot: bool, carrying: u8) {
     s.fill(
         [bc[0] - ax[0] * e, bc[1] - ax[1] * e],
         [bc[0] + ax[0] * e, bc[1] + ax[1] * e],
-        bb * 0.96,
+        bb * 1.04,
     );
-    s.fill(hc, hc, hr * 0.96);
-    s.fill([-0.05, -0.014], [-0.084, -0.05], 0.008);
+    s.fill(hc, hc, hr * 1.04);
+    s.fill([-0.048, -0.012], [-0.088, -0.054], 0.013);
     // the crown and the back in one line, the throat and the belly in another
     let mut back: Vec<[f64; 2]> = (0..=8)
         .map(|i| {
@@ -370,9 +370,9 @@ fn flying(s: &mut Sketch, up: bool, carrying: u8) {
     s.fill(
         [bc[0] - 0.026, bc[1] - 0.003],
         [bc[0] + 0.026, bc[1] + 0.003],
-        bb * 0.96,
+        bb * 1.04,
     );
-    s.fill(hc, hc, hr * 0.96);
+    s.fill(hc, hc, hr * 1.04);
     let wing: [[f64; 2]; 3] = if up {
         [[0.012, 0.022], [0.0, 0.08], [-0.035, 0.135]]
     } else {
@@ -435,7 +435,7 @@ fn flying(s: &mut Sketch, up: bool, carrying: u8) {
 fn at_the_door(s: &mut Sketch, puffed: bool) {
     let hc = [0.034, 0.06];
     let hr = 0.026 * if puffed { 1.1 } else { 1.0 };
-    s.fill(hc, hc, hr * 0.96);
+    s.fill(hc, hc, hr * 1.04);
     let ring: Vec<[f64; 2]> = (0..=12)
         .map(|i| {
             let a = -0.9 + 5.6 * i as f64 / 12.0;

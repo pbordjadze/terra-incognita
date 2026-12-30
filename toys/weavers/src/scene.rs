@@ -370,19 +370,57 @@ pub fn nest_lines(seed: &mut u64) -> Vec<Stroke> {
         x += 0.03 + 0.015 * r.unit();
     }
     for (i, e) in nest::entrances().into_iter().enumerate() {
-        // a mouth: a dark hole into the thatch, round strokes filled in, no two the same
-        let size = 0.8 + 0.4 * ((i as f64 * 2.7).sin() * 0.5 + 0.5);
-        let e = [e[0], e[1] + 0.03 * (i as f64 * 1.9).cos()];
-        for k in 0..6 {
-            let rr = (0.075 - 0.012 * k as f64) * size;
-            let pts: Vec<[f64; 2]> = (0..=12)
-                .map(|i| {
-                    let a = i as f64 / 12.0 * std::f64::consts::TAU;
-                    [e[0] + rr * a.cos(), e[1] + 0.06 + rr * 0.75 * a.sin()]
-                })
-                .collect();
-            out.push(path(pts, 1.7, 0.97, seed));
-        }
+        let size = 0.85 + 0.45 * ((i as f64 * 2.7).sin() * 0.5 + 0.5);
+        *seed += 40;
+        out.extend(mouth(e, size, *seed));
+    }
+    out
+}
+
+/// A chamber's mouth on the nest's underside: a dark hole, irregular, filled in with round strokes and
+/// darkest where it goes up into the thatch, under a ragged lip of straws hanging round it, so it reads
+/// as a way in, not a dot. Its strokes' seeds from `seed`, so a mouth inked again is the same.
+pub fn mouth(e: [f64; 2], size: f64, seed: u64) -> Vec<Stroke> {
+    let mut out = Vec::new();
+    let mut r = Rng::new(seed + 7);
+    let wob: Vec<f64> = (0..5).map(|_| r.signed()).collect();
+    let rim =
+        |a: f64| 1.0 + 0.12 * (a * 2.0 + wob[0]).sin() * wob[1] + 0.08 * (a * 3.0 + wob[2]).sin();
+    let c = [e[0], e[1] + 0.06 * size];
+    let (rx, ry) = (0.075 * size, 0.06 * size);
+    let mut n = seed * 16;
+    // the hole: round strokes filled in, the inner ones set higher, up the tube
+    for k in 0..6 {
+        let u = k as f64 / 5.0;
+        let cc = [c[0], c[1] + 0.02 * size * u];
+        let pts: Vec<[f64; 2]> = (0..=14)
+            .map(|i| {
+                let a = i as f64 / 14.0 * std::f64::consts::TAU;
+                let m = rim(a) * (1.0 - 0.75 * u);
+                [cc[0] + rx * m * a.cos(), cc[1] + ry * m * a.sin()]
+            })
+            .collect();
+        n += 1;
+        out.push(Stroke::new(pts, 1.6, 0.97, n));
+    }
+    // the lip: a ragged line round its lower half, a little out from the dark
+    let pts: Vec<[f64; 2]> = (0..=10)
+        .map(|i| {
+            let a = std::f64::consts::PI * (1.05 + 0.9 * i as f64 / 10.0);
+            let m = rim(a) * 1.3;
+            [c[0] + rx * m * a.cos(), c[1] + ry * m * a.sin()]
+        })
+        .collect();
+    n += 1;
+    out.push(Stroke::new(pts, 0.75, 0.85, n));
+    // straws hanging from the lip, splayed
+    for j in 0..5 {
+        let a = std::f64::consts::PI * (1.12 + 0.76 * j as f64 / 4.0 + 0.04 * r.signed());
+        let p = [c[0] + rx * 1.3 * a.cos(), c[1] + ry * 1.3 * a.sin()];
+        let len = (0.04 + 0.04 * r.unit()) * size;
+        let q = [p[0] + a.cos() * len * 0.6, p[1] + a.sin() * len];
+        n += 1;
+        out.push(Stroke::new(vec![p, q], 0.6, 0.8, n));
     }
     out
 }

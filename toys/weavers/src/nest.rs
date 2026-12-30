@@ -57,6 +57,50 @@ pub fn outline(x: f64) -> Option<(f64, f64)> {
     Some((floor, top))
 }
 
+/// The chamber line at `x` (m): the colony's floor, carried on out past its sides rising, so what people
+/// bring makes lobes that swell out and up with the same clean underside. No one's straw goes below it.
+pub fn floor_line(x: f64) -> f64 {
+    let a = x.abs();
+    if a < HALF - 0.05 {
+        outline(x).map_or(UNDER, |o| o.0)
+    } else {
+        let edge = outline((HALF - 0.05) * x.signum()).map_or(UNDER, |o| o.0);
+        edge + 0.55 * (a - HALF + 0.05)
+    }
+}
+
+/// The tree's limbs that climb out of the nest into the crown (from `scene::tree`): new thatch keeps off
+/// them, so they stay readable and nothing piles onto them.
+pub const POLES: [[[f64; 2]; 3]; 6] = [
+    [[-1.9, 3.55], [-2.8, 3.75], [-3.3, 4.55]],
+    [[2.2, 3.6], [3.0, 3.85], [3.4, 4.6]],
+    [[-2.1, 4.4], [-2.4, 5.1], [-2.6, 5.8]],
+    [[2.2, 4.5], [2.5, 5.2], [2.8, 5.8]],
+    [[-0.6, 5.0], [-0.8, 5.6], [-1.15, 6.15]],
+    [[0.9, 5.0], [1.2, 5.6], [1.45, 6.2]],
+];
+
+fn to_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+    ((p[0] - a[0] - t * dx).powi(2) + (p[1] - a[1] - t * dy).powi(2)).sqrt()
+}
+
+/// How near a point is to a limb climbing out of the nest (m).
+pub fn to_pole(p: [f64; 2]) -> f64 {
+    POLES
+        .iter()
+        .flat_map(|l| [(l[0], l[1]), (l[1], l[2])])
+        .map(|(a, b)| to_segment(p, a, b))
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// Whether people's thatch may go in a cell: above the chamber line and off the limbs.
+pub fn open(c: usize) -> bool {
+    let p = centre(c);
+    p[1] - CH * 0.5 >= floor_line(p[0]) - 0.01 && to_pole(p) > 0.17
+}
+
 /// The colony's straws in each cell: full inside the outline, a little ragged at its edge, and some cells
 /// still being thatched as it opens (`gaps`), which the colony fills.
 pub fn base() -> [u8; CELLS] {
@@ -156,22 +200,23 @@ pub fn edge(counts: &impl Fn(usize) -> u8, c: usize) -> bool {
     })
 }
 
-/// The colony's chambers' entrances along the nest's underside (m): about one every 0.3 m.
+/// The colony's chambers' entrances along the nest's underside (m): about one every half metre, unevenly,
+/// so they read as the mouths of chambers, not a row of dots.
 pub fn entrances() -> Vec<[f64; 2]> {
     let mut out = Vec::new();
     let mut x = -HALF + 0.35;
     let mut r = Rng::new(9);
     while x < HALF - 0.3 {
         if let Some((lo, _)) = outline(x) {
-            out.push([x, lo + 0.04]);
+            out.push([x, lo + 0.03 + 0.05 * r.unit()]);
         }
-        x += 0.26 + 0.1 * r.unit();
+        x += 0.36 + 0.28 * r.unit();
     }
     out
 }
 
-/// The sites where a newcomer's pair begins a chamber of their own: hanging under the colony nest's
-/// floor, below its own chambers, where the thatch is only what they and the others bring.
+/// The sites where a newcomer's pair takes a chamber of their own: a mouth on the nest's underside, on
+/// the chamber line between the colony's own.
 pub const SITES: usize = 16;
 
 pub fn site(i: usize) -> [f64; 2] {
@@ -185,8 +230,13 @@ pub fn site(i: usize) -> [f64; 2] {
     } else {
         x
     };
-    let floor = outline(x).map_or(UNDER, |o| o.0);
-    [x, floor - 0.2 - 0.05 * (k * 9.0).sin().abs()]
+    // clear of the colony's own mouths, so two never share a hole
+    let ent = entrances();
+    let x = match ent.iter().find(|e| (e[0] - x).abs() < 0.2) {
+        Some(e) => e[0] + 0.21 * if x >= e[0] { 1.0 } else { -1.0 },
+        None => x,
+    };
+    [x, floor_line(x) + 0.02]
 }
 
 /// A seat's chamber site.
