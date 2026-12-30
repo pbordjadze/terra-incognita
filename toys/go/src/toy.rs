@@ -112,6 +112,13 @@ impl Go {
                 return;
             }
         }
+        if self.table.result().is_some() && self.play.playing() {
+            // after a jigo the match plays on: a touch lays out the next game
+            let lines = self.table.game.size();
+            self.table.new_game(lines);
+            self.events.push(Event::Begin);
+            return;
+        }
         if let Some((seat, thing)) = self.table.at.thing_at(p) {
             if let Thing::Size(_) = thing {
                 if self.table.game.moves.len() > 3 && matches!(self.table.stage, Stage::Play) {
@@ -132,7 +139,8 @@ impl Go {
                     self.table.toggle_dead(x, y);
                     return;
                 }
-                self.table.resume();
+                self.table.resume_for(self.asker(p));
+                return;
             }
             Stage::Count { .. } => return,
         }
@@ -149,6 +157,22 @@ impl Go {
             self.table.events.push(Event::Rattle {
                 seat: usize::from(white),
             });
+        }
+    }
+
+    /// Who asks to resume a stopped game by touching `p`: a person against the computer, or, two
+    /// people, the one whose side of the table it is nearer.
+    fn asker(&self, p: [f64; 2]) -> usize {
+        match self.table.sides {
+            [Side::Person, Side::Engine(_)] => 0,
+            [Side::Engine(_), Side::Person] => 1,
+            _ => {
+                let d = |s: usize| {
+                    let b = self.table.at.seats[s].bowl;
+                    (p[0] - b[0]).hypot(p[1] - b[1])
+                };
+                usize::from(d(1) < d(0))
+            }
         }
     }
 

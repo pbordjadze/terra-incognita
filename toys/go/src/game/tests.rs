@@ -252,12 +252,12 @@ fn a_game_restores_from_its_moves() {
         let m = g.from_line(l).unwrap();
         g.play(m).unwrap();
     }
-    let again = Game::from_moves_line(9, Rules::default(), &g.line()).unwrap();
+    let again = Game::from_moves_line(9, Rules::default(), &[], &g.line()).unwrap();
     assert_eq!(again.moves, g.moves);
     for p in g.board.points() {
         assert_eq!(again.board.get(p), g.board.get(p));
     }
-    assert!(Game::from_moves_line(9, Rules::default(), "E5 E5").is_none());
+    assert!(Game::from_moves_line(9, Rules::default(), &[], "E5 E5").is_none());
     assert!(Game::replay(9, Rules::default(), &[Move::Play(9, 9)]).is_none());
 }
 
@@ -338,19 +338,19 @@ fn dame_is_no_ones() {
 
 #[test]
 fn the_eye_of_stones_in_seki_is_not_territory() {
-    // Black's corner chain (an eye at A7) and White's (an eye at D7) share one liberty, C5: whoever
-    // fills it puts himself in atari, so both live in seki and neither eye is territory
+    // Black's inner chain (an eye at A7) and White's (an eye at E7) share one liberty, C7: whoever
+    // fills it puts himself in atari and takes nothing, so both live in seki and neither eye is territory
     let b = setup(
         &[
-            ".XO.OX.", "XXOOOX.", "OX.XXX.", "OOOX...", "..OX...", "..OX...", "..OX...",
+            ".X.O.OX", "XXXOOOX", "OOOXXXX", "OOOX...", "..OX...", "..OX...", "..OX...",
         ],
         Color::Black,
         Rules::default(),
     );
     let c = count(&b, &vec![false; CELLS], 0.0);
     assert_eq!(c.owner[at(&b, "A7") as usize], Owner::None);
-    assert_eq!(c.owner[at(&b, "D7") as usize], Owner::None);
-    assert_eq!(c.owner[at(&b, "C5") as usize], Owner::None);
+    assert_eq!(c.owner[at(&b, "E7") as usize], Owner::None);
+    assert_eq!(c.owner[at(&b, "C7") as usize], Owner::None);
     assert!(c.seki.contains(&at(&b, "B6")));
     assert!(c.seki.contains(&at(&b, "D6")));
     assert!(
@@ -360,6 +360,38 @@ fn the_eye_of_stones_in_seki_is_not_territory() {
     // the open ground beside the walls is still counted
     assert_eq!(c.owner[at(&b, "G1") as usize], Owner::Black);
     assert_eq!(c.owner[at(&b, "A1") as usize], Owner::White);
+}
+
+#[test]
+fn a_race_to_take_is_not_seki() {
+    // the shared liberty C5 joins either inner chain to its own wall, putting the other in atari: whoever
+    // plays first takes, so neither is in seki
+    let b = setup(
+        &[
+            ".XO.OX.", "XXOOOX.", "OX.XXX.", "OOOX...", "..OX...", "..OX...", "..OX...",
+        ],
+        Color::Black,
+        Rules::default(),
+    );
+    let c = count(&b, &vec![false; CELLS], 0.0);
+    assert!(c.seki.is_empty(), "{:?}", c.seki);
+}
+
+#[test]
+fn a_stone_that_one_move_joins_home_is_not_in_seki() {
+    // Black's lone E1 has two liberties, D1 and the dame E2 beside White's F2; Black filling E2 joins it
+    // to the wall, so it is no seki, and the territory beside it is still Black's
+    let b = setup(
+        &[
+            "...XO..", "...XO..", "...XO..", "...XO..", "...XO..", "...X.O.", "....XO.",
+        ],
+        Color::Black,
+        Rules::default(),
+    );
+    let c = count(&b, &vec![false; CELLS], 0.0);
+    assert!(c.seki.is_empty(), "{:?}", c.seki);
+    assert_eq!(c.owner[at(&b, "D1") as usize], Owner::Black);
+    assert_eq!(c.owner[at(&b, "A1") as usize], Owner::Black);
 }
 
 #[test]

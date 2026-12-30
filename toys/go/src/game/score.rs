@@ -241,37 +241,67 @@ fn fill_chain(
     seen.len() as u32
 }
 
-/// The chains in seki: alive (they were not marked dead) yet sharing a neutral liberty with a live
-/// enemy chain that neither side can fill, which this reads as a chain of two liberties or fewer
-/// touching dame that also touches the enemy. A wall left beside unfilled dame has more liberties than
-/// that, so leaving the dame unfilled costs no one their territory.
+/// The chains in seki: alive (they were not marked dead) and sharing a liberty with a live enemy chain
+/// that neither side can fill, a point where a stone of either colour would be left in atari without
+/// taking anything. A wall beside unfilled dame, or a stone that one move would join to its group, can be
+/// filled safely by one side, so leaving the dame unfilled costs no one their territory.
 fn seki_chains(cell: &[u8; CELLS], w: usize, r: &Regions) -> Vec<u32> {
     let mut out = Vec::new();
-    for reg in &r.list {
-        if !(reg.black && reg.white) {
-            continue;
-        }
-        for &ch in &reg.borders {
-            if r.libs[ch as usize] > 2 || out.contains(&ch) {
+    for reg in r.list.iter().filter(|g| g.black && g.white) {
+        for &p in &reg.points {
+            let p = p as usize;
+            let around = near(p, w);
+            let touches = |c: u8| around.iter().any(|&q| cell[q] == c);
+            if !(touches(BLACK) && touches(WHITE)) {
                 continue;
             }
-            // does an enemy chain share one of this region's points as a liberty?
-            let colour = (0..CELLS).find(|&p| r.chain[p] == ch).map(|p| cell[p]);
-            let Some(colour) = colour else { continue };
-            let shared = reg.points.iter().any(|&p| {
-                let p = p as usize;
-                let near = [p - 1, p + 1, p - w, p + w];
-                near.iter().any(|&q| r.chain[q] == ch)
-                    && near
-                        .iter()
-                        .any(|&q| r.chain[q] != NONE && cell[q] != colour && cell[q] != EDGE)
-            });
-            if shared {
-                out.push(ch);
+            if fills_safely(cell, w, r, p, BLACK) || fills_safely(cell, w, r, p, WHITE) {
+                continue;
+            }
+            for &q in &around {
+                let ch = r.chain[q];
+                if ch != NONE && !out.contains(&ch) {
+                    out.push(ch);
+                }
             }
         }
     }
     out
+}
+
+/// Whether a stone of `colour` set on the empty point `p` takes something or keeps two liberties.
+fn fills_safely(cell: &[u8; CELLS], w: usize, r: &Regions, p: usize, colour: u8) -> bool {
+    let around = near(p, w);
+    let mut libs: Vec<usize> = around
+        .iter()
+        .copied()
+        .filter(|&q| cell[q] == EMPTY)
+        .collect();
+    let mut own: Vec<u32> = Vec::new();
+    for &q in &around {
+        let ch = r.chain[q];
+        if ch == NONE {
+            continue;
+        }
+        if cell[q] == colour {
+            if !own.contains(&ch) {
+                own.push(ch);
+            }
+        } else if r.libs[ch as usize] == 1 {
+            // its last liberty is `p`: the stone takes it
+            return true;
+        }
+    }
+    for x in 0..CELLS {
+        if r.chain[x] != NONE && own.contains(&r.chain[x]) {
+            for q in near(x, w) {
+                if cell[q] == EMPTY && q != p && !libs.contains(&q) {
+                    libs.push(q);
+                }
+            }
+        }
+    }
+    libs.len() >= 2
 }
 
 /// The area count of a playout's last position (every dead stone already taken by playing on): stones,

@@ -21,11 +21,18 @@ James Davies's translation, at https://www.cs.cmu.edu/~wjh/go/rules/Japanese.htm
   (`Board::ko`: the point is barred for one move only.)
 - Article 8: "Stones which are alive but possess dame are said to be in 'seki.' Eye points surrounded by
   stones that are alive but not in seki are called 'territory'". So the eyes of a group in seki count for
-  no one (`score::seki_chains`, and the test `seki_eyes_are_not_territory`).
+  no one. The dame a seki possesses is read as a shared liberty neither side can fill, a point where a
+  stone of either colour would be left in atari taking nothing; dame one side can fill safely is only
+  dame, and a race to take is no seki (`score::seki_chains`, and the tests
+  `the_eye_of_stones_in_seki_is_not_territory`, `a_race_to_take_is_not_seki`,
+  `a_stone_that_one_move_joins_home_is_not_in_seki`).
 - Article 9: "When a player passes his move and his opponent passes in succession, the game stops." /
   "After stopping, the game ends through confirmation and agreement by the two players about the life and
   death of stones and territory." / "If a player requests resumption of a stopped game, his opponent must
-  oblige and has the right to play first."
+  oblige and has the right to play first." A touch on an empty point after the stop asks to resume (the
+  person against the computer, or between two people the one whose side of the table it is nearer); if the
+  asker is to move, that is a pass of theirs and the other plays first, the passes before it no longer
+  counting (`Table::resume_for`, `Game::play`).
 - Article 10: "each player removes any opposing dead stones from his territory as is, and adds them to his
   prisoners." / "Prisoners are then filled into the opponent's territory, and the points of territory are
   counted and compared. The player with more territory wins. If both players have the same amount the game

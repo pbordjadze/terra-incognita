@@ -304,7 +304,7 @@ mod tests {
         let line =
             "E5 C4 G6 C6 F3 D7 E8 F5 E4 E7 F7 E6 F6 G4 G3 E2 G5 F4 H4 F8 D3 C3 G8 D2 F2 D8 C2 \
                     B2 F9 D5 D9 C9 E9 E1 C8 B9 B8 B7 A9 G1 F1 C7 pass C1 A7 D4 pass A6 pass pass";
-        let g = Game::from_moves_line(9, Rules::default(), line).expect("a game");
+        let g = Game::from_moves_line(9, Rules::default(), &[], line).expect("a game");
         let mut c = Census::new(&g.board, 3);
         while !c.run(SLICE) {}
         for komi in [true, false] {

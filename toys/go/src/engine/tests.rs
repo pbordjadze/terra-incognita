@@ -244,7 +244,7 @@ fn it_fills_the_dame_before_it_passes() {
     let line =
         "E5 C4 G6 C6 F3 D7 D4 C3 E6 B2 C5 E7 B5 F7 F6 D5 D6 C7 H8 B8 G7 E2 D3 D2 F8 H2 F2 F1 G1 \
                 E1 G2 E3 F4 G8 G9 E8 E9 D9 D1 F9 C2 C1 E9 A5 B4 B6 F9 B3";
-    let mut g = Game::from_moves_line(9, Rules::default(), line).expect("a game");
+    let mut g = Game::from_moves_line(9, Rules::default(), &[], line).expect("a game");
     let mut e = Engine::new(7);
     while g.phase() == crate::game::Phase::Playing && g.moves.len() < 120 {
         let m = think_all(&mut e, &g);

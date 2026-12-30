@@ -8,7 +8,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let line = args.next().expect("a move line");
     let seeds: u64 = args.next().and_then(|s| s.parse().ok()).unwrap_or(3);
-    let g = Game::from_moves_line(9, Rules::default(), &line).expect("a game");
+    let g = Game::from_moves_line(9, Rules::default(), &[], &line).expect("a game");
     println!("{:?}", g.board);
     for seed in 1..=seeds {
         let mut c = Census::new(&g.board, seed);

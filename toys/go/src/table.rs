@@ -8,7 +8,7 @@ use crate::count::Counter;
 use crate::engine::{Census, Engine, SLICE};
 use crate::game::board::{BLACK, CELLS, EMPTY, WHITE};
 use crate::game::score::Count;
-use crate::game::{Color, Game, Move, Phase, Rules};
+use crate::game::{Color, Game, Move, Phase, Rules, MOST_MOVES};
 use crate::hand::Arm;
 use crate::layout::{Layout, Thing};
 
@@ -268,6 +268,10 @@ impl Table {
         self.wait = 0.35;
         if self.game.phase() == Phase::Stopped {
             self.stop();
+        } else if !matches!(self.stage, Stage::Play) {
+            // a move after the stop resumed it: the pass stones go home
+            self.stage = Stage::Play;
+            self.take_back_passes();
         }
         true
     }
@@ -326,7 +330,7 @@ impl Table {
     pub fn drop_at(&mut self, x: usize, y: usize, hard: f32) -> bool {
         let c = self.to_play();
         let s = seat(c);
-        if self.carrying[s].is_some() {
+        if self.carrying[s].is_some() || matches!(self.stage, Stage::Count { .. }) {
             self.events.push(Event::Slide);
             return false;
         }
@@ -416,12 +420,53 @@ impl Table {
         }
     }
 
-    /// Resumes a stopped game (a stone played on an empty point during the agreement).
-    pub fn resume(&mut self) {
-        if matches!(self.stage, Stage::Agree { .. }) {
+    /// A stopped game resumed at seat `s`'s request (a touch on an empty point during the agreement): the
+    /// other player has the right to play first (article 9.3). When `s` is to move, that is a pass of
+    /// theirs, which resumes the game with the other to move (`Game::play`); otherwise play simply goes on
+    /// with the other to move, whose next move resumes the game in the move list (`resumed`).
+    pub fn resume_for(&mut self, s: usize) {
+        if !matches!(self.stage, Stage::Agree { .. }) {
+            return;
+        }
+        if seat(self.to_play()) == s {
+            self.play(Move::Pass, 0.25);
+        } else {
             self.stage = Stage::Play;
-            self.game.board.passes = 0;
             self.take_back_passes();
+        }
+    }
+
+    /// Whether a stopped game has been resumed and waits for the first move of the player to move.
+    pub fn resumed(&self) -> bool {
+        matches!(self.stage, Stage::Play) && self.game.phase() == Phase::Stopped
+    }
+
+    /// The stones marked dead, once the game has stopped and the estimate is made.
+    pub fn marks(&self) -> Option<&[bool]> {
+        match &self.stage {
+            Stage::Agree {
+                dead, census: None, ..
+            }
+            | Stage::Count { dead, .. } => Some(dead),
+            _ => None,
+        }
+    }
+
+    /// A stopped game given back with its marks, in its agreement or (`counting`) counting.
+    pub fn restore_marks(&mut self, dead: Vec<bool>, counting: bool) {
+        if self.game.phase() != Phase::Stopped {
+            return;
+        }
+        if counting {
+            let komi = self.komi;
+            self.begin_count(dead, komi);
+        } else {
+            self.stage = Stage::Agree {
+                census: None,
+                dead,
+                agreed: [false; 2],
+                quiet: 0.0,
+            };
         }
     }
 
@@ -451,7 +496,10 @@ impl Table {
                 }
                 if self.carrying[s].is_none() {
                     self.engine.level = level as usize;
-                    if let Some(m) = self.engine.think(&self.game, self.komi, SLICE) {
+                    if self.game.moves.len() >= MOST_MOVES {
+                        // past the most a game keeps, every move is a pass
+                        self.carrying[s] = Some(Move::Pass);
+                    } else if let Some(m) = self.engine.think(&self.game, self.komi, SLICE) {
                         self.carrying[s] = Some(m);
                     }
                 }
@@ -541,6 +589,7 @@ impl Table {
     fn step_end(&mut self, dt: f64) {
         let sides = self.sides;
         let komi = self.komi;
+        let held = self.held.is_some();
         match &mut self.stage {
             Stage::Play => {}
             Stage::Agree {
@@ -555,6 +604,11 @@ impl Table {
                         *census = None;
                         self.events.push(Event::Mark);
                     }
+                    return;
+                }
+                if held {
+                    // a stone lifted to resume: no one agrees meanwhile
+                    *quiet = 0.0;
                     return;
                 }
                 *quiet += dt;

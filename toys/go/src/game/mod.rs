@@ -109,6 +109,9 @@ pub struct Game {
     pub board: Board,
     pub moves: Vec<Move>,
     pub rules: Rules,
+    /// The rules in force from each move on: (the number of moves played when they took effect, the
+    /// rules), the first at 0, so the moves replay under the rules each was played by.
+    pub ruled: Vec<(usize, Rules)>,
     size: usize,
 }
 
@@ -124,6 +127,7 @@ impl Game {
             board,
             moves: Vec::new(),
             rules,
+            ruled: vec![(0, rules)],
         }
     }
 
@@ -171,12 +175,20 @@ impl Game {
         }
     }
 
-    /// Plays `m` if legal; a move after the game stopped resumes it (article 9.3).
+    /// Plays `m` if legal; a move after the game stopped resumes it (article 9.3): a stone is the
+    /// player to move resuming at the other's request, and a pass is the player to move asking to resume,
+    /// giving the other the first move; either way the passes before it no longer count.
     pub fn play(&mut self, m: Move) -> Result<Played, Illegal> {
         self.legal(m)?;
         let mut out = Played::default();
         match m {
-            Move::Pass => self.board.pass(),
+            Move::Pass => {
+                let stopped = self.phase() == Phase::Stopped;
+                self.board.pass();
+                if stopped {
+                    self.board.passes = 0;
+                }
+            }
             Move::Play(..) => {
                 let p = self.point(m).ok_or(Illegal::Occupied)?;
                 let c = self.board.to_play;
@@ -213,19 +225,52 @@ impl Game {
             .join(" ")
     }
 
-    /// A game read back from `line` (its moves separated by spaces).
-    pub fn from_moves_line(size: usize, rules: Rules, line: &str) -> Option<Game> {
-        let mut g = Game::new(size, rules);
+    /// A game read back from `line` (its moves separated by spaces), each move under the rules `ruled`
+    /// says were in force (as `Game::ruled`; empty for `rules` throughout). None if any move is illegal
+    /// under its rules, or `ruled` isn't in order within the moves.
+    pub fn from_moves_line(
+        size: usize,
+        rules: Rules,
+        ruled: &[(usize, Rules)],
+        line: &str,
+    ) -> Option<Game> {
+        let first = ruled.first().map_or(rules, |r| r.1);
+        if ruled.first().is_some_and(|r| r.0 != 0) || ruled.windows(2).any(|w| w[0].0 >= w[1].0) {
+            return None;
+        }
+        let mut g = Game::new(size, first);
+        let mut next = ruled.iter().skip(1).peekable();
         for w in line.split_whitespace() {
+            while let Some(&&(at, r)) = next.peek() {
+                if at > g.moves.len() {
+                    break;
+                }
+                g.set_rules(r);
+                next.next();
+            }
             let m = g.from_line(w)?;
             g.play(m).ok()?;
+        }
+        if let Some(&(at, r)) = next.next() {
+            if at != g.moves.len() || next.next().is_some() {
+                return None;
+            }
+            g.set_rules(r);
         }
         Some(g)
     }
 
-    /// Turns a rule on or off from now on (the moves already played stand).
+    /// Turns a rule on or off from now on (the moves already played stand, and replay under the rules
+    /// they were played by).
     pub fn set_rules(&mut self, rules: Rules) {
         self.rules = rules;
         self.board.rules = rules;
+        let at = self.moves.len();
+        if self.ruled.last().is_some_and(|r| r.0 == at) {
+            self.ruled.pop();
+        }
+        if self.ruled.last().is_none_or(|r| r.1 != rules) {
+            self.ruled.push((at, rules));
+        }
     }
 }
