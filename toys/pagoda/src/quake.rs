@@ -154,7 +154,6 @@ pub struct Quake {
     jolt: f32,
     pub t: f64,
     next_quake: usize,
-    pub hist_t: f32,
 }
 
 /// Samples on the drum (at 30 a second: eight seconds of record across the strip).
@@ -189,7 +188,6 @@ impl Quake {
             jolt: 0.0,
             t: 0.0,
             next_quake: 1,
-            hist_t: 0.0,
         }
     }
 
@@ -368,7 +366,6 @@ impl Quake {
         } else {
             0.0
         };
-        self.hist_t = (t / len.max(0.1)).min(1.0);
         if t > len + 4.0 {
             self.next_history();
         } else {
@@ -381,7 +378,6 @@ impl Quake {
         let q = self.next_quake % HISTORY.len();
         self.next_quake = (self.next_quake + 1) % HISTORY.len();
         self.phase = Phase::History { quake: q, t: 0.0 };
-        self.hist_t = 0.0;
     }
 
     /// The scale's needle passing one of Japan's quakes.

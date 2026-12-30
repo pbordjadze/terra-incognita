@@ -498,31 +498,10 @@ fn scale(k: &mut Knife, f: &Frame) {
         let w = number_width(dh, &t);
         number(k, [x - v.s * 1.3 - w, y - dh * 0.5], dh, &t, BLACK);
     }
-    let yh = v.s * 0.62;
-    let mut last = f32::MAX;
-    let mut sorted = HISTORY;
-    sorted.sort_by(|a, b| a.1.total_cmp(&b.1));
-    // the one of Japan's quakes playing now is told on the scale itself (the needle climbing to it), its
-    // year underlined in red, so it reads as history, not as anyone's score
-    let now = f.q.history().map(|(year, _)| year);
-    for &(year, m) in &sorted {
-        let y = v.scale_y(m);
-        // years that would touch go a little up
-        let ty = (y - yh * 0.5).min(last - yh * 1.25);
-        last = ty;
-        let t = format!("{year}");
-        k.line([x, y], [x + v.s * 0.8, y], line * 0.8, RED);
-        number(k, [x + v.s * 1.05, ty], yh, &t, BLACK);
-        if now == Some(year) {
-            let w = number_width(yh, &t);
-            let (x0, x1) = (x + v.s * 1.0, x + v.s * 1.1 + w);
-            k.line([x0, ty + yh * 1.13], [x1, ty + yh * 1.13], line * 0.7, RED);
-        }
-    }
+    // the players' marks are placed first, so the years can stand clear of them
     let mut placed: [[f32; 2]; 4] = [[f32::MAX; 2]; 4];
     for (n, mark) in f.q.marks.iter().enumerate().take(4) {
         let y = v.scale_y(mark.m);
-        // marks that would cover one another stand side by side, out from the line
         // marks that would cover one another stand side by side, out from the line, then below
         let (mut cx, mut cy) = (x - v.s * 0.1, y);
         let left = v.s * 1.6;
@@ -537,8 +516,12 @@ fn scale(k: &mut Knife, f: &Frame) {
             }
         }
         placed[n] = [cx, cy];
-        let c = [cx, cy];
-        if (cy - y).abs() > 1.0 {
+    }
+    years(k, f, &placed);
+    for (n, mark) in f.q.marks.iter().enumerate().take(4) {
+        let y = v.scale_y(mark.m);
+        let c = placed[n];
+        if (c[1] - y).abs() > 1.0 {
             k.line([c[0], y], c, v.s * 0.08, BLACK);
         }
         if f.q.best().is_some_and(|b| f.q.marks[b] == *mark) {
@@ -554,26 +537,74 @@ fn scale(k: &mut Knife, f: &Frame) {
             );
         }
     }
-    let m = match f.q.phase {
-        Phase::Playing { .. } | Phase::Felled { .. } => Some(f.q.m),
-        Phase::Payoff { .. } => Some(f.q.m),
+    let a = v.s * 0.75;
+    let tip = |y: f32| {
+        [
+            [x + line, y],
+            [x + line + a * 1.05, y - a * 0.7],
+            [x + line + a * 1.05, y + a * 0.7],
+        ]
+    };
+    match f.q.phase {
+        Phase::Playing { .. } | Phase::Felled { .. } | Phase::Payoff { .. } => {
+            k.fill(&tip(v.scale_y(f.q.m.max(M_LOW))), RED);
+        }
+        // Japan's quake playing now: a still, hollow pointer at its notch, so it never reads as a live score
         Phase::History { quake, .. } => {
             let (_, hm) = HISTORY[quake % HISTORY.len()];
-            Some(M_LOW + (hm - M_LOW) * f.q.hist_t)
+            let p = tip(v.scale_y(hm));
+            for i in 0..3 {
+                k.line(p[i], p[(i + 1) % 3], v.s * 0.06, BLACK);
+            }
         }
-        _ => None,
-    };
-    if let Some(m) = m {
-        let y = v.scale_y(m.max(M_LOW));
-        let a = v.s * 0.75;
-        k.fill(
-            &[
-                [x + line, y],
-                [x + line + a * 1.05, y - a * 0.7],
-                [x + line + a * 1.05, y + a * 0.7],
-            ],
-            RED,
-        );
+        _ => {}
+    }
+}
+
+/// Japan's quakes notched in red on the scale with their years; a year that would touch the one below goes
+/// a little up, and one a player's mark would cover stands out past the mark.
+fn years(k: &mut Knife, f: &Frame, marks: &[[f32; 2]]) {
+    let v = &f.v;
+    let x = v.scale_x();
+    let line = v.s * 0.12;
+    let yh = v.s * 0.62;
+    let mut last = f32::MAX;
+    let mut sorted = HISTORY;
+    sorted.sort_by(|a, b| a.1.total_cmp(&b.1));
+    // the one of Japan's quakes playing now is told on the scale itself (the pointer at it), its year
+    // underlined in red, so it reads as history, not as anyone's score
+    let now = f.q.history().map(|(year, _)| year);
+    for &(year, m) in &sorted {
+        let y = v.scale_y(m);
+        let ty = (y - yh * 0.5).min(last - yh * 1.8);
+        last = ty;
+        let t = format!("{year}");
+        let w = number_width(yh, &t);
+        let mut tx = x + v.s * 1.05;
+        for c in marks.iter().filter(|c| c[0] < f32::MAX) {
+            let r = v.s * 1.55;
+            if (ty + yh * 0.5 - c[1]).abs() < r + yh * 0.5 && tx < c[0] + r {
+                tx = tx.max(c[0] + r + v.s * 0.15);
+            }
+        }
+        k.line([x, y], [x + v.s * 0.8, y], line * 0.8, RED);
+        if tx > x + v.s * 1.1 {
+            k.line(
+                [x + v.s * 0.8, y],
+                [tx - v.s * 0.1, ty + yh * 0.5],
+                line * 0.5,
+                RED,
+            );
+        }
+        number(k, [tx, ty], yh, &t, BLACK);
+        if now == Some(year) {
+            k.line(
+                [tx - v.s * 0.05, ty + yh * 1.13],
+                [tx + v.s * 0.05 + w, ty + yh * 1.13],
+                line * 0.7,
+                RED,
+            );
+        }
     }
 }
 
@@ -672,8 +703,14 @@ fn banner(k: &mut Knife, v: &View, p: &Pose, q: &Quake) {
         return;
     };
     let who = q.marks[b].who;
-    let g = p.ground;
     let x = 9.9;
+    // the banner sways with the ground but eases to a stop before the frame's right edge
+    let room = ((v.size[0] - v.base[0]) / v.s - x - 0.8).max(0.1);
+    let g = if p.ground > 0.0 {
+        room * (p.ground / room).tanh()
+    } else {
+        p.ground
+    };
     let top = 9.6;
     k.line(v.px(g + x, -0.9), v.px(g + x, top), v.s * 0.14, BLACK);
     k.line(

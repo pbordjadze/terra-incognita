@@ -37,3 +37,19 @@ Fixed after it:
 - The banner carries its winner's magnitude, written down the cloth under the mon as a nobori is written.
 - The rules at 44 words; "round a pillar touching none" and "or rub" rewritten.
 - Japan's next quake comes three seconds after a round (was seven).
+
+## Round 3 (wave two), December 30, 2026
+
+Verdict: ship as is; only polish left. The collapse is still the best moment; untouched and played read
+apart; every round-2 point is fixed. The weakest thing: left alone, the red pointer wandering up the scale
+reads for a moment as a live score.
+
+Fixed after it:
+- Japan's quake playing now is pointed at by a still, hollow black pointer at its notch, no longer a red
+  one climbing; red is left to the players.
+- The years stand clear of the players' marks (out past the seal, on a red leader), and years that would
+  touch (1944 and 1891) stand further apart.
+- The banner sways with the ground but eases to a stop before the frame's right edge.
+- The rules at 43 words: the first line shortened, "The rules are above." kept.
+
+Done after round 3: the last round, the critic's verdict was ship, and what it named was polish, now done.
