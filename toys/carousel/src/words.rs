@@ -14,10 +14,9 @@ pub const RULES: [&str; 4] = [
 
 pub fn rules() -> info::Rules {
     info::Rules::lines(&[
-        "Orcas in Kaldfjorden, by Tromsø. How do you catch one herring in a crowd?",
-        "Make the crowd tighter: circle it, flash a white belly, blow bubbles, then slap the ball with your tail.",
+        "Orcas in Kaldfjorden, by Tromsø, herd herring into a ball: circling, flashing white bellies, blowing bubbles, then slapping it.",
         "The rules are above: which one, switched off, lets the ball go?",
-        "Drag to circle. Tap to flash; tap the ball to slap. A friend's orca is drawn its own way.",
+        "Drag to circle. Tap to flash; tap the ball to slap. Each friend's orca is inked its own way.",
     ])
 }
 

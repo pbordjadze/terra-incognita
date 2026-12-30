@@ -52,6 +52,8 @@ struct Heard {
     gulls: u32,
     boil: f64,
     calls: u32,
+    /// each orca's coming or going already heard blowing
+    blew: [bool; ORCAS],
 }
 
 pub struct Carousel {
@@ -74,6 +76,9 @@ pub struct Carousel {
     size: [u32; 2],
     ppp: f64,
     still: bool,
+    /// this phone has left its room: its orca dives with the friends' (as it does on theirs), and comes up
+    /// again alone once it is gone
+    away: bool,
 }
 
 impl Carousel {
@@ -128,17 +133,30 @@ impl Carousel {
         net::seats(&ctx.together, me, &mut self.seats);
         self.net.me = me;
         if me != self.me {
-            // my orca keeps swimming where it was, under its new seat's figure
+            // a new seat (joining a room, or a reconnect): my orca comes up again where it was, under its
+            // new seat's figure, and blows; so do the friends already in the water here, as they do on
+            // their phones when I come
             let mut o = self.sea.orcas[self.me];
             o.on = true;
+            o.here = 0.02;
             self.sea.orcas[me] = o;
+            for (i, f) in self.sea.orcas[..RING].iter_mut().enumerate() {
+                if i != me && f.on {
+                    f.here = f.here.min(0.02);
+                }
+            }
             self.me = me;
+        }
+        if self.away {
+            let o = self.sea.orcas[me];
+            if ctx.together.with_friends() || (!o.on && o.here <= 0.0) {
+                self.away = false;
+            } else {
+                self.seats.retain(|&s| s as usize != me);
+            }
         }
         let now = self.now();
         self.sea.seat(&self.seats, now);
-        if self.sea.orcas[me].here < 1.0 && !ctx.together.with_friends() {
-            self.sea.orcas[me].here = 1.0;
-        }
     }
 
     /// One orca's flash and slap, heard once each.
@@ -178,6 +196,20 @@ impl Carousel {
             }
         }
         self.heard.slap[i] = self.heard.slap[i].max(o.slap);
+        // a blow as it comes up to arrive or to leave
+        match look::since(o.on, o.here).and_then(|t| look::way(o.on, t, 0.0).blow) {
+            Some(age) if age >= 0.0 && !self.heard.blew[i] => {
+                self.heard.blew[i] = true;
+                let vel = if i < RING { 0.55 } else { 0.35 };
+                self.sound.hit(Hit::Splash { vel, pan });
+                self.sound.hit(Hit::Bubbles {
+                    vel: vel * 0.6,
+                    pan,
+                });
+            }
+            None => self.heard.blew[i] = false,
+            _ => {}
+        }
     }
 
     /// What the sound and the hand hear of this frame: calls, slaps, fish eaten, gulls, comings and goings.
@@ -242,6 +274,17 @@ impl Carousel {
                     pan: -0.3,
                 });
             }
+            Seen::Parted => {
+                self.away = true;
+                let me = self.me as u8;
+                self.sound.hit(Hit::Call {
+                    who: me,
+                    pitch: sound::call(me, 1, false),
+                    dur: 1.1,
+                    vel: 0.32,
+                    pan: 0.0,
+                });
+            }
             _ => {}
         }
     }
@@ -272,23 +315,26 @@ impl Carousel {
             if person {
                 self.marks(i, p.at, p.len, now);
             }
+            if let Some((hole, age)) = p.blow {
+                self.pieces
+                    .blow(&self.cam, hole, age, i as u32 * 2 + o.on as u32 + 1);
+            }
         }
-        self.pieces.deep(&self.cam, &self.sea, now);
         self.pieces.school(&self.cam, &self.sea, now);
         self.pieces.stunned(&self.cam, &self.sea, now);
         self.pieces.gulls(&self.cam, &self.sea, now);
         // the boil's spray over the ball
         let boil = self.sea.boiling(now);
         if boil > 0.0 {
-            for j in 0..3u32 {
-                let k = (now * 1.6 + j as f64 * 0.33).floor();
+            for j in 0..6u32 {
+                let k = (now * 1.6 + j as f64 * 0.17).floor();
                 let r = self.sea.radius();
                 let h = school::hash(k as u32 * 3 + j);
                 self.pieces.spray(
                     &self.cam,
                     (h - 0.5) * r * 1.8,
                     (school::hash(k as u32 * 3 + j + 9) - 0.5) * r,
-                    now * 1.6 + j as f64 * 0.33 - k,
+                    now * 1.6 + j as f64 * 0.17 - k,
                     k as u32 * 3 + j,
                     boil,
                 );
@@ -368,6 +414,7 @@ impl Toy for Carousel {
             size,
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
+            away: false,
         })
     }
 

@@ -1,8 +1,9 @@
 //! The small drawn pieces: the herring of the ball, the ones spilling through its gap, the stunned ones
-//! spinning down until they are eaten, the ones the boil throws out of the water, and the fjord's wintering
-//! school far below; the bubbles the orcas blow; the gulls on the water (one for every few fish eaten: the
-//! round's count, kept in the scene); spray where a tail hits the surface; and the marks of what someone
-//! just did: strokes round a flash, a star where a tail struck, filled the striker's way.
+//! spinning down until they are eaten, and the ones the boil throws out of the water; the bubbles the orcas
+//! blow, and their blows as they come up and go; the gulls on the water (one for every few fish eaten: the
+//! round's count, kept in the scene) and the flock over the boil; spray where a tail hits the surface; and
+//! the marks of what someone just did: strokes round a flash, a star where a tail struck, filled the
+//! striker's way.
 //!
 //! Every piece is a function of the shared world and the shared clock (`Sea`, the keeper's), never of this
 //! phone's own randomness, so two phones in one room show the same fish in the same places.
@@ -30,6 +31,7 @@ pub const SPRAY: f32 = 3.0;
 pub const RAYS: f32 = 4.0;
 pub const FLYING: f32 = 5.0;
 pub const STAR: f32 = 6.0;
+pub const BLOW: f32 = 7.0;
 
 /// The most pieces a frame draws.
 pub const MOST: usize = 1400;
@@ -149,13 +151,15 @@ impl Pieces {
                 fade = 1.0 - ph * ph;
             }
             // the boil throws some out of the water
-            if boil > 0.0 && i % 4 == 0 {
-                let ph = (now / 0.9 + h1).fract();
+            if boil > 0.0 && i % 2 == 0 && h3 > 0.3 {
+                // thrown up and out over the ball's edge, falling back in an arc
+                let ph = (now / (0.8 + 0.5 * h2) + h1).fract();
                 let jump = (ph * std::f64::consts::PI).sin();
-                if jump > 0.0 && h3 > 0.5 {
-                    p[1] = jump * 2.6 * boil - 0.1;
-                    dir = [az.cos() * 0.4, 1.0 - 2.0 * ph, az.sin() * 0.4];
-                }
+                let throw = (0.6 + 1.6 * h2) * ph * boil;
+                p[0] += az.cos() * throw;
+                p[2] += az.sin() * throw;
+                p[1] = jump * (2.0 + 3.5 * h2) * boil - 0.1;
+                dir = [az.cos() * 0.5, 1.0 - 2.0 * ph, az.sin() * 0.5];
             }
             self.fish(cam, p, dir, (now * 3.0 + h2 * 9.0).sin() * 0.6, fade);
         }
@@ -240,35 +244,53 @@ impl Pieces {
         );
     }
 
-    /// The fjord's wintering school, below the ball in the lower part of the picture: herring in slow
-    /// level streams, the rest of the millions the ball was cut from.
-    pub fn deep(&mut self, cam: &Cam, s: &Sea, now: f64) {
-        let below = s.depth(now) - s.half_height() - 5.0;
-        let top = cam.depth_at(0.6).min(below);
-        let bot = cam.depth_at(0.97);
-        let span = (top - bot).max(2.0);
-        let half = cam.w * 0.5 / cam.k + 4.0;
-        for i in 0..420u32 {
-            let h1 = hash(i * 5 + 900);
-            let h2 = hash(i * 5 + 901);
-            let h3 = hash(i * 5 + 902);
-            // streams: each fish's row, the rows going opposite ways
-            let row = (h2 * 9.0).floor();
-            let dir = if (row as u32).is_multiple_of(2) {
-                1.0
-            } else {
-                -1.0
-            };
-            let x =
-                ((h1 * 2.0 * half + dir * now * (0.7 + 0.3 * h3)).rem_euclid(2.0 * half)) - half;
-            let y = top - (row + 0.3 + 0.5 * h3) / 9.0 * span + 0.25 * (now * 0.7 + h1 * 9.0).sin();
-            let z = (h3 - 0.5) * 6.0;
-            self.fish(
-                cam,
-                [x, y, z],
-                [dir, 0.0, 0.05 * dir],
-                (now + h1 * 7.0).sin() * 0.4,
-                1.0,
+    /// An orca's blow as it comes up to breathe: a bushy column of spray from its blowhole, rising
+    /// about four metres, spreading at the top and falling back, drawn drop by drop with the pen.
+    pub fn blow(&mut self, cam: &Cam, hole: [f64; 3], age: f64, seed: u32) {
+        if !(0.0..2.4).contains(&age) {
+            return;
+        }
+        for j in 0..60u32 {
+            let h = hash(seed.wrapping_mul(131).wrapping_add(j));
+            let h2 = hash(seed.wrapping_mul(173).wrapping_add(j * 3 + 1));
+            let h3 = hash(seed.wrapping_mul(199).wrapping_add(j * 5 + 2));
+            // each drop leaves the hole a little after the first, fast, and spreads as it slows
+            let t = age - 0.5 * h;
+            if t < 0.0 {
+                continue;
+            }
+            let v = 7.0 + 3.0 * h2;
+            let y = v * t - 4.9 * t * t;
+            if y < 0.0 {
+                continue;
+            }
+            let out = 0.9 + 1.6 * h3;
+            let ang = h3 * 977.0;
+            let spread = out * t * (0.3 + 0.7 * (t / 0.9).min(1.0));
+            let p = [
+                hole[0] + spread * ang.cos(),
+                hole[1] + y,
+                hole[2] + spread * ang.sin(),
+            ];
+            let (px, sk, depth) = cam.screen(p);
+            // each drop a short stroke along its flight: up the column, curling over at the top
+            let vy = v - 9.8 * t;
+            let vx = out * ang.cos();
+            let len = (0.12 + 0.05 * (vx * vx + vy * vy).sqrt()) * sk;
+            let fade = (1.0 - (age - 1.6).max(0.0) / 0.8) as f32;
+            self.push(
+                Sprite {
+                    at: [
+                        px[0] as f32,
+                        px[1] as f32,
+                        len as f32,
+                        (0.05 * sk).max(0.6) as f32,
+                    ],
+                    k: [(-vy).atan2(vx) as f32, BLOW, depth as f32, 0.0],
+                    col: [0.0, 0.0, 0.0, fade],
+                    x: [0.0, fade, 0.0, p[1] as f32],
+                },
+                true,
             );
         }
     }
@@ -365,22 +387,30 @@ impl Pieces {
         }
         let boil = s.boiling(now);
         if boil > 0.0 {
-            for g in 0..7u32 {
+            // they come down out of the dark as it starts and leave as it sinks; a few drop to the water
+            for g in 0..18u32 {
                 let h = hash(g + 500);
-                let a = now * (0.6 + 0.3 * h) + h * TAU;
+                let h2 = hash(g + 530);
+                let a = now * (0.5 + 0.4 * h) * if g % 2 == 0 { 1.0 } else { -1.0 } + h * TAU;
+                let dip = ((now * (0.4 + 0.3 * h2) + h).fract() * std::f64::consts::PI).sin();
+                let low = if g % 3 == 0 { 3.0 * dip.powi(6) } else { 0.0 };
                 let p = [
-                    6.0 * a.cos(),
-                    2.5 + 4.0 * h + 1.5 * (now * 1.3 + h * 5.0).sin() + (1.0 - boil) * 12.0,
-                    3.0 + 5.0 * a.sin(),
+                    (4.0 + 5.0 * h2) * a.cos(),
+                    1.5 + 5.0 * h + 1.2 * (now * 1.3 + h * 5.0).sin() - low + (1.0 - boil) * 14.0,
+                    2.0 + (3.0 + 4.0 * h2) * a.sin(),
                 ];
-                self.gull(cam, p, now * 7.0 + g as f64, true, g);
+                self.gull_sized(cam, p, now * (6.0 + 3.0 * h) + g as f64, true, g, 1.3);
             }
         }
     }
 
     fn gull(&mut self, cam: &Cam, p: [f64; 3], wing: f64, flying: bool, seed: u32) {
+        self.gull_sized(cam, p, wing, flying, seed, 0.8);
+    }
+
+    fn gull_sized(&mut self, cam: &Cam, p: [f64; 3], wing: f64, flying: bool, seed: u32, m: f64) {
         let (px, sk, depth) = cam.screen(p);
-        let size = 0.8 * sk;
+        let size = m * sk;
         let face = if hash(seed + 71) > 0.5 { 1.0 } else { -1.0 };
         self.push(
             Sprite {

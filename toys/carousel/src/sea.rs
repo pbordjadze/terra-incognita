@@ -36,7 +36,11 @@ pub const FLASH_FOR: f64 = 1.6;
 pub const SLAP_FOR: f64 = 1.1;
 /// The boil: the ball at its tightest, hard against the surface.
 pub const BOIL_AT: f64 = 0.9;
-pub const BOIL_FOR: f64 = 6.0;
+/// It holds a little over five seconds, then sinks back over the last `BOIL_EASE`.
+pub const BOIL_FOR: f64 = 9.0;
+pub const BOIL_EASE: f64 = 3.0;
+/// How quickly an orca's `here` follows it coming and going (s): `look::way` times its blow and dive by it.
+pub const HERE_TAU: f64 = 1.1;
 /// Slaps remembered (their stunned fish are still drifting): a ring, so it never grows.
 pub const SLAPS: usize = 12;
 /// How many fish the round's gulls stand for, each.
@@ -239,7 +243,7 @@ impl Sea {
         if !(0.0..BOIL_FOR).contains(&age) {
             return 0.0;
         }
-        smooth(age / 0.6) * smooth((BOIL_FOR - age) / 1.2)
+        smooth(age / 0.6) * smooth((BOIL_FOR - age) / BOIL_EASE)
     }
 
     /// The round's gulls on the water now (a gull for every few fish eaten).
@@ -299,7 +303,7 @@ impl Sea {
         let dt = dt.clamp(0.0, 0.25);
         for (i, o) in self.orcas.iter_mut().enumerate() {
             let goal = if o.on { 1.0 } else { 0.0 };
-            o.here += (goal - o.here) * (1.0 - (-dt / 1.1).exp());
+            o.here += (goal - o.here) * (1.0 - (-dt / HERE_TAU).exp());
             if (o.here - goal).abs() < 0.002 {
                 o.here = goal;
             }
@@ -348,7 +352,7 @@ impl Sea {
         let dt = dt.clamp(0.0, 0.25);
         for o in &mut self.orcas {
             let goal = if o.on { 1.0 } else { 0.0 };
-            o.here += (goal - o.here) * (1.0 - (-dt / 1.1).exp());
+            o.here += (goal - o.here) * (1.0 - (-dt / HERE_TAU).exp());
             if (o.here - goal).abs() < 0.002 {
                 o.here = goal;
             }
@@ -358,44 +362,44 @@ impl Sea {
         self.rounds(now);
     }
 
+    /// How far orca `i` is from the middle of its gap in the ring (radians, + ahead): the half difference
+    /// of the nearest ahead and the nearest behind, of all the others in the ring.
+    pub fn off_centre(&self, i: usize) -> f64 {
+        let me = self.orcas[i].a;
+        let (mut ahead, mut behind) = (TAU, TAU);
+        for (j, o) in self.orcas.iter().enumerate() {
+            if j == i || !o.on {
+                continue;
+            }
+            let d = wrap(o.a - me);
+            if d.abs() < 1e-6 {
+                continue;
+            }
+            if d > 0.0 {
+                ahead = ahead.min(d);
+            } else {
+                behind = behind.min(-d);
+            }
+        }
+        if ahead >= TAU {
+            ahead = PI;
+        }
+        if behind >= TAU {
+            behind = PI;
+        }
+        (ahead - behind) * 0.5
+    }
+
     /// The pod's own orcas: each swims to the middle of the gap it is in, round the ball, close in, and
     /// flashes and slaps on its own time.
     fn pod(&mut self, now: f64, dt: f64) {
         let ring = self.ring_r();
-        let mut angles = [0.0; ORCAS];
-        let mut n = 0;
-        for i in 0..ORCAS {
-            if self.orcas[i].on {
-                angles[n] = self.orcas[i].a;
-                n += 1;
-            }
-        }
         for k in 0..POD {
             let i = RING + k;
             if !self.orcas[i].on && self.orcas[i].here <= 0.0 {
                 continue;
             }
-            let me = self.orcas[i].a;
-            // the nearest ahead and behind, of all the others in the ring
-            let (mut ahead, mut behind) = (TAU, TAU);
-            for &b in &angles[..n] {
-                let d = wrap(b - me);
-                if d.abs() < 1e-6 {
-                    continue;
-                }
-                if d > 0.0 {
-                    ahead = ahead.min(d);
-                } else {
-                    behind = behind.min(-d);
-                }
-            }
-            if ahead >= TAU {
-                ahead = PI;
-            }
-            if behind >= TAU {
-                behind = PI;
-            }
-            let centre = (ahead - behind) * 0.5;
+            let centre = self.off_centre(i);
             let o = &mut self.orcas[i];
             let circling = self.on[CIRCLE] && o.on;
             let base = if circling { 3.4 / o.r.max(3.0) } else { 0.0 };
@@ -500,8 +504,12 @@ impl Sea {
         if !self.on[SLAP] {
             dd -= 0.05 * lunge;
         }
-        if self.boiling(now) > 0.0 {
+        let after = now - self.boil - BOIL_FOR + BOIL_EASE;
+        if self.boiling(now) > 0.0 && after < 0.0 {
             dd = dd.max(0.0);
+        } else if herding && (0.0..BOIL_EASE + 4.0).contains(&after) {
+            // the boil spent: the ball slackens and sinks back a little, slowly, before the ring takes it up
+            dd -= 0.035;
         }
         self.dense = (self.dense + dd * dt).clamp(0.0, 1.0);
         if herding {
@@ -612,9 +620,12 @@ impl Sea {
     /// Steer the orca this phone swims: toward the finger if it holds one, else round the ring.
     pub fn swim(&mut self, i: usize, steer: Steer, dt: f64, now: f64) {
         let ring = self.ring_r();
-        let Some(o) = self.orcas.get_mut(i) else {
+        if i >= ORCAS {
             return;
-        };
+        }
+        // left to itself it keeps to the middle of its gap, so no two orcas swim one on the other
+        let centre = self.off_centre(i);
+        let o = &mut self.orcas[i];
         let dt = dt.clamp(0.0, 0.25);
         let (w_goal, r_goal) = match steer.to {
             Some((a, r)) => {
@@ -625,7 +636,7 @@ impl Sea {
                     r.clamp(ring - 2.0, ring + 14.0),
                 )
             }
-            None => (3.4 / o.r.max(3.0), ring),
+            None => (3.4 / o.r.max(3.0) + (0.6 * centre).clamp(-0.25, 0.35), ring),
         };
         o.w += (w_goal - o.w) * (1.0 - (-dt / 0.45).exp());
         o.a = wrap(o.a + o.w * dt);

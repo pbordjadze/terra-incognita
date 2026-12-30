@@ -167,13 +167,14 @@ fn make(gpu: &Gpu, bgl: &wgpu::BindGroupLayout) -> Pipes {
             (false, C::Always),
             None,
         ),
+        // laid over, so the pen's edge is drawn across a pixel and the sea shows between lines
         puppet: pipe(
             "carousel orcas",
             &puppet,
             "fs_main",
             &fig,
             (true, C::Less),
-            None,
+            Some(Gpu::over()),
         ),
         opaque: pipe(
             "carousel pieces",

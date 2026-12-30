@@ -48,30 +48,23 @@ impl Cam {
         }
     }
 
-    /// Frame the ball: the ring across most of the width, the ball's centre just above the middle, the
-    /// waterline never lower than a quarter of the way down; eased, so the camera moves as a hand would
-    /// move it on the stand. `ease` 1 sets it at once.
+    /// Frame the ball: the ring across the width, the ball's centre in the middle of the picture, the
+    /// waterline kept between a fifth and two fifths of the way down, so the sky and the peaks stay over it and
+    /// the deep below is only a band; eased, so the camera moves as a hand would move it on the stand.
+    /// `ease` 1 sets it at once.
     pub fn follow(&mut self, ring: f64, ball_y: f64, boil: f64, ease: f64) {
-        let span = (2.0 * ring + 3.0).max(13.0);
-        let k_goal = (self.w / span).min(self.h / 30.0).max(1e-3) * (1.0 + 0.25 * boil);
+        // the ring's two sides just off the edges: the ball and the orcas passing in front fill the middle
+        let span = (2.0 * ring - 1.0).max(9.0);
+        let k_goal = (self.w / span).min(self.h / 24.0).max(1e-3) * (1.0 + 0.2 * boil);
         let e = ease.clamp(0.0, 1.0);
         self.k += (k_goal - self.k) * e;
-        // the ball's centre seen at 46% down; then no more than this much water above it
-        let (s, c) = TILT.sin_cos();
-        let ball_v = ball_y * c;
-        let sb = LENS / (LENS - ball_y * s).max(1.0);
-        let yc_ball = ball_v - (0.5 - 0.44) * self.h / (self.k * sb);
+        // the ball's centre seen half way down (the screen's centre is where perspective leaves it)
+        let yc_ball = ball_y * TILT.cos();
         // the waterline as the background draws it: on the sheet, at the ring's distance
-        let near = Cam::view_of([0.0, 0.0, NEAR]);
-        let yc_surface = near[1] - (0.5 - 0.36) * self.h / self.k;
-        let goal = yc_ball.min(yc_surface);
+        let near = Cam::view_of([0.0, 0.0, NEAR])[1];
+        let frac = 0.5 - (near - yc_ball) * self.k / self.h;
+        let goal = near - (0.5 - frac.clamp(0.22, 0.4)) * self.h / self.k;
         self.yc += (goal - self.yc) * e;
-    }
-
-    /// The depth (m) seen at `frac` of the way down the screen, in the plane through the ball's centre.
-    pub fn depth_at(&self, frac: f64) -> f64 {
-        let up = self.yc - (frac * self.h - self.cy) / self.k;
-        up / TILT.cos()
     }
 
     /// A world point (x across, y up, z away) in view coordinates (across, up, into).
@@ -129,7 +122,61 @@ pub struct Pose {
     pub bend: f64,
     pub fluke: f64,
     pub flash: f64,
+    /// how much of it the pen has drawn (1 whole .. 0 gone into the deep)
     pub here: f64,
+    /// its blow, if it is blowing: the blowhole (world) and the blow's age (s)
+    pub blow: Option<([f64; 3], f64)>,
+}
+
+/// Seconds since an orca began to arrive (from its `here` rising to 1, as every phone runs it) or to
+/// leave (from `here` falling to 0); `None` once it is wholly here or gone.
+pub fn since(on: bool, here: f64) -> Option<f64> {
+    let k = if on { 1.0 - here } else { here };
+    (k > 0.0021 && k < 0.999).then(|| -sea::HERE_TAU * k.max(1e-6).ln())
+}
+
+/// An arrival or a leaving, as drawn: where the orca is (world height and how far out of its place in
+/// the ring), its pitch (nose down, radians), how much of it is drawn, and its blow's age (s) if it blows.
+#[derive(Clone, Copy, Debug)]
+pub struct Way {
+    pub y: f64,
+    pub out: f64,
+    pub pitch: f64,
+    pub drawn: f64,
+    pub blow: Option<f64>,
+}
+
+/// An arrival: up from the deep outside the ring to blow at the surface, its fin out of the water, then
+/// down and in to its place. A leaving: up to the surface to blow, then a dive, the flukes thrown up out
+/// of the water, and down into the deep until the pen leaves it. `place` is its height in the ring.
+pub fn way(on: bool, t: f64, place: f64) -> Way {
+    let sm = sea::smooth;
+    // the back awash at the surface: the fin and the blowhole out of the water
+    const AWASH: f64 = -0.9;
+    if on {
+        let rise = sm(t / 0.8);
+        let down = sm((t - 2.0) / 1.8);
+        let y = (-12.0 + (12.0 + AWASH) * rise) * (1.0 - down) + place * down;
+        Way {
+            y,
+            out: 5.0 * (1.0 - down),
+            pitch: -0.5 * (1.0 - rise) + 0.35 * (down * std::f64::consts::PI).sin(),
+            drawn: sm(t / 0.5),
+            blow: Some(t - 0.6),
+        }
+    } else {
+        let rise = sm(t / 1.0);
+        let dive = sm((t - 1.6) / 1.2);
+        let sink = sm((t - 2.6) / 2.4);
+        let y = place * (1.0 - rise) + AWASH * rise - 16.0 * sink;
+        Way {
+            y,
+            out: 2.0 * rise,
+            pitch: 1.25 * dive,
+            drawn: 1.0 - sm((t - 3.4) / 1.6),
+            blow: Some(t - 0.9),
+        }
+    }
 }
 
 /// Each orca's length and fin (0 a bull's tall straight fin, 1 a cow's curved one, 2 a nicked one, 3 a
@@ -147,8 +194,8 @@ pub fn build(slot: usize) -> (f64, f64) {
 }
 
 /// How an orca's black is filled, by slot (the same on every phone): the first seat's solid ink, the
-/// second's cross-hatched, the third's stippled, the fourth's ruled on the slant; the pod's own solid
-/// but printed pale, as if laid in with the background's pass (`common.wgsl`'s `fill`).
+/// second's cross-hatched, the third's stippled, the fourth's ruled on the slant; the pod's own ruled
+/// lengthwise, more open (`common.wgsl`'s `fill`).
 pub fn fill_of(slot: usize) -> f32 {
     if slot < RING {
         slot as f32
@@ -213,9 +260,13 @@ pub fn pose(sea: &Sea, slot: usize, now: f64, belly: bool) -> Pose {
         0.0
     };
     let r = o.r - (o.r - ball - 1.2).max(0.0) * 0.55 * lunge;
-    let gone = 1.0 - o.here;
-    let r = r + gone * 10.0;
-    let at = [r * o.a.cos(), yb + o.y - gone * 18.0, r * o.a.sin()];
+    let place = yb + o.y;
+    let w = since(o.on, o.here).map(|t| way(o.on, t, place));
+    let (y, out, pitch, drawn) =
+        w.map_or((place, 0.0, 0.0, 1.0), |w| (w.y, w.out, w.pitch, w.drawn));
+    let blow_age = w.and_then(|w| w.blow).filter(|a| (0.0..2.4).contains(a));
+    let r = r + out;
+    let at = [r * o.a.cos(), y, r * o.a.sin()];
     let dir = if o.w >= 0.0 { 1.0 } else { -1.0 };
     // along the ring, turned a little in toward the ball as it lunges
     let tangent = [-o.a.sin() * dir, 0.0, o.a.cos() * dir];
@@ -223,11 +274,29 @@ pub fn pose(sea: &Sea, slot: usize, now: f64, belly: bool) -> Pose {
     let lean = 0.5 * lunge;
     // turned to the camera, as a cartoonist draws a figure: never quite end on
     let side = if tangent[0] >= 0.0 { 1.0 } else { -1.0 };
-    let mut f = norm([
+    let level = norm([
         tangent[0] + inward[0] * lean + 0.55 * side,
-        -0.5 * gone,
+        0.0,
         tangent[2] + inward[2] * lean,
     ]);
+    // diving away, it turns its back on the camera, so its flukes are seen broad as they go up
+    let away = if o.on {
+        0.0
+    } else {
+        (pitch / 1.25).clamp(0.0, 1.0)
+    };
+    let level = norm([
+        level[0] * (1.0 - away),
+        0.0,
+        level[2] * (1.0 - away) + 2.0 * away,
+    ]);
+    let (ps, pc) = pitch.sin_cos();
+    let mut f = [level[0] * pc, -ps, level[2] * pc];
+    // the blowhole, a little behind the head, where the back meets the air
+    let blow = blow_age.map(|age| {
+        let k = 0.3 * len;
+        ([at[0] + level[0] * k, 0.0, at[2] + level[2] * k], age)
+    });
     // porpoising a little as it goes
     f = norm([f[0], f[1] + 0.06 * (now * 0.8 + slot as f64).sin(), f[2]]);
     let mut up = norm(cross(cross(f, [0.0, 1.0, 0.0]), f));
@@ -256,6 +325,7 @@ pub fn pose(sea: &Sea, slot: usize, now: f64, belly: bool) -> Pose {
         bend: dir * (len / o.r.max(len)) * 0.32,
         fluke,
         flash: flash.max(slap_roll * 0.4),
-        here: o.here,
+        here: drawn,
+        blow,
     }
 }

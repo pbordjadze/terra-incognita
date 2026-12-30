@@ -26,8 +26,8 @@ In the toy: the ball tightens while orcas circle close all round it, flash and b
 through its widest gap (`sea.rs`); a tight ball rises to the surface; a slap at a tight ball stuns up to 15
 herring, which are eaten one by one. Ours: the numbers that weigh each part, the depths, the round's length,
 the boil (the ball at its tightest, hard under the surface, herring thrown out of the water, gulls coming
-down), the gulls as the round's count (one for every twelve fish), the pod's own beat, the wintering school
-drawn below the ball, the orcas drawn a third larger than life. The 1993 observations were made in northern
+down), the gulls as the round's count (one for every twelve fish), the pod's own beat, the deep below the ball
+ruled dark, an arriving orca's blow and a leaving one's fluke-up dive, the orcas drawn a third larger than life. The 1993 observations were made in northern
 Norway; that the whales did this in Kaldfjorden is the next part's, not theirs.
 
 ## The place
@@ -63,8 +63,8 @@ black inked and their white left as paper; the frames are photographed at 18 a s
 and white, with the print's grain, flicker, weave, dust and the odd scratch. Each orca is carved as a solid so
 it turns truly round the ball, then drawn as a pen would draw it: its outline, its patches' borders, a little
 hatching where it turns from the light. Ours: the hatching itself (we have not seen how *Kapten Grogg skall
-fiska* draws its water), the four ways of filling an orca's black (solid, cross-hatched, stippled, ruled), the
-pod's orcas printed pale as if laid in with the background's pass, the gleam strokes and the jagged star
+fiska* draws its water), the four ways of filling an orca's black (solid, cross-hatched, stippled, ruled on the
+slant), the pod's orcas ruled lengthwise, only ink and paper with no grey wash, the gleam strokes and the jagged star
 (cartoon marks of the period in general, not shown to be Bergdahl's), the camera following the ball (his
 stand's camera is not described).
 

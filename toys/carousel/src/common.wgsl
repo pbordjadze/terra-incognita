@@ -62,35 +62,35 @@ fn tone_hatch(px: vec2<f32>, tone: f32, gap: f32, seed: f32) -> f32 {
 }
 
 // How each person's orca has its black filled (the same on every phone, by seat), and the pod's own:
-// 0 solid ink, 1 cross-hatched, 2 stippled, 3 ruled on the slant, 4 (the pod) solid, printed pale.
+// 0 solid ink, 1 cross-hatched, 2 stippled, 3 ruled on the slant, 4 (the pod) ruled lengthwise, open.
 fn fill(kind: f32, px: vec2<f32>, seed: f32) -> f32 {
   let g = 3.6 * pt();
   if (kind < 0.5) {
     // brushed solid, the dry brush leaving a hair of paper now and then
     let streak = vnoise(vec2<f32>(px.x * 0.05, px.y * 0.6) + seed);
-    return 1.0 - 0.25 * step(0.86, streak);
+    return 1.0 - step(0.9, streak);
   }
   if (kind < 1.5) {
-    let a = hatch(px, 0.78, g, 0.85, seed);
-    let b = hatch(px, -0.78, g, 0.85, seed + 2.0);
+    let a = hatch(px, 0.78, g, 0.9, seed);
+    let b = hatch(px, -0.78, g, 0.9, seed + 2.0);
     return max(a, b);
   }
   if (kind < 2.5) {
     // stipple: dots of the pen's point, close set
-    let c = floor(px / (g * 0.8));
+    let cs = g * 0.75;
+    let c = floor(px / cs);
     let o = vec2<f32>(hash21(c + seed), hash21(c * 1.3 + seed + 4.0)) - 0.5;
-    let q = (fract(px / (g * 0.8)) - 0.5 - o * 0.5) * g * 0.8;
-    return 1.0 - smoothstep(0.55 * pt(), 0.55 * pt() + 0.8, length(q));
+    let q = (fract(px / cs) - 0.5 - o * 0.3) * cs;
+    let rad = cs * (0.3 + 0.1 * hash21(c + 7.0));
+    return 1.0 - smoothstep(rad - 0.5, rad + 0.5, length(q));
   }
   if (kind < 3.5) {
-    return hatch(px, 0.5, g * 0.85, 1.0, seed);
+    return hatch(px, 1.0, g * 0.8, 1.0, seed);
   }
-  // the pod's own: solid, but printed pale (see `orca.wgsl`)
-  return 1.0;
+  // the pod's own: ruled along the body, finer and more open
+  return hatch(px, 0.0, g * 0.9, 0.75, seed);
 }
 
-// A thing deep in the water is drawn lighter, as a pen draws distance.
-fn deep_light(y: f32) -> f32 { return mix(1.0, 0.45, smoothstep(4.0, 30.0, -y)); }
 
 fn inked(c: f32) -> vec3<f32> { return mix(PAPER, INK, clamp(c, 0.0, 1.0)); }
 

@@ -102,6 +102,8 @@ pub enum Seen {
     Slap(usize),
     Came(usize),
     Went(usize),
+    /// this phone left its room
+    Parted,
     Struck(Struck),
 }
 
@@ -230,6 +232,7 @@ impl Net {
                 News::Went(s) if (s as usize) < RING => self.seen.push(Seen::Went(s as usize)),
                 News::Joined(_) => self.adopted = line.keeper(),
                 News::Parted => {
+                    self.seen.push(Seen::Parted);
                     // alone again: my clock is the shared one from here, the world goes on as it was
                     let now = self.now(t);
                     self.offset = 0.0;

@@ -77,7 +77,7 @@ fn ball_mass(px: vec2<f32>, seed: f32) -> f32 {
   let th = atan2(q.y, q.x) - u.t * (0.12 + 0.25 * u.ball.x);
   let arc = vec2<f32>(th * b.z * 0.9, r * b.z);
   let tone = (0.22 + 0.5 * u.ball.x) * (1.0 - 0.6 * smoothstep(0.7, 1.0, r / edge));
-  return hatch(arc, 0.0, 2.6 * pt(), tone, seed) * deep_light(u.ball.z);
+  return hatch(arc, 0.0, 2.6 * pt(), tone, seed);
 }
 
 struct FO { @location(0) c: vec4<f32> };
@@ -109,8 +109,9 @@ struct FO { @location(0) c: vec4<f32> };
     let pk = peaks(x, h, sp);
     ink = mix(ink, pk.x, pk.y);
     if (pk.y < 0.5) { ink = max(ink, pk.x); }
-    // the shore's dark foot and its few lit windows
-    let foot = 1.0 - smoothstep(0.25, 0.8, h);
+    // the shore's foot, a band inked solid with a pen's edge, and its few lit windows left as paper
+    let aa = 0.8 / u.k;
+    let foot = 1.0 - smoothstep(0.62 - aa, 0.62 + aa, h + 0.08 * sin(x * 1.3));
     ink = max(ink, foot);
     let wc = floor(x / 1.9);
     let wx = (wc + 0.3 + 0.4 * hash21(vec2<f32>(wc, 3.0))) * 1.9;
@@ -124,9 +125,14 @@ struct FO { @location(0) c: vec4<f32> };
   } else {
     // under the water: its height on the cut's face is how deep
     let y = (up - near) / cos(u.tilt);
-    let tone = 0.04 + 0.32 * smoothstep(2.0, 40.0, -y);
-    ink = hatch(sp + vec2<f32>(0.0, 2.0 * sin(sp.x * 0.02)), 0.0, g * 1.4, tone, still);
-    ink = max(ink, hatch(sp, 0.12, g * 1.6, max(tone - 0.25, 0.0) * 2.0, still + 2.0));
+    // the water closes up into the dark below the ball, ruled, then ruled across, until it is near black
+    let floor_y = u.ball.z - u.ball.w * (0.5 + 0.45 * u.ball.x) - 0.5;
+    let dark = smoothstep(0.0, 6.0, floor_y - up / cos(u.tilt));
+    let tone = 0.04 + 0.2 * smoothstep(2.0, 30.0, -y) + 0.75 * dark;
+    ink = hatch(sp + vec2<f32>(0.0, 2.0 * sin(sp.x * 0.02)), 0.0, g * mix(1.4, 0.75, dark), tone, still);
+    ink = max(ink, hatch(sp, 0.12, g * 1.6, max(0.25 * smoothstep(2.0, 30.0, -y) - 0.25, 0.0) * 2.0, still + 2.0));
+    // and deepest, ruled across once more, nearly flat
+    ink = max(ink, hatch(sp, -0.16, g * 1.1, max(dark - 0.55, 0.0) * 2.0, still + 4.0));
     // under the surface, its skin drawn as a few wavy lines
     let sk = (up - near) * u.k;
     let wl = abs(fract((-sk + 3.0 * sin(px.x * 0.05 + u.t * 1.5)) / (4.0 * pt())) - 0.5);

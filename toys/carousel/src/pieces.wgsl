@@ -69,7 +69,7 @@ fn gull(i: VO, flying: bool) -> vec4<f32> {
   if (flying) {
     // a gull on the wing: two curved strokes, black tips
     let flap = i.x.z * 0.5;
-    let wing = abs(p.y + 0.1 - (abs(p.x) * (0.5 + flap) - abs(p.x) * abs(p.x) * 0.6)) - 0.05 * (1.0 - abs(p.x));
+    let wing = abs(p.y + 0.1 - (abs(p.x) * (0.5 + flap) - abs(p.x) * abs(p.x) * 0.6)) - 0.03 * (1.0 - abs(p.x));
     a = step(wing, lw) * step(abs(p.x), 1.0);
     ink = 1.0;
   } else {
@@ -107,6 +107,14 @@ fn laid(ink: f32, a: f32) -> vec4<f32> {
   let r = rp / R;
   let lw = 0.8 * pt();
   let ang = atan2(i.uv.y, i.uv.x);
+  if (kind > 6.5) {
+    // a drop of a blow: a short stroke of the pen along its flight
+    let w = max(i.half.y, 0.5 * pt());
+    let d = length(vec2<f32>(max(abs(i.uv.x) - max(i.half.x - w, 0.0), 0.0), i.uv.y)) - w;
+    let a = (1.0 - smoothstep(-0.5, 0.5, d)) * i.col.a;
+    if (a < 0.01) { discard; }
+    return laid(1.0, a);
+  }
   if (kind < 1.5) {
     // a bubble: a ring of ink, a nick of paper where the light catches it
     let ring = 1.0 - smoothstep(lw * 0.4, lw, abs(rp - R * 0.85));
