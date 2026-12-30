@@ -189,7 +189,7 @@ impl Nyunga {
             for f in 0..3 {
                 self.cells[3 * 16 + m * 3 + f] = self.hand(m, f);
             }
-            // the part's next key: a chalk ring closing on its tip, landing on its pulse
+            // the part's next key: a chalk arrow climbing to its tip, touching it on its pulse
             self.cells[3 * 16 + 8 + m] = match cue {
                 Some((ck, at)) => {
                     let a = scene::key_at(ck);
@@ -477,7 +477,7 @@ impl Toy for Nyunga {
             })
             .collect();
         Some(info::Demo::new(
-            "Two mbira, two parts. Touch a key; follow the chalk ring.",
+            "Two mbira, two parts. Touch a key; follow the chalk arrow.",
             taps,
         ))
     }
@@ -486,7 +486,7 @@ impl Toy for Nyunga {
         Some(info::Rules::lines(&[
             "The nyunga nyunga mbira of Manicaland, Zimbabwe: fifteen steel keys on a board in a gourd, with bottle tops that buzz.",
             "Two play it. The kushaura leads; the kutsinhira answers a pulse behind, in its gaps.",
-            "Touch any key. Play the key as the chalk ring closes on it, and the hands let the part go to you. A friend can take the far one.",
+            "Touch any key. Play the key the chalk arrow points to, as it gets there, and the hands let the part go to you. A friend can take the far one.",
             "The rules are above.",
         ]))
     }

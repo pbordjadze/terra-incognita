@@ -4,7 +4,7 @@
 // hair out of place, as a hand on the set leaves it. `world` is the pixel; the field holds, per key: row 0
 // and 1 each instrument's keys (ring, press, unused, the exposure's phase), row 2 their places (x, width,
 // tip, upper), row 3 the hands' fingers (x, y, press, there), at 6 the tops' rattle, at 7 the hosho, and at
-// 8 and 9 each part's next key for the chalk ring (x, tip, how near its pulse, there).
+// 8 and 9 each part's next key for the chalk arrow (x, tip, how near its pulse, there).
 
 const BRIDGE: f32 = 0.60;
 const BOARD_W: f32 = 0.34;
@@ -323,22 +323,27 @@ fn hosho(c: vec3<f32>, px: vec2<f32>, at: vec2<f32>, unit: f32, e: f32, seed: f3
   return mix(o, s, cover(d, soft));
 }
 
-// The part's next key, for whoever follows it: a ring chalked on the board round the key's tip, as a
-// teacher marks a key, closing onto it as its pulse comes and thickest on the pulse. Pale and cool where
-// a ringing key is lamplit cream: the one says "play this", the other "this rang".
+// The part's next key, for whoever follows it: a chalk arrow on the board below the key's tip, as a teacher
+// marks a key, climbing to touch the tip as its pulse comes and thickest on the pulse. Pale and cool where a
+// ringing key is lamplit cream, and a point, not a ring: it says "play this", the light says "this rang".
+fn chevron(p: vec2<f32>, at: vec2<f32>, s: f32) -> f32 {
+  let a = at + vec2(-s, -s * 0.85);
+  let b = at + vec2(s, -s * 0.85);
+  return min(sd_seg(p, a, at), sd_seg(p, b, at));
+}
 fn chalk(c: vec3<f32>, q: vec2<f32>, cue: vec4<f32>, aa: f32, seed: f32) -> vec3<f32> {
   if (cue.w < 0.5) { return c; }
-  let near = cue.z;
-  let at = vec2(cue.x, cue.y + 0.02);
-  let r = mix(0.095, 0.034, near * near);
-  let wide = mix(0.004, 0.009, near * near * near);
-  let p = q - at;
-  let d = abs(length(p) - r) - wide;
-  if (d > aa * 2.0) { return c; }
+  let near = cue.z * cue.z;
+  let gap = mix(0.06, 0.01, near);
+  let at = vec2(cue.x, cue.y - gap);
+  let p = q;
+  if (abs(p.x - at.x) > 0.06 || p.y > at.y + 0.02 || p.y < at.y - 0.11) { return c; }
+  let wide = mix(0.005, 0.009, near * cue.z);
+  let d1 = chevron(p, at, 0.036) - wide;
+  let d2 = chevron(p, at - vec2(0.0, 0.04), 0.03) - wide * 0.8;
   // chalk: dragged on, broken where the grain of the board skipped it
-  let a = atan2(p.y, p.x);
-  let grit = smoothstep(0.25, 0.6, noise2(vec2(a * 9.0 + seed * 0.01, length(p) * 300.0)));
-  let w = cover(d, aa) * mix(0.45, 1.0, grit) * (0.55 + 0.45 * near);
+  let grit = smoothstep(0.25, 0.6, noise2(vec2(p.x * 260.0 + seed * 0.01, p.y * 90.0)));
+  let w = max(cover(d1, aa), cover(d2, aa) * 0.55) * mix(0.45, 1.0, grit) * (0.6 + 0.4 * cue.z);
   return mix(c, vec3(0.86, 0.9, 0.96), w);
 }
 

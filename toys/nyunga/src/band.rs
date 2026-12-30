@@ -42,7 +42,7 @@ pub struct Player {
     pub mine: [f64; 15],
     /// the hands: how much they are there (0..1)
     pub hands: f64,
-    /// the part's next note and its time, for the chalk ring
+    /// the part's next note and its time, for the chalk arrow
     pub cue: Option<(usize, f64)>,
 }
 

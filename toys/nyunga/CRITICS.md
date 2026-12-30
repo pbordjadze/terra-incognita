@@ -61,3 +61,38 @@ blocks); flashes 0 a second on every plan; play-all 5 plans, 0 failed; playtest:
 17 ms (the check's frame) in sight and in sound; lint passes (the iOS and wasm clippy steps can't run here).
 
 Ready for critic round 2.
+
+## Round 2 (Dec 30, 2026): a fresh critic
+
+**Verdict.** Still handsome; a sounding key now lights whole, so the music can be followed by eye, and the
+hands leaving the board reads as two people playing. Weakest: the next-key cue and a sounding key look alike
+(both a warm glow at the tip), and the hands' notes in the first seconds are much fainter than a finger's.
+Ranked: (1) the next-key cue its own thing, a pulse on the beat plainly not a lit key; (2) the hands' keys lit
+as clearly as a player's; (3) the bottle tops should shiver when a key rings; (4) the centre medallion and the
+two brass knobs still look like buttons with no job; (5) the lower keys' tips melt into the board's dark. Words
+short and clear. Sound -15.5 LUFS, peak -5.6 dB, clean, very even. Couldn't judge feel and latency, a miss,
+whether random taps stay in key. Ship as is: nearly; no until the cue is unlike a sounding key.
+
+**Fixed.**
+1. The cue is a chalk arrow on the board below the next key's tip, pale and cool, broken where the chalk skipped
+   the grain; it climbs to touch the tip as its pulse comes, thickest on the pulse, then moves on. Nothing on the
+   key itself changes for it: a lit key is lamplit cream, the arrow is chalk. (A chalk ring closing on the key
+   came first; in the film it looked like the check's own mark of a finger, also a pale ring, so it became a
+   point.) The words say "follow the chalk arrow" and "play the key the chalk arrow points to, as it gets there".
+2. A key's light in the picture no longer follows its loudness closely: a hand's quiet high line lights nearly
+   as brightly as a finger at the tip (0.5 + 0.55 × the velocity), so the attract loop shows the keys lighting.
+3. Buzzing tops are caught somewhere on their wires each exposure: some flat, some tilted on edge with their
+   shadow parted from them and a brighter glint on the rim, and they jump about twice as far.
+4. The lamp lights the set and a touch on the floor shakes the hosho: they keep their jobs. What made them
+   read as buttons was the row they made, lamp and two knobs in a line; the hosho now lie where they were put
+   down, off that line and not mirror-images, and jump and turn further when shaken.
+5. The lower keys' tips are rubbed bright where thumbs land and take the room's cool light, so they stand off
+   the dark wood.
+- The film shows the attract loop, then a beginner's ten random taps, the part followed on its pulses (with
+  one wrong key: on the mbira a "miss" is another note of the scale, by design), a friend's answer on the far
+  mbira, a knock, a hosho and a finger drawn across the keys, a ring where each finger is down.
+
+**Left.** A miss has no mistake sound, as in round 1: every key is in the scale, and the brief's rule that
+nothing a beginner does sounds ugly wins here. The sound's evenness: the hands play at a steady touch, the
+dynamics are in the parts' velocities (0.5–0.85); a louder first beat of each phrase would be a new arrangement
+decision, left for an ear.
