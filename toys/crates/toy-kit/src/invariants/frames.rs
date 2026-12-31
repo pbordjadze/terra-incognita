@@ -69,6 +69,7 @@ fn value_for(key: &str) -> Value {
         "scale" => json!(1.25),
         "join" => json!("BKTW"),
         "got" => json!(r#"{"you":1,"here":[0,1]}"#),
+        "link" => json!("bottle/~AQID"),
         _ => panic!("a frame sends `{key}`, which this test has no value for: add it to value_for"),
     }
 }
@@ -370,7 +371,8 @@ fn events() -> Vec<Out> {
         | Out::File
         | Out::Visit { .. }
         | Out::Note { .. }
-        | Out::Together { .. } => (),
+        | Out::Together { .. }
+        | Out::Share { .. } => (),
     };
     out.extend([
         Out::File,
@@ -378,6 +380,11 @@ fn events() -> Vec<Out> {
             visit: visit(Some(Feel::Love)),
         },
         Out::Visit { visit: visit(None) },
+        Out::Share {
+            url: "https://paulbordjadze.com/terraforma/#bottle/~AQID".into(),
+            link: "bottle/~AQID".into(),
+            words: "A bottle, thrown for you".into(),
+        },
         Out::Note {
             note: crate::play::Note::Trouble {
                 toy: "monarchs".into(),

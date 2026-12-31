@@ -1,0 +1,23 @@
+[package]
+name = "quebrada"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "La Quebrada (a working title): the cliff divers of Acapulco timing a 35 m dive to the swell that fills the narrow cove, a one-player timing game. Drawn on cels over a painted background and printed in two colours, as AVA's Los cinco cabritos was in Mexico City in 1936."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "quebrada-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

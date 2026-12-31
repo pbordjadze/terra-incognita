@@ -233,6 +233,49 @@ fn lights_hopped_fast_change_the_card_in_place_at_most_every_raise_gap() {
     assert_eq!(terra.door, b);
 }
 
+/// A friend's link (toy-kit's gift.rs): opened on the bare Earth it takes the reader into its toy and hands the
+/// gift over; opened again inside that toy it is handed over at once; opened inside another toy, that toy closes
+/// and the gift's opens.
+#[test]
+fn a_friends_link_opens_its_toy_and_hands_the_gift_over_from_anywhere() {
+    const CARD: &str = "barrel/~AQEwX8kBBABAc_f_AADgAb-MAGkAAOkBgDj8uwAA8QJmx_nMAADR1zA";
+    let gift = |link: &str| toy_kit::gift::open(link).expect("a whole link");
+    let (mut terra, mut ctx) = terra();
+    let mut t = frames(&mut terra, &mut ctx, 1.0, 1.0);
+    let barrel = rooms::life_index("barrel").expect("the Barrel Post's light");
+    assert!(terra.received(&mut ctx, gift(CARD)));
+    t = frames(&mut terra, &mut ctx, t, 8.0);
+    assert!(matches!(terra.state, State::Inside) && terra.door == barrel);
+    assert!(
+        terra.gift.is_none(),
+        "the card was handed to the Barrel Post"
+    );
+    // again, inside it (as a page's hash changes): at once
+    assert!(terra.received(&mut ctx, gift(CARD)));
+    t = frames(&mut terra, &mut ctx, t, 0.2);
+    assert!(terra.gift.is_none() && terra.door == barrel);
+    // a link for another toy: the Barrel Post closes, the other opens with its gift
+    let bottle = rooms::life_index("bottle").expect("the Bottle's light");
+    let other = toy_kit::gift::Share {
+        toy: "bottle".into(),
+        bytes: vec![1, 2, 3],
+        words: String::new(),
+    };
+    assert!(terra.received(&mut ctx, gift(&other.link().unwrap())));
+    frames(&mut terra, &mut ctx, t, 12.0);
+    assert!(matches!(terra.state, State::Inside) && terra.door == bottle);
+    assert!(
+        terra.gift.is_none(),
+        "the bottle's gift was handed over (and refused: its bytes are junk)"
+    );
+    // a link for no light is refused
+    let none = toy_kit::gift::Share {
+        toy: "nosuchtoy".into(),
+        ..other
+    };
+    assert!(!terra.received(&mut ctx, gift(&none.link().unwrap())));
+}
+
 /// The bare Earth left alone is calm (the frames draw it at 60 frames where the screen could do 120); a finger
 /// on it, the coast after it and a card up are not, and it is calm again once they are over.
 #[test]
@@ -359,4 +402,23 @@ fn a_link_to_a_toy_whose_data_is_late_opens_it() {
         matches!(terra.state, State::Inside),
         "the link's toy never opened once its data came"
     );
+}
+
+#[test]
+fn under_reduce_motion_the_card_never_slides() {
+    let (up, away) = (
+        Up {
+            t0: 1.0,
+            gone: None,
+        },
+        Up {
+            t0: 1.0,
+            gone: Some(2.0),
+        },
+    );
+    let mid = |t0: f64| t0 + card::RISE / 2.0;
+    assert!((0.1..0.9).contains(&rise(Some(up), mid(1.0), false)));
+    assert!((0.1..0.9).contains(&rise(Some(away), mid(2.0), false)));
+    assert_eq!(rise(Some(up), 1.0, true), 1.0);
+    assert_eq!(rise(Some(away), 2.0, true), 0.0);
 }

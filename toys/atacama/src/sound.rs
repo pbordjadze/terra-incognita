@@ -253,10 +253,11 @@ impl Synth for Disc {
         let bloom = self.ears.bloom.get().clamp(0.0, 1.0);
         let k = 1.0 - (-1.0 / (0.08 * sr)).exp();
         for frame in out.chunks_mut(channels) {
-            self.rain += (rain - self.rain) * k;
-            self.wind += (wind - self.wind) * k;
-            self.bees += (bees - self.bees) * k;
-            self.bloom += (bloom - self.bloom) * k;
+            // (each glide comes to rest at zero: one gliding down to nothing sits in subnormals for good)
+            self.rain = rest(self.rain + (rain - self.rain) * k);
+            self.wind = rest(self.wind + (wind - self.wind) * k);
+            self.bees = rest(self.bees + (bees - self.bees) * k);
+            self.bloom = rest(self.bloom + (bloom - self.bloom) * k);
             self.wow = (self.wow + TURN_HZ / sr).fract();
             let wow = 1.0 + 0.004 * (self.wow * TAU).sin();
             self.step(sr);
@@ -264,5 +265,32 @@ impl Synth for Disc {
             let y = toy_kit::voice::soft(self.disc(x, sr) * 1.45) * 0.95;
             toy_kit::voice::put(frame, y, y);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The weather gone to nothing leaves the beds at exactly nothing, never a subnormal number
+    /// every sample is then slow with (the listening monkey's seeds 4 and 9 found it stuck).
+    #[test]
+    fn the_beds_glide_down_to_exactly_nothing() {
+        let ears = Arc::new(Ears::default());
+        let mut disc = Disc::new(ears.clone());
+        let mut buf = vec![0.0f32; 2 * 4800];
+        for (rain, wind, bees, bloom) in [(1.0, 3.0, 8.0, 1.0), (0.0, 0.0, 0.0, 0.0)] {
+            ears.rain.set(rain);
+            ears.wind.set(wind);
+            ears.bees.set(bees);
+            ears.bloom.set(bloom);
+            for _ in 0..300 {
+                disc.render(&mut buf, 2, 48_000.0);
+            }
+        }
+        for v in [disc.rain, disc.wind, disc.bees, disc.bloom] {
+            assert_eq!(v, 0.0, "a bed left at {v:e}");
+        }
+        assert!(buf.iter().all(|s| s.is_finite()));
     }
 }

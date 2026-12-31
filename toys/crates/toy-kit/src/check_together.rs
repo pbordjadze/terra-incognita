@@ -273,3 +273,20 @@ fn dir_name(p: &Path) -> String {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default()
 }
+
+/// The touches to check (none unless asked for; none with a friend, whose answers a touch's shadow, played
+/// without the friend, would lack).
+pub(super) fn touch_checks(
+    plan: &super::Plan,
+    opts: &super::Options,
+    fps: f64,
+    frames: usize,
+    paired: bool,
+) -> Vec<super::Touch> {
+    let asked = opts.tap_check || opts.strict_taps || plan.strict_taps;
+    if asked && !paired {
+        super::touches(&plan.events, fps, frames)
+    } else {
+        Vec::new()
+    }
+}

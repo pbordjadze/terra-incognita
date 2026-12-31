@@ -56,7 +56,9 @@ pub async fn start(
     });
     toy_kit::set_wall_clock(now);
     // (a toy's warming stops each frame's share of their work by it)
-    toy_kit::set_work_clock(|| js_sys::Date::now() / 1000.0);
+    // (`performance.now()`: steady and finer than a millisecond, where `Date.now()` is whole milliseconds and
+    // can step back, too coarse for a 4 ms share)
+    toy_kit::set_work_clock(|| performance_now().unwrap_or_else(js_sys::Date::now) / 1000.0);
     let err = |e: &dyn std::fmt::Display| JsValue::from_str(&e.to_string());
     // WebGPU where the browser gives an adapter, else WebGL2 (a browser can offer navigator.gpu and
     // still find no adapter, as Opera on Windows does). Asked without the canvas: a canvas that has
@@ -195,4 +197,11 @@ impl Shell {
     pub fn send(&mut self, json: &str) {
         self.frame.send_json(json);
     }
+}
+
+/// The page's `performance.now()` in milliseconds, where it has one.
+fn performance_now() -> Option<f64> {
+    let p = js_sys::Reflect::get(&js_sys::global(), &"performance".into()).ok()?;
+    let now = js_sys::Reflect::get(&p, &"now".into()).ok()?;
+    now.dyn_ref::<js_sys::Function>()?.call0(&p).ok()?.as_f64()
 }

@@ -1,0 +1,23 @@
+[package]
+name = "tigerfish"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Tigerfish (a working title): Schroda Dam in Mapungubwe, Limpopo, where African tigerfish leap from the water and take barn swallows skimming it. You are the fish. Drawn in pen and India ink on paper, a new drawing for every frame, after the cartoons of The Artist's Dream (African Film Productions, Johannesburg, 1916)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "tigerfish-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
