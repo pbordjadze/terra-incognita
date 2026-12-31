@@ -57,6 +57,10 @@ pub trait Room {
     fn anchors(&self) -> Vec<(String, [f64; 2])>;
     /// Where the toy lies, when its picture is the ground seen from above (`Toy::seen_from_above`).
     fn seen_from_above(&self) -> Option<toy_kit::Above>;
+    /// A gift the toy asks to share (`Toy::take_share`).
+    fn take_share(&mut self) -> Option<toy_kit::gift::Share>;
+    /// A friend's gift for the toy (`Toy::received`), once it is ready.
+    fn received(&mut self, gift: toy_kit::gift::Gift) -> bool;
 }
 
 pub struct Inside<T: Toy> {
@@ -204,6 +208,12 @@ impl<T: Toy> Room for Inside<T> {
     fn take_haptics(&mut self) -> Vec<toy_kit::Haptic> {
         self.ctx.take_haptics()
     }
+    fn take_share(&mut self) -> Option<toy_kit::gift::Share> {
+        self.toy.take_share()
+    }
+    fn received(&mut self, gift: toy_kit::gift::Gift) -> bool {
+        self.ready && self.toy.received(&mut self.ctx, gift)
+    }
     fn take_moments(&mut self) -> Vec<toy_kit::play::Moment> {
         self.ctx.take_moments()
     }
@@ -235,8 +245,9 @@ impl<T: Toy> Room for Inside<T> {
 }
 
 /// Seconds of a frame the held toy's warming may take (`Toy::warm`): the Earth keeps turning, its card rising,
-/// at about the screen's rate.
-const WARM_BUDGET: f64 = 0.010;
+/// at the screen's rate, 120 a second included (10 ms here made the card's rise stutter while a toy that runs
+/// ahead, Sardines or Victoria, got ready; the toy is ready a few frames later instead).
+const WARM_BUDGET: f64 = 0.004;
 /// Seconds a toy that came ready after its card rose takes to fade into the card's picture.
 const FADE: f64 = 0.35;
 
@@ -273,18 +284,15 @@ impl crate::Terra {
             return;
         }
         let start = toy_kit::work_clock();
-        let mut ready = false;
-        // (another slice only if one as long as the longest yet still fits: a toy's slices of 3 to 4 ms
-        // otherwise ran the frame to 13 ms, past Terra's own frame line, while a card rose)
-        let (mut last, mut longest) = (start, 0.0_f64);
+        let (mut ready, mut last) = (false, start);
         while !ready {
             ready = r.warm();
+            // another slice only if one as long as the last still fits
             if let (Some(a), Some(l), Some(b)) = (start, last, toy_kit::work_clock()) {
-                longest = longest.max(b - l);
-                last = Some(b);
-                if b - a + longest >= WARM_BUDGET {
+                if b - a + (b - l) >= WARM_BUDGET {
                     break;
                 }
+                last = Some(b);
             }
         }
         if let Some(e) = self.warming.late_error.take() {
