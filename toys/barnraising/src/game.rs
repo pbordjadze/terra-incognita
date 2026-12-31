@@ -545,7 +545,7 @@ impl Game {
                 if self.since >= LAY {
                     self.pegs = [NONE; PEGS];
                     self.th = [0.0; 2];
-                    self.nb_peg = if crews.len() > 1 { 1.2 } else { 0.9 };
+                    self.nb_peg = if crews.len() > 1 { 0.8 } else { 0.6 };
                     if rules.pegs {
                         self.to(Stage::Peg);
                     } else {
@@ -612,7 +612,7 @@ impl Game {
         if !rules.pegs || (self.go != 0 && self.sn >= self.go) {
             self.to(Stage::Raise);
         } else if self.since >= self.nb_peg && !self.follow && self.open_pegs().count() > 0 {
-            let gap = if crews.len() > 1 && !late { 1.5 } else { 1.1 };
+            let gap = if crews.len() > 1 && !late { 1.0 } else { 0.75 };
             self.nb_peg = self.since + gap;
             let open: Vec<usize> = self.open_pegs().collect();
             let k = hash(

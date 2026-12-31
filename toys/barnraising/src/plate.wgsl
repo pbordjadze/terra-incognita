@@ -6,6 +6,16 @@
 
 fn plate_hash(q: vec2<f32>, s: f32) -> f32 { return fract(sin(dot(q, vec2<f32>(12.9898, 78.233)) + s * 17.17) * 43758.5453); }
 
+// a soft mottle (value noise): where a brushful of dye lay thicker or thinner
+fn plate_mottle(q: vec2<f32>, s: f32) -> f32 {
+  let i = floor(q);
+  let f = q - i;
+  let w = f * f * (vec2<f32>(3.0, 3.0) - 2.0 * f);
+  let a = mix(plate_hash(i, s), plate_hash(i + vec2<f32>(1.0, 0.0), s), w.x);
+  let b = mix(plate_hash(i + vec2<f32>(0.0, 1.0), s), plate_hash(i + vec2<f32>(1.0, 1.0), s), w.x);
+  return mix(a, b, w.y);
+}
+
 fn rbox(p: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {
   let q = abs(p) - half + vec2<f32>(r, r);
   return length(max(q, vec2<f32>(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - r;
@@ -77,14 +87,17 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let dark = vec3<f32>(0.055, 0.04, 0.03);
   let light = vec3<f32>(1.0, 0.955, 0.86);
   var col = mix(dark, light, tone);
-  // the dye: aniline laid on the glass, a filter in the beam (Prussian blue or gamboge on one axis, madder or
-  // verdigris on the other), deep where the brush laid it thick, over the light parts
+  // the dye: aniline laid on the glass, a filter in the beam (Prussian blue or gamboge on one axis, a
+  // fuchsine crimson or verdigris on the other). Each passes the light as a coloured glass does (Beer's law:
+  // the transmission to the power of how thick it lies), so where the brush laid it thin it is a pale wash
+  // and where it pooled it goes deep, the brush's strokes and its uneven pooling showing
   let dk = clamp(abs(dye) * 2.2, vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 1.0));
   let fx = select(vec3<f32>(0.98, 0.72, 0.14), vec3<f32>(0.1, 0.27, 0.8), dye.x > 0.0);
-  let fy = select(vec3<f32>(0.18, 0.64, 0.48), vec3<f32>(0.88, 0.13, 0.13), dye.y > 0.0);
-  let filt = mix(vec3<f32>(1.0, 1.0, 1.0), fx, dk.x) * mix(vec3<f32>(1.0, 1.0, 1.0), fy, dk.y);
-  let wash = smoothstep(0.08, 0.45, tone) * streak;
-  col = col * mix(vec3<f32>(1.0, 1.0, 1.0), filt, wash);
+  let fy = select(vec3<f32>(0.18, 0.64, 0.48), vec3<f32>(0.8, 0.22, 0.34), dye.y > 0.0);
+  let pool = 0.7 + 0.6 * plate_mottle(px / (14.0 * ppp), slot + 3.0);
+  let thick = smoothstep(0.08, 0.45, tone) * streak * pool;
+  let filt = pow(fx, vec3<f32>(dk.x * thick)) * pow(fy, vec3<f32>(dk.y * thick * 0.85));
+  col = col * filt;
   // the light falls off to the edges; dusk dims the day
   let fall = 1.0 - 0.3 * e;
   col *= fall;

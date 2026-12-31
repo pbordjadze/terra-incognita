@@ -51,7 +51,8 @@ at it, their backs to the camera.
 dye (the same dye for a seat on every phone); on a phone, its own crew stands on a pool of its dye while
 friends are here. A friend arrives with the sound of hooves, their buggy along the lane behind the barn, and
 their three men come up the floor past the camera to their side, raising their hats; a friend who leaves raises
-hats and walks back out the same way, and the neighbours take their side at once, so nothing is lost. The frame
+hats and grounds its pike poles, then walks back out the same way in its dye, past the camera (every phone cuts
+to the wide stand to see it go), and the neighbours take their side at once, so nothing is lost. The frame
 is the room keeper's: every phone runs the same steps from the keeper's word and shows what happened from the
 keeper's list (`play.rs`), so both phones show the same bent at the same moment. All of this is the toy's own.
 
@@ -97,7 +98,8 @@ keeper's list (`play.rs`), so both phones show the same bent at the same moment.
   Not Muybridge's zoopraxiscope (another toy's style here): his discs carried painted figures traced from
   photographs; Heyl's plates were the photographs themselves.
 - *The colourist.* Lantern slides of the period were often coloured by hand with transparent dyes. Each crew's
-  shirts carry a dye (Prussian blue, madder, verdigris, gamboge) brushed a little off the line, and a crew's work
+  shirts carry a dye (Prussian blue, a crimson aniline, verdigris, gamboge) brushed a little off the line, each passing the beam
+  as coloured glass does, pale where the brush laid it thin and deep where it pooled, and a crew's work
   leaves a wash of its dye where it landed: the friend's heave at the pikes' irons, a peg just driven, the pegs
   each crew drove. **Invented:** no hand-coloured Phasmatrope plate is known to this toy; the dye follows lantern
   slide practice generally, and is how the toy tells one crew from another.

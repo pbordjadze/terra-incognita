@@ -164,7 +164,7 @@ fn start() {
 fn together() {
     let mut sim = Sim::new();
     let join = 1.0;
-    let leave = 49.0;
+    let leave = 45.2;
     let me = Player {
         seat: 0,
         late: 0.05,

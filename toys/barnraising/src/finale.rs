@@ -49,7 +49,7 @@ fn on_the_frame(sh: &mut Sheet, look: &Look) {
         for (j, u) in spots.iter().enumerate() {
             let who = (b == BENTS - 1 && j < 2 * players.len().min(3))
                 .then(|| players[j % players.len().max(1)]);
-            let d = dress_for(look, who, k);
+            let d = dress_for(who, k);
             let jig = game::hash(u64::from(k), 5) as f32 - 0.5;
             let feet = [*u + 0.3 * jig, TIE + 0.13, z - 0.05];
             man(sh, feet, |f, s| Body::stand(f, s, jig), &d, false);
@@ -92,7 +92,7 @@ fn on_the_frame(sh: &mut Sheet, look: &Look) {
         let mid = j.abs_diff(3);
         let who = (n > 0 && mid < 2 * n.min(2)).then(|| players[mid % n]);
         let feet = [u, 0.0, sh.cam.pos[2] + 4.4 + 0.3 * jig];
-        let d = dress_for(look, who, 70 + j as u32);
+        let d = dress_for(who, 70 + j as u32);
         man(sh, feet, |f, s| Body::stand(f, s, jig), &d, true);
         mark_mine(sh, look, who, feet);
     }

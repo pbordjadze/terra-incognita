@@ -13,12 +13,14 @@ use crate::sheet::{dye, Ink, Sheet, V3};
 pub const MEN: usize = 6;
 /// Seconds a friend's buggy takes up the lane and their crew to come onto the deck.
 pub const ARRIVE: f64 = 6.0;
-/// Seconds a leaving crew stays at its places, hats raised, as the colourist's dye goes out of them; then
-/// the neighbours step into the places it left.
+/// Seconds a leaving crew stays at its places, poles grounded and hats raised, still in its dye; then it
+/// walks off down the deck past the camera (`yard::crew_walk`) and the neighbours step into its places.
 pub const LINGER: f64 = 1.6;
 const STEP_IN: f64 = 1.6;
 /// And to go, all told.
 pub const DEPART: f64 = LINGER + 7.0;
+/// Seconds the leaving crew takes from its places down the deck and off the plate.
+pub const WALK_OFF: f64 = 3.6;
 const PIKE: f32 = 4.2;
 const GRIP: f32 = 1.35;
 
@@ -98,7 +100,7 @@ pub fn in_place(look: &Look, seat: u8) -> bool {
     dye_left(look, seat).is_some()
 }
 
-/// How much of its dye a crew on the deck still wears (1; less as it says goodbye), or None off it.
+/// How far a crew on the deck is from going (1; less as it says goodbye at its places), or None off it.
 fn dye_left(look: &Look, seat: u8) -> Option<f32> {
     let mut best = None::<f32>;
     for c in look
@@ -135,15 +137,10 @@ fn stepping(side: u8, u: f32, k: f32) -> f32 {
     u + if side == 0 { -3.2 } else { 3.2 } * (1.0 - k)
 }
 
-pub(crate) fn dress_for(look: &Look, owner: Option<u8>, k: u32) -> Dress {
+pub(crate) fn dress_for(owner: Option<u8>, k: u32) -> Dress {
     match owner {
-        Some(s) => {
-            let d = Dress::man(k).dyed(dye(s));
-            Dress {
-                wash: d.wash * dye_left(look, s).unwrap_or(1.0),
-                ..d
-            }
-        }
+        // a crew keeps its dye to the last, so it is seen to be the friend's crew going
+        Some(s) => Dress::man(k).dyed(dye(s)),
         None => Dress::man(k),
     }
 }
@@ -223,9 +220,13 @@ fn lifters(sh: &mut Sheet, look: &Look, pose: &Pose, was: &Pose) {
         let effort = (1.0 - age / 0.45).clamp(0.0, 1.0) as f32;
         for i in 0..MEN {
             let who = owner(look, side, i);
-            let d = dress_for(look, who, i as u32 + 7 * u32::from(side));
+            let d = dress_for(who, i as u32 + 7 * u32::from(side));
             let d = d.ghost(step_in(look, side, i).max(0.2));
             let u = slot_u(side, i);
+            if going(look, who) {
+                grounded(sh, look, pose, u, who, &d);
+                continue;
+            }
             if effort > 0.5 {
                 lifter(sh, was, u, effort, &d.ghost(0.16));
             }
@@ -235,6 +236,25 @@ fn lifters(sh: &mut Sheet, look: &Look, pose: &Pose, was: &Pose) {
             }
         }
     }
+}
+
+/// A man of a crew going, out from under the bent: his pike pole laid down on the floor beside him, his hat
+/// raised in goodbye.
+fn grounded(sh: &mut Sheet, look: &Look, pose: &Pose, u: f32, who: Option<u8>, d: &Dress) {
+    let feet = keep_whole(sh, [u * 1.05, 0.0, pose.z - 3.4], 1.0);
+    let side = if u < 0.0 { -1.0 } else { 1.0 };
+    sh.floor(true);
+    sh.timber(
+        [feet[0] - 0.35 * side, 0.04, feet[2] + 0.4],
+        [feet[0] - 0.15 * side, 0.04, feet[2] + 0.4 + PIKE],
+        0.06,
+        Ink::tone(0.22),
+        -1.0,
+    );
+    sh.floor(false);
+    let jig = game::hash(u.to_bits().into(), 5) as f32;
+    waiting(sh, look, feet, who, d, [jig, 1.0], true);
+    mark_mine(sh, look, who, feet);
 }
 
 /// One man at the lift.
@@ -325,8 +345,7 @@ fn my_hand(look: &Look) -> f32 {
 /// My crew's head man, nearest the camera on my crew's side, in my crew's dye: he takes up the master's
 /// call with his arm, and the picture is seen over his shoulder.
 fn foreman(sh: &mut Sheet, look: &Look) {
-    let c = sh.cam.pos;
-    let feet = [c[0] + 1.45 * my_hand(look), 0.0, c[2] + 2.9];
+    let feet = whole_in_frame(sh, my_hand(look), 4.2, 0.85);
     let d = Dress {
         hat: 0.1,
         ..Dress::man(5).dyed(dye(look.me))
@@ -335,7 +354,7 @@ fn foreman(sh: &mut Sheet, look: &Look) {
     if let Some(p) = sh.cam.project(feet) {
         let s = sh.cam.scale(p[2]);
         sh.floor(true);
-        sh.wash([p[0], p[1] - 0.05 * s], 1.2 * s, dye(look.me), 1.0);
+        sh.wash([p[0], p[1] - 0.05 * s], 0.95 * s, dye(look.me), 1.0);
         sh.floor(false);
     }
     let arm = if look.game.stage == Stage::Raise {
@@ -344,6 +363,38 @@ fn foreman(sh: &mut Sheet, look: &Look) {
         0.15
     };
     man(sh, feet, |f, s| Body::call(f, s, arm), &d, true);
+}
+
+/// A place on the floor `ahead` metres before the lens, toward `hand`'s edge of the plate but `inset` metres
+/// inside it, so a man stood there is whole in the picture (not cut by the plate's edge).
+fn whole_in_frame(sh: &Sheet, hand: f32, ahead: f32, inset: f32) -> V3 {
+    let c = &sh.cam;
+    let half = ahead * c.cx / c.f;
+    let across = hand * (half - inset).max(0.0);
+    let (sy, cy) = c.yaw.sin_cos();
+    // the camera's right is (cos, 0, -sin) and its forward (sin, 0, cos), level
+    [
+        c.pos[0] + across * cy + ahead * sy,
+        0.0,
+        c.pos[2] - across * sy + ahead * cy,
+    ]
+}
+
+/// `feet` moved across (along the plate's width) just as far as keeps a man stood there whole inside the
+/// plate's edges, so no one stands cut in half by the edge; `k` how far (a man still walking in from off the
+/// plate, `step_in`, is brought in only as he arrives). Nearer the lens than a metre, left as it is.
+fn keep_whole(sh: &Sheet, feet: V3, k: f32) -> V3 {
+    let c = &sh.cam;
+    let (sy, cy) = c.yaw.sin_cos();
+    let d = [feet[0] - c.pos[0], feet[2] - c.pos[2]];
+    let across = d[0] * cy - d[1] * sy;
+    let ahead = d[0] * sy + d[1] * cy;
+    if ahead < 1.0 {
+        return feet;
+    }
+    let half = (ahead * c.cx / c.f - 0.6).max(0.0);
+    let by = (across.clamp(-half, half) - across) * k.clamp(0.0, 1.0);
+    [feet[0] + by * cy, feet[1], feet[2] - by * sy]
 }
 
 /// The master carpenter out on the deck's middle: calling the lift, or sighting his plumb line, his back
@@ -430,11 +481,11 @@ pub(crate) fn standing_by(sh: &mut Sheet, look: &Look, z: f32, back: f32) {
     for side in 0..2u8 {
         for i in 0..MEN {
             let who = owner(look, side, i);
-            let d = dress_for(look, who, i as u32 + 7 * u32::from(side));
+            let d = dress_for(who, i as u32 + 7 * u32::from(side));
             let k = step_in(look, side, i);
             let u = stepping(side, slot_u(side, i), k);
             let jig = game::hash(i as u64, u64::from(side)) as f32;
-            let feet = [u, 0.0, (z - back - 0.6 * jig).max(DECK_NEAR + 0.3)];
+            let feet = keep_whole(sh, [u, 0.0, (z - back - 0.6 * jig).max(DECK_NEAR + 0.3)], k);
             waiting(sh, look, feet, who, &d, [jig, k], true);
             mark_mine(sh, look, who, feet);
             // the last heave's flash, the bent stood on it
@@ -450,7 +501,7 @@ fn flanking(sh: &mut Sheet, look: &Look, z: f32) {
         let sign = if side == 0 { -1.0 } else { 1.0 };
         for i in 0..MEN {
             let who = owner(look, side, i);
-            let d = dress_for(look, who, i as u32 + 7 * u32::from(side));
+            let d = dress_for(who, i as u32 + 7 * u32::from(side));
             let jig = game::hash(i as u64, u64::from(side) + 3) as f32;
             let k = step_in(look, side, i);
             let u = stepping(
@@ -458,7 +509,7 @@ fn flanking(sh: &mut Sheet, look: &Look, z: f32) {
                 sign * (OUTER + 0.7 + 0.55 * (i % 2) as f32 + 0.2 * jig),
                 k,
             );
-            let feet = [u, 0.0, z - 0.8 - i as f32 * 1.15];
+            let feet = keep_whole(sh, [u, 0.0, z - 0.8 - i as f32 * 1.15], k);
             waiting(sh, look, feet, who, &d, [jig, k], false);
             mark_mine(sh, look, who, feet);
         }
@@ -606,11 +657,11 @@ pub fn cam_z(look: &Look) -> f32 {
 /// is high over them (brought in after the pikemen as it rises), while it is plumbed, and at dinner (the
 /// long looks at men waiting are made close).
 pub fn near_shot(look: &Look) -> Option<f32> {
-    // a crew coming or saying goodbye is seen from the wide stand, where both sides are in the plate
-    let comings = look
-        .yard
-        .iter()
-        .any(|c| look.t - c.came < ARRIVE || c.went.is_some_and(|w| look.t - w < LINGER + 2.0));
+    // a crew coming, or saying goodbye and walking off, is seen from the wide stand, where both sides are in
+    // the plate: the plate is cut to it as the word comes that a friend has gone, on every phone
+    let comings = look.yard.iter().any(|c| {
+        look.t - c.came < ARRIVE || c.went.is_some_and(|w| look.t - w < LINGER + WALK_OFF)
+    });
     if comings {
         return None;
     }
