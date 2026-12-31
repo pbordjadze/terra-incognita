@@ -1,0 +1,52 @@
+{
+ "_": "One person takes the treble and rings it for a few rows, then lets go: after two blows dropped, the band's ringer takes it back.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 22,
+ "fps": 24,
+ "events": [
+  {
+   "t": 2.3,
+   "hold": "bell-1",
+   "dur": 1.8
+  },
+  {
+   "t": 4.8,
+   "hold": "bell-1",
+   "dur": 1.8
+  },
+  {
+   "t": 7.05,
+   "hold": "bell-1",
+   "dur": 1.8
+  },
+  {
+   "t": 9.55,
+   "hold": "bell-1",
+   "dur": 1.8
+  },
+  {
+   "t": 11.8,
+   "hold": "bell-1",
+   "dur": 1.8
+  }
+ ],
+ "shots": [
+  {
+   "t": 4.0,
+   "name": "taken"
+  },
+  {
+   "t": 9.9,
+   "name": "ringing"
+  },
+  {
+   "t": 20.0,
+   "name": "given-back"
+  }
+ ],
+ "audio": true
+}
