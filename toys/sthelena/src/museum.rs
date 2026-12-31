@@ -9,7 +9,7 @@ pub fn labels() -> Vec<toy_kit::info::Exhibit> {
             "Grand Panorama of a Whaling Voyage 'Round the World",
             "Benjamin Russell and Caleb Purrington, New Bedford, 1848",
             "Water-based paint on cotton sheeting, 1,275 feet long, wound past the audience on spools. It went as far as St Helena; that section is lost.",
-        )
+        ).at(-70.93, 41.64)
         .see(
             "See its last surviving section",
             "https://artsandculture.google.com/asset/sQFgw2XONDNnXg",
@@ -18,7 +18,7 @@ pub fn labels() -> Vec<toy_kit::info::Exhibit> {
             "The moving panorama's hall",
             "Panorama shows, 1840s",
             "A narrator explained the scenes as they passed and music played, with sound effects made beside the stage.",
-        )
+        ).at(-70.93, 41.64)
         .see(
             "Read about moving panoramas",
             "https://en.wikipedia.org/wiki/Moving_panorama",
@@ -27,7 +27,7 @@ pub fn labels() -> Vec<toy_kit::info::Exhibit> {
             "Whale sharks at St Helena",
             "Perry and others, Frontiers in Marine Science, 2020",
             "About a hundred at once, December to May, peaking in January. Most likely a mating ground; they fed on tuna eggs at the surface.",
-        )
+        ).here()
         .see(
             "Read the study",
             "https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2020.576343/full",

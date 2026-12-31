@@ -306,33 +306,7 @@ impl Toy for Aurora {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Lumia",
-                "Thomas Wilfred (1889 to 1968), New York",
-                "A lamp, a turning colour record and bent reflectors throw slow light onto a frosted screen.",
-            )
-            .see("Read about Yale's restored Lumia", "https://news.yale.edu/2017/03/10/installation-once-enchanted-moma-guests-resurrected-yale-s-lumia-exhibit"),
-            Exhibit::sound(
-                "The machine behind the wall",
-                "Lumia's motors, lamp and mercury switches",
-                "Lumia made no sound. What you hear is the instrument working, driven by the sky.",
-            )
-            .see("Read Yale's Lumia exhibition notes", "https://artgallery.yale.edu/sites/default/files/pr/pdf/lumia_pressrelease_final.pdf"),
-            Exhibit::real(
-                "Auroral arcs and substorms",
-                "Geophysical Institute, University of Alaska Fairbanks",
-                "Quiet arcs brighten, fold and break into rays when the solar wind loads the magnetotail and it lets go.",
-            )
-            .see("Read about auroral arcs", "https://www.gi.alaska.edu/alaska-science-forum/auroral-arcs-and-bands"),
-            Exhibit::place(
-                "Yellowknife, Northwest Territories",
-                "Clear, dark nights from autumn to spring",
-                "Under the auroral oval. The Canadian Space Agency's AuroraMAX camera watches the sky here.",
-            )
-            .see("Read about AuroraMAX", "https://www.canada.ca/en/news/archive/2009/02/auroramax-new-project-puts-northern-lights-online.html"),
-        ]
+        crate::museum()
     }
 
     fn style(&self) -> Option<info::Style> {
@@ -368,3 +342,34 @@ impl Toy for Aurora {
 }
 
 toy_kit::ios_shell!(Aurora);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Lumia",
+            "Thomas Wilfred (1889 to 1968), New York",
+            "A lamp, a turning colour record and bent reflectors throw slow light onto a frosted screen.",
+        ).at(-73.99, 40.73)
+        .see("Read about Yale's restored Lumia", "https://news.yale.edu/2017/03/10/installation-once-enchanted-moma-guests-resurrected-yale-s-lumia-exhibit"),
+        Exhibit::sound(
+            "The machine behind the wall",
+            "Lumia's motors, lamp and mercury switches",
+            "Lumia made no sound. What you hear is the instrument working, driven by the sky.",
+        ).at(-73.99, 40.73)
+        .see("Read Yale's Lumia exhibition notes", "https://artgallery.yale.edu/sites/default/files/pr/pdf/lumia_pressrelease_final.pdf"),
+        Exhibit::real(
+            "Auroral arcs and substorms",
+            "Geophysical Institute, University of Alaska Fairbanks",
+            "Quiet arcs brighten, fold and break into rays when the solar wind loads the magnetotail and it lets go.",
+        ).at(-147.82, 64.86)
+        .see("Read about auroral arcs", "https://www.gi.alaska.edu/alaska-science-forum/auroral-arcs-and-bands"),
+        Exhibit::place(
+            "Yellowknife, Northwest Territories",
+            "Clear, dark nights from autumn to spring",
+            "Under the auroral oval. The Canadian Space Agency's AuroraMAX camera watches the sky here.",
+        )
+        .see("Read about AuroraMAX", "https://www.canada.ca/en/news/archive/2009/02/auroramax-new-project-puts-northern-lights-online.html"),
+    ]
+}

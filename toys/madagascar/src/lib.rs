@@ -417,14 +417,14 @@ impl Toy for Madagascar {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+pub fn museum() -> Vec<info::Exhibit> {
     use toy_kit::info::Exhibit;
     vec![
         Exhibit::look(
             "The Schnellseher",
             "Ottomar Anschütz, Berlin, 1887",
             "Photographs from a row of cameras, printed on glass, set round a turning disc, each lit by a spark.",
-        )
+        ).at(13.4, 52.52)
         .see(
             "Read about Anschütz",
             "https://www.victorian-cinema.net/anschutz",
@@ -433,7 +433,7 @@ fn museum() -> Vec<info::Exhibit> {
             "The Symphonion",
             "Symphonion Musikwerke, Leipzig, from 1885",
             "A disc musical box: a turning disc plucks a tuned steel comb. Here each landing plucks a tooth.",
-        )
+        ).at(12.37, 51.34)
         .see(
             "See one at the V&A",
             "https://collections.vam.ac.uk/item/O297193",
@@ -442,7 +442,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Verreaux's sifaka",
             "Southern and western Madagascar",
             "Legs far longer than arms: across open ground they hop sideways on two feet, arms up.",
-        )
+        ).here()
         .see(
             "Read about sifakas",
             "https://en.wikipedia.org/wiki/Sifaka",

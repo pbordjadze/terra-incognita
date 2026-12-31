@@ -371,39 +371,7 @@ impl Toy for Argan {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "La Marche à l'étoile",
-                "Henri Rivière, the Chat Noir, Paris, 1890",
-                "Zinc figures on runners at three distances behind a lit screen: the nearest black, the farther ones grey.",
-            )
-            .see(
-                "Read about Rivière's shadow theatre",
-                "https://en.wikipedia.org/wiki/Henri_Rivi%C3%A8re_(painter)",
-            ),
-            Exhibit::sound(
-                "The Chat Noir's piano",
-                "Erik Satie, its pianist, Paris, 1887–90",
-                "A cabaret played live, never recorded. Here an upright piano, played by the goats, and a voice from behind the screen.",
-            )
-            .see("Read about the Chat Noir", "https://barbican.org.uk/s/intothenight-paris"),
-            Exhibit::real(
-                "Tree-climbing goats disperse seeds during rumination",
-                "Delibes, Castañeda and Fedriani, Doñana, 2017",
-                "They watched goats in argan trees, then watched them chew the cud: out came the stones, most still able to grow.",
-            )
-            .see(
-                "Read about the study",
-                "https://esa.org/esablog/2017/05/24/tree-climbing-goats-disperse-seeds-by-spitting/",
-            ),
-            Exhibit::place(
-                "The Arganeraie, south-west Morocco",
-                "A UNESCO biosphere reserve since 1998",
-                "On the road from Marrakech, some goats are put up trees for tourists' tips. The ones that climb by themselves do it for the fruit.",
-            )
-            .see("Read about the reserve", "https://www.unesco.org/en/mab/arganeraie"),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -418,3 +386,40 @@ impl Toy for Argan {
 }
 
 toy_kit::ios_shell!(Argan);
+
+/// The museum card's labels (`Toy::museum`), for Terra's wings too.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "La Marche à l'étoile",
+            "Henri Rivière, the Chat Noir, Paris, 1890",
+            "Zinc figures on runners at three distances behind a lit screen: the nearest black, the farther ones grey.",
+        ).at(2.34, 48.88)
+        .see(
+            "Read about Rivière's shadow theatre",
+            "https://en.wikipedia.org/wiki/Henri_Rivi%C3%A8re_(painter)",
+        ),
+        Exhibit::sound(
+            "The Chat Noir's piano",
+            "Erik Satie, its pianist, Paris, 1887–90",
+            "A cabaret played live, never recorded. Here an upright piano, played by the goats, and a voice from behind the screen.",
+        ).at(2.34, 48.88)
+        .see("Read about the Chat Noir", "https://barbican.org.uk/s/intothenight-paris"),
+        Exhibit::real(
+            "Tree-climbing goats disperse seeds during rumination",
+            "Delibes, Castañeda and Fedriani, Doñana, 2017",
+            "They watched goats in argan trees, then watched them chew the cud: out came the stones, most still able to grow.",
+        ).here()
+        .see(
+            "Read about the study",
+            "https://esa.org/esablog/2017/05/24/tree-climbing-goats-disperse-seeds-by-spitting/",
+        ),
+        Exhibit::place(
+            "The Arganeraie, south-west Morocco",
+            "A UNESCO biosphere reserve since 1998",
+            "On the road from Marrakech, some goats are put up trees for tourists' tips. The ones that climb by themselves do it for the fruit.",
+        )
+        .see("Read about the reserve", "https://www.unesco.org/en/mab/arganeraie"),
+    ]
+}

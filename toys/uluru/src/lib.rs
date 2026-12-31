@@ -375,14 +375,15 @@ impl Toy for Uluru {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<info::Exhibit> {
     use toy_kit::info::Exhibit;
     vec![
         Exhibit::look(
             "Leisure",
             "Bruce Petty, Film Australia, Sydney, 1976",
             "A quick pen and paint on transparencies over a lit glass plate, shot a frame at a time by a Bolex above.",
-        )
+        ).at(151.21, -33.87)
         .see(
             "Read Petty on his animation machine",
             "https://artistprofile.com.au/bruce-petty/",
@@ -391,7 +392,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Tully and the Moog",
             "Michael Carlos, Sydney, 1968–70",
             "Carlos, who scored Leisure, bought the Moog that Tully were the first Australian band to play live.",
-        )
+        ).at(151.21, -33.87)
         .see(
             "Read about Tully",
             "https://en.wikipedia.org/wiki/Tully_(band)",
@@ -400,7 +401,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Rain on the rock",
             "Uluṟu-Kata Tjuṯa National Park",
             "Heavy rain pours off the bare rock in falls; it turns burgundy, silver and black, and frogs wake.",
-        )
+        ).here()
         .see(
             "Read the park's page",
             "https://uluru.gov.au/discover/highlights/rain-on-rock/",

@@ -369,20 +369,20 @@ impl Lencois {
 }
 
 /// The wall labels.
-fn museum() -> Vec<info::Exhibit> {
+pub fn museum() -> Vec<info::Exhibit> {
     use toy_kit::info::Exhibit;
     vec![
         Exhibit::look(
             "Sinfonia Amazônica",
             "Anélio Latini Filho, Rio de Janeiro, 1953",
             "Brazil's first animated feature, drawn almost alone in his family's house over nearly six years. The drawings were in colour; the film is black and white.",
-        )
+        ).at(-43.17, -22.91)
         .see("Read about it", "https://en.wikipedia.org/wiki/Amazon_Symphony"),
         Exhibit::sound(
             "Jabuti",
             "Elio Latini; Altamiro Carrilho, flute; Rio de Janeiro, 1953",
             "The film's own choro, in two-four: flute, cavaquinho, guitar, tambourine. Latini timed his drawings to music on a gramophone. Here the band plays what happens.",
-        )
+        ).at(-43.17, -22.91)
         .see(
             "Read Guerrini's paper",
             "https://scholarworks.iu.edu/dspace/items/0f123c9e-ba57-4132-97db-648ce6b20f05",
@@ -391,7 +391,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Cladocera of the Lençóis Maranhenses",
             "Kay Van Damme and Henri Dumont, 2010",
             "Mud they gathered from the dune pools still hatched water fleas when it was wetted twelve years later.",
-        )
+        ).here()
         .see(
             "Read the paper",
             "https://www.scielo.br/j/bjb/a/H5cVJBCB9tcxksJ5kZX6whm/?lang=en",

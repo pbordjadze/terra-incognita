@@ -438,14 +438,14 @@ impl Toy for Bruny {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "Reflektorische Farbenlichtspiele",
             "Ludwig Hirschfeld-Mack, Bauhaus, Weimar, 1922–23",
             "Coloured lamps behind a screen, their light thrown through card stencils moved by hand. He later taught art in Geelong, Victoria.",
-        )
+        ).at(11.33, 50.98)
         .see(
             "Read about it at the Center for Visual Music",
             "https://centerforvisualmusic.org/CKSLAexc.htm",
@@ -454,7 +454,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Music for the light plays",
             "Ludwig Hirschfeld-Mack, Weimar, 1923",
             "He wrote his own music for the plays, played as the colours moved. Here a small organ, each lamp holding a note.",
-        )
+        ).at(11.33, 50.98)
         .see(
             "Read the paper",
             "https://koara.lib.keio.ac.jp/xoonips/modules/xoonips/download.php/KO12002001-20110331-0343.pdf?file_id=52698",
@@ -463,7 +463,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Penguin watching guidelines",
             "Natural Resources and Environment Tasmania",
             "Penguins leave the water at last light, under cover of darkness. Disturbed by torchlight, they stay at sea longer.",
-        )
+        ).here()
         .see(
             "Read the guidelines",
             "https://nre.tas.gov.au/wildlife-management/penguin-watching-guidelines",

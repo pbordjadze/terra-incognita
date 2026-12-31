@@ -1,9 +1,28 @@
 # Terra's visits
 
-The one thing Terra sends anywhere (the owner's choice, November 30, 2026): each time a reader leaves a toy,
-which toy, how many seconds, whether it was opened on an earlier day too, and the reader's reaction to it
-(loved or meh, and laggy), with the platform and the build. No id of the reader or the device, no time of
-day, no address kept. It is how the toys are weighed: which stay, which are mended, which go.
+The one thing Terra sends anywhere (the owner's choice, November 30, 2026; widened December 28: "lots of data
+collection ... because that will help us make this better"): each time a reader leaves a toy, which toy, how many
+seconds, whether it was opened on an earlier day too, the reader's reaction to it (loved or meh, and laggy), how
+it was played as counts and how smoothly it ran; and three notes besides: each card raised on the Earth, each
+time the app was in front, each toy that couldn't open. With the platform, the build, the system's major version
+and the screen's size. No id of the reader or the device, no time of day, no address kept. It is how the toys are
+weighed: which stay, which are mended, which go.
+
+## What a row holds
+
+- **visits**: as before, plus `left` (back, pinch, away), `wait_ms` (the touch that asked to go in to the toy
+  open), `screen` (small, large), `os`, and toy-kit's `play::Play`: `first_touch_ms`, `touches`, `sheet`,
+  `museum`, `show_me`, `demo` (watched, cut), `flips`, `off`, `fps`, `slow` (percent of frames over 50 ms),
+  `rounds`, `best`, `players`, `hosted`, `joined`, `failed`. The kit measures all of it at its `Host`
+  (`toy-kit/src/play.rs`) for whatever toy a host holds, so no toy does anything; a game adds what only it
+  knows with `ctx.round_over(score, players)` and `ctx.linked(Link::…)`.
+- **cards** (`toys/terra/src/notes.rs`): toy, `how` (light, reader, link), `seconds` up, `opened`, `warm_ms`.
+- **sessions**: `seconds`, `cards`, `opened`, `first` (before the reader's first touch ever), and the Earth's own
+  `touches`, `first_touch_ms`, `fps`, `slow`, `screen`.
+- **troubles**: toy, `what` (gpu, gpu-late, error).
+
+Rows from before December 28 have NULL in the new columns. Free plan: a visit or a session is a request, cards
+wait to go with one (or eight together), so a reader makes a few requests a minute at most.
 
 - The app: toy-kit's `chrome.rs` (`Reaction`, `Visit`, `In::React`, `Out::Visit`), Terra's `tally.rs` (the
   tally kept in its save on the device), and each frame's reaction button and sender: `toys/ios/Sources/Reactions.swift`,
@@ -13,7 +32,13 @@ day, no address kept. It is how the toys are weighed: which stay, which are mend
   bindings `DB` (D1 database `terra-visits`) and `LIMIT` (a rate limit, 30 a minute per address, not stored).
   CORS allows the owner's site only. Deploy by the Cloudflare API: `PUT accounts/<id>/workers/scripts/terra-visits`
   with `worker.js` as the module and those bindings. `schema.sql` is the table.
-- Reading it: a D1 query through the Cloudflare API (the owner's sessions have the Cloudflare connector), e.g.
+- The database: `schema.sql` is the whole of it; the one live since November 30 takes `migrations/` in order
+  (`migrations/2026-12-28-play.sql` before the worker that writes the new columns is deployed: the old worker
+  refuses a batch with a card in it, and keeps a visit's old fields only).
+- The report: `report.py` (one page: loved, left quickly, runs badly, passed over on the Earth, each platform,
+  frame rate by device). `report.py queries` prints the SQL to run on D1; `report.py html results.json out.html`
+  makes the page; `report.py check` runs it on made-up rows.
+- Reading it by hand: a D1 query through the Cloudflare API (the owner's sessions have the Cloudflare connector), e.g.
 
   ```sql
   SELECT toy, COUNT(*) AS visits, SUM(seconds) / 60 AS minutes, SUM(again) AS returns,
@@ -27,15 +52,18 @@ day, no address kept. It is how the toys are weighed: which stay, which are mend
 
 ## Privacy
 
-- iPhone: `toys/ios/PrivacyInfo.xcprivacy` lists Product Interaction, not linked to the reader, not tracking, for
-  Analytics. The App Store's privacy label (App Store Connect › App Privacy) must say the same before a release
-  to the store: Data Used to Track You: none; Data Not Linked to You: Usage Data › Product Interaction, for
-  Analytics. TestFlight builds don't show the label.
+- iPhone: `toys/ios/PrivacyInfo.xcprivacy` lists Product Interaction and Performance Data, not linked to the
+  reader, not tracking, for Analytics. The App Store's privacy label (App Store Connect › App Privacy) must say
+  the same before a release to the store: Data Used to Track You: none; Data Not Linked to You: Usage Data ›
+  Product Interaction, and Diagnostics › Performance Data, for Analytics. TestFlight builds don't show the label.
 - Android: the INTERNET permission, for this alone. Google Play's Data safety form, if Terra goes there: App
-  activity › App interactions, collected, not shared, not linked, for Analytics.
+  activity › App interactions, and App info and performance › Diagnostics, collected, not shared, not linked,
+  for Analytics.
 - Web: the page sends the same to the same endpoint, without cookies or a referrer.
 
 ## Checking it
 
+`node tools/visits/worker_check.mjs` runs the worker on every kind of row against the schema and the migration
+(Node's own SQLite for D1). `python3 tools/visits/report.py check` runs the report on made-up rows.
 `react_check.cjs` opens a toy in a web build, picks reactions in the menu, goes back to the Earth and prints the
 visit the page sent (the endpoint stubbed): its header says how to run it.

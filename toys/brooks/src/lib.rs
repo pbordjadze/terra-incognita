@@ -423,47 +423,52 @@ impl Toy for Brooks {
         }
     }
 
-    fn museum(&self) -> Vec<info::Exhibit> {
-        use info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Mona Lisa Descending a Staircase",
-                "Joan C. Gratz, Portland, Oregon, 1992",
-                "Modelling clay thinned with mineral oil until it pushes like oil paint, changed by hand and shot a frame at a time.",
-            )
-            .see(
-                "Read about Gratz at OPB",
-                "https://www.opb.org/television/programs/oregon-art-beat/article/portland-animator-joan-gratz-clay-painting-mona-lisa-descending-staircase/",
-            ),
-            Exhibit::sound(
-                "Yamaha DX7",
-                "Yamaha, Hamamatsu, Japan, 1983",
-                "Six sine oscillators a note, each able to bend another's frequency: here a log drum, a bell and a knock.",
-            )
-            .see(
-                "See it on Google Arts & Culture",
-                "https://artsandculture.google.com/asset/synthesizer-dx7-yamaha/ygGQHBnhsh0yaA",
-            ),
-            Exhibit::real(
-                "Sockeye at Brooks Falls",
-                "Katmai National Park and Preserve",
-                "A ranger reckons six or seven leaps in a hundred clear the falls; at the peak, up to 300 a minute.",
-            )
-            .see(
-                "Read the rangers' count",
-                "https://home.nps.gov/katm/blogs/one-fish-two-fish.htm",
-            ),
-            Exhibit::place(
-                "Brooks Falls, Katmai, Alaska",
-                "July, from the falls platform",
-                "Bears fish the falls all through July. A big male may catch and eat more than 30 fish in a day.",
-            )
-            .see(
-                "Watch the park's bearcam",
-                "https://home.nps.gov/katm/learn/photosmultimedia/brown-bear-salmon-cam-brooks-falls.htm",
-            ),
-        ]
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        museum()
     }
 }
 
 toy_kit::ios_shell!(Brooks);
+
+/// The museum card's labels (`Toy::museum`), for Terra's wings too.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Mona Lisa Descending a Staircase",
+            "Joan C. Gratz, Portland, Oregon, 1992",
+            "Modelling clay thinned with mineral oil until it pushes like oil paint, changed by hand and shot a frame at a time.",
+        ).at(-122.68, 45.52)
+        .see(
+            "Read about Gratz at OPB",
+            "https://www.opb.org/television/programs/oregon-art-beat/article/portland-animator-joan-gratz-clay-painting-mona-lisa-descending-staircase/",
+        ),
+        Exhibit::sound(
+            "Yamaha DX7",
+            "Yamaha, Hamamatsu, Japan, 1983",
+            "Six sine oscillators a note, each able to bend another's frequency: here a log drum, a bell and a knock.",
+        ).at(137.73, 34.71)
+        .see(
+            "See it on Google Arts & Culture",
+            "https://artsandculture.google.com/asset/synthesizer-dx7-yamaha/ygGQHBnhsh0yaA",
+        ),
+        Exhibit::real(
+            "Sockeye at Brooks Falls",
+            "Katmai National Park and Preserve",
+            "A ranger reckons six or seven leaps in a hundred clear the falls; at the peak, up to 300 a minute.",
+        ).here()
+        .see(
+            "Read the rangers' count",
+            "https://home.nps.gov/katm/blogs/one-fish-two-fish.htm",
+        ),
+        Exhibit::place(
+            "Brooks Falls, Katmai, Alaska",
+            "July, from the falls platform",
+            "Bears fish the falls all through July. A big male may catch and eat more than 30 fish in a day.",
+        )
+        .see(
+            "Watch the park's bearcam",
+            "https://home.nps.gov/katm/learn/photosmultimedia/brown-bear-salmon-cam-brooks-falls.htm",
+        ),
+    ]
+}

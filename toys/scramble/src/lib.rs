@@ -389,33 +389,7 @@ impl Toy for Scramble {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Running Cola is Africa",
-                "The Computer Technique Group, Tokyo, 1967–68",
-                "A FORTRAN program on Japan IBM's 7090 drove a CalComp drum plotter's one pen across a roll of paper.",
-            )
-            .see("See it at the V&A", "https://collections.vam.ac.uk/item/O155000/print-running-cola-is-africa"),
-            Exhibit::sound(
-                "Free Stochastic Music",
-                "Iannis Xenakis, IBM France, Paris, 1962",
-                "A FORTRAN program on an IBM 7090, the machine CTG used, drew every note by chance: its start, instrument, pitch, glissando, length and loudness.",
-            )
-            .see("Read about it from Open Book Publishers", "https://books.openbookpublishers.com/10.11647/obp.0390.08.pdf"),
-            Exhibit::real(
-                "Social force model for pedestrian dynamics",
-                "Dirk Helbing and Péter Molnár, Stuttgart, 1995",
-                "Push walkers only toward where they are going and away from each other, and they sort into lanes.",
-            )
-            .see("Read the paper", "https://arxiv.org/abs/cond-mat/9805244"),
-            Exhibit::place(
-                "Shibuya Scramble Crossing",
-                "Shibuya, Tokyo",
-                "Leave Shibuya Station by the Hachikō exit and wait for the lights. Everyone crosses at once.",
-            )
-            .see("Plan a visit with GO TOKYO", "https://www.gotokyo.org/en/spot/78/index.html"),
-        ]
+        crate::museum()
     }
 
     fn switches(&self) -> Vec<Switch> {
@@ -437,3 +411,34 @@ impl Toy for Scramble {
 }
 
 toy_kit::ios_shell!(Scramble);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Running Cola is Africa",
+            "The Computer Technique Group, Tokyo, 1967–68",
+            "A FORTRAN program on Japan IBM's 7090 drove a CalComp drum plotter's one pen across a roll of paper.",
+        ).at(139.69, 35.69)
+        .see("See it at the V&A", "https://collections.vam.ac.uk/item/O155000/print-running-cola-is-africa"),
+        Exhibit::sound(
+            "Free Stochastic Music",
+            "Iannis Xenakis, IBM France, Paris, 1962",
+            "A FORTRAN program on an IBM 7090, the machine CTG used, drew every note by chance: its start, instrument, pitch, glissando, length and loudness.",
+        ).at(2.35, 48.86)
+        .see("Read about it from Open Book Publishers", "https://books.openbookpublishers.com/10.11647/obp.0390.08.pdf"),
+        Exhibit::real(
+            "Social force model for pedestrian dynamics",
+            "Dirk Helbing and Péter Molnár, Stuttgart, 1995",
+            "Push walkers only toward where they are going and away from each other, and they sort into lanes.",
+        ).at(9.18, 48.78)
+        .see("Read the paper", "https://arxiv.org/abs/cond-mat/9805244"),
+        Exhibit::place(
+            "Shibuya Scramble Crossing",
+            "Shibuya, Tokyo",
+            "Leave Shibuya Station by the Hachikō exit and wait for the lights. Everyone crosses at once.",
+        )
+        .see("Plan a visit with GO TOKYO", "https://www.gotokyo.org/en/spot/78/index.html"),
+    ]
+}

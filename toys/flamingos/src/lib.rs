@@ -481,41 +481,46 @@ impl Toy for Flamingos {
         self.flock.set(i, on);
     }
 
-    fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Walking",
-                "Ryan Larkin, National Film Board of Canada, Montreal, 1968",
-                "People walking, each drawn its own way: pen line, colour wash, brush. Behind them, only white paper.",
-            )
-            .see("Watch the film", "https://www.nfb.ca/film/walking/"),
-            Exhibit::sound(
-                "Walking's soundtrack",
-                "David Fraser, Pat Patterson and Christopher Nutter, NFB, 1968",
-                "Music on the print's sound track. Here the flock calls, feet slosh in the shallows, and a string walks with them.",
-            )
-            .see("Hear it in the film", "https://www.nfb.ca/film/walking/"),
-            Exhibit::real(
-                "Flamingo group displays",
-                "Lesser flamingos, Phoeniconaias minor",
-                "They flag their heads, flash their wings and march. Lesser flamingos march best of all, legs moving as one.",
-            )
-            .see(
-                "Read the Wildfowl & Wetlands Trust's notes",
-                "https://www.wwt.org.uk/news-and-stories/news/flamingo-breeding-activity-a-few-insights-1",
-            ),
-            Exhibit::place(
-                "Lake Bogoria, Kenya",
-                "Loburu hot springs, western shore, Baringo County",
-                "A soda lake in the Rift Valley, some 200 hot springs on its shore, geysers among them. At times, up to two million flamingos.",
-            )
-            .see(
-                "Read the factsheet",
-                "https://www.keybiodiversityareas.org/site/factsheet/6435",
-            ),
-        ]
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        museum()
     }
 }
 
 toy_kit::ios_shell!(Flamingos);
+
+/// The museum card's labels (`Toy::museum`), for Terra's wings too.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Walking",
+            "Ryan Larkin, National Film Board of Canada, Montreal, 1968",
+            "People walking, each drawn its own way: pen line, colour wash, brush. Behind them, only white paper.",
+        ).at(-73.57, 45.5)
+        .see("Watch the film", "https://www.nfb.ca/film/walking/"),
+        Exhibit::sound(
+            "Walking's soundtrack",
+            "David Fraser, Pat Patterson and Christopher Nutter, NFB, 1968",
+            "Music on the print's sound track. Here the flock calls, feet slosh in the shallows, and a string walks with them.",
+        ).at(-73.57, 45.5)
+        .see("Hear it in the film", "https://www.nfb.ca/film/walking/"),
+        Exhibit::real(
+            "Flamingo group displays",
+            "Lesser flamingos, Phoeniconaias minor",
+            "They flag their heads, flash their wings and march. Lesser flamingos march best of all, legs moving as one.",
+        ).here()
+        .see(
+            "Read the Wildfowl & Wetlands Trust's notes",
+            "https://www.wwt.org.uk/news-and-stories/news/flamingo-breeding-activity-a-few-insights-1",
+        ),
+        Exhibit::place(
+            "Lake Bogoria, Kenya",
+            "Loburu hot springs, western shore, Baringo County",
+            "A soda lake in the Rift Valley, some 200 hot springs on its shore, geysers among them. At times, up to two million flamingos.",
+        )
+        .see(
+            "Read the factsheet",
+            "https://www.keybiodiversityareas.org/site/factsheet/6435",
+        ),
+    ]
+}

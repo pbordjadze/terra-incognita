@@ -12,7 +12,7 @@
 pub mod board;
 pub mod cel;
 pub mod herd;
-mod museum;
+pub mod museum;
 pub mod pose;
 pub mod sound;
 pub mod view;

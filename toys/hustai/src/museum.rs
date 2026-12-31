@@ -9,13 +9,13 @@ pub fn labels() -> Vec<Exhibit> {
             "Two Friends (Хоёр найз)",
             "Ts. Zandraa, Mongol Kino, Ulaanbaatar, 1962–63",
             "Mongolia's first animated film. Figures sculpted in clay, moved by hand, photographed a frame at a time.",
-        )
+        ).at(106.92, 47.92)
         .see("Read about it at Montsame", "https://montsame.mn/mn/read/211565"),
         Exhibit::sound(
             "The morin khuur",
             "The horse-head fiddle of the Mongolian steppe",
             "Two strings of horsehair under a horsehair bow. Here it plays the stallion's gallop on a film's sound track.",
-        )
+        ).at(106.92, 47.92)
         .see(
             "Read UNESCO's page",
             "https://ich.unesco.org/en/RL/traditional-music-of-the-morin-khuur-00068",
@@ -24,7 +24,7 @@ pub fn labels() -> Vec<Exhibit> {
             "Wolves at Hustai",
             "Foundation for the Preservation and Protection of the Przewalski Horse",
             "Foals are most at risk in their first week. The stallion and mares stand round them in a ring.",
-        )
+        ).here()
         .see(
             "Read the foundation's page",
             "https://przewalskihorse.nl/unique-but-why/wolves/",

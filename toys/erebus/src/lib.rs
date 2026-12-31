@@ -18,7 +18,7 @@ pub mod rng;
 pub mod scenery;
 pub mod sim;
 pub mod sound;
-mod words;
+pub mod words;
 
 use brush::{Brush, Sheet};
 use camera::{Camera, Print};

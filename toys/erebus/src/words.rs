@@ -28,7 +28,7 @@ pub fn museum() -> Vec<Exhibit> {
             "The Frog, the Dog and the Devil",
             "Bob Stenhouse, National Film Unit, Wellington, 1986",
             "Every frame is many exposures through mattes on a 35 mm camera, up to 35 passes. That is where its glow comes from.",
-        )
+        ).at(174.78, -41.29)
         .see(
             "Watch it at NZ On Screen",
             "https://www.nzonscreen.com/title/the-frog-the-dog-and-the-devil-1986",
@@ -37,7 +37,7 @@ pub fn museum() -> Vec<Exhibit> {
             "Fairlight CMI",
             "Fairlight Instruments, Sydney, 1979",
             "An early sampler: eight voices of 8-bit sound. Here it plays samples made in code: steam, ice and a boom.",
-        )
+        ).at(151.21, -33.87)
         .see(
             "See one at the Computer History Museum",
             "https://www.computerhistory.org/collections/catalog/102642918",
@@ -46,7 +46,7 @@ pub fn museum() -> Vec<Exhibit> {
             "Fumarolic ice towers on Mount Erebus",
             "G. Holdsworth and F. C. Ugolini, Journal of Glaciology, 1965",
             "The towers form as the vents' vapour freezes. Most are 6 to 10 m high, and some are open at the crest.",
-        )
+        ).here()
         .see(
             "Read the letter",
             "https://www.cambridge.org/core/product/84E2CB5FB87115E72E284ACD58595E45/core-reader",

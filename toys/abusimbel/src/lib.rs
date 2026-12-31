@@ -325,42 +325,7 @@ impl AbuSimbel {
 
 impl Toy for AbuSimbel {
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Mafish Fayda",
-                "the Frenkel brothers, Cairo, 1936",
-                "Egypt's first cartoon, Mish-Mish Effendi in a fez: drawings on cels, shot on a camera stand they built themselves, after hours in their furniture shop.",
-            )
-            .see(
-                "Read about it at Cartoon Research",
-                "https://cartoonresearch.com/index.php/mish-mish-and-more-the-frenkel-brothers/",
-            ),
-            Exhibit::sound(
-                "The Cairo Congress of Arab Music",
-                "Cairo, 1932",
-                "Ensembles from across the Arab world came to play, and 334 performances were recorded. Here a qanun, a nay and a darbuka, with the hiss of a 1930s film's soundtrack.",
-            )
-            .see(
-                "Read about it",
-                "https://en.wikipedia.org/wiki/Cairo_Congress_of_Arab_Music",
-            ),
-            Exhibit::real(
-                "The sun in the sanctuary",
-                "Abu Simbel, every 22 February and 22 October",
-                "For about twenty minutes after sunrise the light runs some 60 m into the rock and falls on the statues of the king and two gods.",
-            )
-            .see(
-                "Read the report",
-                "https://www.cp24.com/news/world/2026/10/22/twice-a-year-a-golden-sunbeam-illuminates-a-3000-year-old-egyptian-temple/",
-            ),
-            Exhibit::place(
-                "The Great Temple, Abu Simbel, Egypt",
-                "Above Lake Nasser, near the border with Sudan",
-                "Cut into 1,036 blocks and moved up the cliff in the 1960s, away from the new lake, and set again to face the sunrise.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Abu_Simbel"),
-        ]
+        museum()
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
@@ -659,3 +624,43 @@ impl Toy for AbuSimbel {
 }
 
 toy_kit::ios_shell!(AbuSimbel);
+
+/// The museum card's labels (`Toy::museum`), for Terra's wings too.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Mafish Fayda",
+            "the Frenkel brothers, Cairo, 1936",
+            "Egypt's first cartoon, Mish-Mish Effendi in a fez: drawings on cels, shot on a camera stand they built themselves, after hours in their furniture shop.",
+        ).at(31.24, 30.04)
+        .see(
+            "Read about it at Cartoon Research",
+            "https://cartoonresearch.com/index.php/mish-mish-and-more-the-frenkel-brothers/",
+        ),
+        Exhibit::sound(
+            "The Cairo Congress of Arab Music",
+            "Cairo, 1932",
+            "Ensembles from across the Arab world came to play, and 334 performances were recorded. Here a qanun, a nay and a darbuka, with the hiss of a 1930s film's soundtrack.",
+        ).at(31.24, 30.04)
+        .see(
+            "Read about it",
+            "https://en.wikipedia.org/wiki/Cairo_Congress_of_Arab_Music",
+        ),
+        Exhibit::real(
+            "The sun in the sanctuary",
+            "Abu Simbel, every 22 February and 22 October",
+            "For about twenty minutes after sunrise the light runs some 60 m into the rock and falls on the statues of the king and two gods.",
+        ).here()
+        .see(
+            "Read the report",
+            "https://www.cp24.com/news/world/2026/10/22/twice-a-year-a-golden-sunbeam-illuminates-a-3000-year-old-egyptian-temple/",
+        ),
+        Exhibit::place(
+            "The Great Temple, Abu Simbel, Egypt",
+            "Above Lake Nasser, near the border with Sudan",
+            "Cut into 1,036 blocks and moved up the cliff in the 1960s, away from the new lake, and set again to face the sunrise.",
+        )
+        .see("Read about it", "https://en.wikipedia.org/wiki/Abu_Simbel"),
+    ]
+}

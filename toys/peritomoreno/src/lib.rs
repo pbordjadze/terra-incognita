@@ -472,39 +472,7 @@ impl Toy for PeritoMoreno {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Bongo Rock",
-                "Luis Bras, Rosario, 1969",
-                "No camera: 9,000 frames of fogged film scratched by hand with a record player's needle.",
-            )
-            .see("Read about it", "https://es.wikipedia.org/wiki/Luis_Bras"),
-            Exhibit::sound(
-                "Toc, toc, toc...",
-                "Luis Bras, Rosario, 1965",
-                "Scratched and painted on film in time with one sound: a pencil knocking on a table.",
-            )
-            .see(
-                "Read about it",
-                "https://lumiererosario.gob.ar/web/100-anos-de-luis-bras-cortometrajes-historieta/",
-            ),
-            Exhibit::real(
-                "The 2004 outburst flood at Glaciar Perito Moreno",
-                "Guillermo Chinni and Charles Warren, Journal of Glaciology, 2004",
-                "In 2004 the arm rose 10.5 m before water broke a tunnel through the dam; its roof came down at 19:10 on 14 March.",
-            )
-            .see("Read the paper", "https://doi.org/10.3189/172756504781829792"),
-            Exhibit::place(
-                "Glaciar Perito Moreno, Santa Cruz, Argentina",
-                "Los Glaciares National Park, 80 km from El Calafate",
-                "Walkways on the Península de Magallanes face the front.",
-            )
-            .see(
-                "See the walkways' map",
-                "https://argentina.gob.ar/sites/default/files/2019/06/mapa_pasarelas_-_el_calafate_2024.pdf",
-            ),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -519,3 +487,40 @@ impl Toy for PeritoMoreno {
 }
 
 toy_kit::ios_shell!(PeritoMoreno);
+
+/// The museum card's labels (`Toy::museum`), for Terra's wings too.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Bongo Rock",
+            "Luis Bras, Rosario, 1969",
+            "No camera: 9,000 frames of fogged film scratched by hand with a record player's needle.",
+        ).at(-60.64, -32.95)
+        .see("Read about it", "https://es.wikipedia.org/wiki/Luis_Bras"),
+        Exhibit::sound(
+            "Toc, toc, toc...",
+            "Luis Bras, Rosario, 1965",
+            "Scratched and painted on film in time with one sound: a pencil knocking on a table.",
+        ).at(-60.64, -32.95)
+        .see(
+            "Read about it",
+            "https://lumiererosario.gob.ar/web/100-anos-de-luis-bras-cortometrajes-historieta/",
+        ),
+        Exhibit::real(
+            "The 2004 outburst flood at Glaciar Perito Moreno",
+            "Guillermo Chinni and Charles Warren, Journal of Glaciology, 2004",
+            "In 2004 the arm rose 10.5 m before water broke a tunnel through the dam; its roof came down at 19:10 on 14 March.",
+        ).here()
+        .see("Read the paper", "https://doi.org/10.3189/172756504781829792"),
+        Exhibit::place(
+            "Glaciar Perito Moreno, Santa Cruz, Argentina",
+            "Los Glaciares National Park, 80 km from El Calafate",
+            "Walkways on the Península de Magallanes face the front.",
+        )
+        .see(
+            "See the walkways' map",
+            "https://argentina.gob.ar/sites/default/files/2019/06/mapa_pasarelas_-_el_calafate_2024.pdf",
+        ),
+    ]
+}

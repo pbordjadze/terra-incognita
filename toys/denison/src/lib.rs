@@ -339,46 +339,8 @@ impl Toy for Denison {
         })
     }
 
-    fn museum(&self) -> Vec<info::Exhibit> {
-        use info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Cartoons of the Moment",
-                "Harry Julius, Australasian Gazette, Sydney, 1915–16",
-                "Australia's first cinema cartoons: chalk on a blackboard and figures cut from card, shot a frame at a time; cotton wool for smoke.",
-            )
-            .see(
-                "Read about it at ACMI",
-                "https://www.acmi.net.au/works/118318--collected-cartoons-of-the-moment-by-harry-julius-nfsa-compilation/",
-            ),
-            Exhibit::sound(
-                "A wind machine",
-                "Theatre effects, England, about 1900",
-                "A slatted wooden drum turned by hand against stretched canvas. Turn it faster and the wind rises.",
-            )
-            .see(
-                "See one at the V&A",
-                "https://collections.vam.ac.uk/item/O74193/sound-machine",
-            ),
-            Exhibit::real(
-                "The katabatic winds of Cape Denison and Port Martin",
-                "Thomas R. Parish, Polar Record, 1981",
-                "Mawson's records read again: a mean of 19.3 metres a second, beyond any surface wind measured before.",
-            )
-            .see(
-                "Read the paper",
-                "https://www.cambridge.org/core/journals/polar-record/article/katabatic-winds-of-cape-denison-and-port-martin/C1555111AB29A7987ED757DBC1DEC78A",
-            ),
-            Exhibit::place(
-                "Mawson's Huts, Cape Denison",
-                "Commonwealth Bay, East Antarctica",
-                "The expedition's huts still stand in the cape's westernmost valley, by Boat Harbour, in a wind always from the south.",
-            )
-            .see(
-                "Read about the cape",
-                "https://mawsonshuts.antarctica.gov.au/national-heritage/the-physical-remains/cape-denison-landscape/",
-            ),
-        ]
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -393,3 +355,46 @@ impl Toy for Denison {
 }
 
 toy_kit::ios_shell!(Denison);
+
+/// The museum card's labels (`Toy::museum`), for Terra's wings too.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Cartoons of the Moment",
+            "Harry Julius, Australasian Gazette, Sydney, 1915–16",
+            "Australia's first cinema cartoons: chalk on a blackboard and figures cut from card, shot a frame at a time; cotton wool for smoke.",
+        ).at(151.21, -33.87)
+        .see(
+            "Read about it at ACMI",
+            "https://www.acmi.net.au/works/118318--collected-cartoons-of-the-moment-by-harry-julius-nfsa-compilation/",
+        ),
+        Exhibit::sound(
+            "A wind machine",
+            "Theatre effects, England, about 1900",
+            "A slatted wooden drum turned by hand against stretched canvas. Turn it faster and the wind rises.",
+        ).at(-0.13, 51.51)
+        .see(
+            "See one at the V&A",
+            "https://collections.vam.ac.uk/item/O74193/sound-machine",
+        ),
+        Exhibit::real(
+            "The katabatic winds of Cape Denison and Port Martin",
+            "Thomas R. Parish, Polar Record, 1981",
+            "Mawson's records read again: a mean of 19.3 metres a second, beyond any surface wind measured before.",
+        ).here()
+        .see(
+            "Read the paper",
+            "https://www.cambridge.org/core/journals/polar-record/article/katabatic-winds-of-cape-denison-and-port-martin/C1555111AB29A7987ED757DBC1DEC78A",
+        ),
+        Exhibit::place(
+            "Mawson's Huts, Cape Denison",
+            "Commonwealth Bay, East Antarctica",
+            "The expedition's huts still stand in the cape's westernmost valley, by Boat Harbour, in a wind always from the south.",
+        )
+        .see(
+            "Read about the cape",
+            "https://mawsonshuts.antarctica.gov.au/national-heritage/the-physical-remains/cape-denison-landscape/",
+        ),
+    ]
+}

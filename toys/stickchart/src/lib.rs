@@ -658,14 +658,14 @@ fn turn4(a: f32) -> f32 {
 }
 
 /// The museum card's labels.
-fn museum() -> Vec<info::Exhibit> {
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "Sound Waves in Air",
             "Physical Science Study Committee, Educational Services Inc., 1961",
             "A real ripple tank under one lamp. The waves throw bright lines and shadows on white paper below, filmed from above.",
-        )
+        ).at(-71.11, 42.37)
         .see(
             "Watch it at the Internet Archive",
             "https://archive.org/details/SoundWavesInAir",
@@ -674,7 +674,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Sound Waves in Air",
             "Richard Bolt for the PSSC, 1961",
             "An audio oscillator and horn loudspeakers on a studio floor. Here the swell laps at each shell, and a quiet tone behind it rises with each crest.",
-        )
+        ).at(-71.11, 42.37)
         .see(
             "Watch it at the Internet Archive",
             "https://archive.org/details/SoundWavesInAir",
@@ -683,7 +683,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Wave Navigation in the Marshall Islands",
             "Genz, Aucan, Merrifield, Finney, Joel and Kelen, Oceanography, 2009",
             "The east swell wraps round an atoll and crosses in its lee: nit in kōt, the bird cage. Captain Korent Joel felt it some 30 km from land.",
-        )
+        ).here()
         .see(
             "Read the paper",
             "https://tos.org/oceanography/article/wave-navigation-in-the-marshall-islands-comparing-indigenous-and-western-sc",
