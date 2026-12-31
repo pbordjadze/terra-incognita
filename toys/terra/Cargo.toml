@@ -75,6 +75,12 @@ floods = { path = "../floods" }
 ijen = { path = "../ijen" }
 paradise = { path = "../paradise" }
 fakarava = { path = "../fakarava" }
+swarm = { path = "../swarm" }
+pebbles = { path = "../pebbles" }
+kecak = { path = "../kecak" }
+castells = { path = "../castells" }
+ringing = { path = "../ringing" }
+fiddlers = { path = "../fiddlers" }
 bottle = { path = "../bottle" }
 barrel = { path = "../barrel" }
 quebrada = { path = "../quebrada" }

@@ -1,0 +1,23 @@
+[package]
+name = "kecak"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Kecak (a working title): the kecak at Uluwatu, Bali, a circle of men round a lamp chanting cak in three interlocking parts; each player keeps one part of the circle. Painted round a card disc and seen in a mirror through its slits, as Joseph Plateau's phenakistiscope was (1833); voiced by a bellows-and-reed speaking machine."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "kecak-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

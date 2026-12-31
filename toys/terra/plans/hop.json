@@ -1,5 +1,5 @@
 {
- "_": "A reader hopping between lights eight times a second (Marsh and Calving), then raising and putting away one card as fast: the flash check's case for card.rs RAISE_GAP (steam press access 4; before it, four flashes a second).",
+ "_": "A reader hopping between lights eight times a second (Strokkur and Calving), then raising and putting away one card as fast (Dark Sky's): the flash check's case for card.rs RAISE_GAP (steam press access 4; before it, four flashes a second). Marsh's light, which these used, is gathered with Swarm's at this nearness.",
  "size": [
   1179,
   2556
@@ -7,7 +7,7 @@
  "ppp": 3,
  "seconds": 9,
  "fps": 20,
- "restore": "{\"camera\":{\"lon\":-70.67,\"lat\":41.53,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"barchans\",\"pando\",\"hoh\",\"moonroad\",\"biobay\",\"shimmering\",\"redcrabs\",\"fairy\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"bore\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"sardines\",\"monarchs\",\"scramble\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"lokbatan\",\"minarets\",\"ararat\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\"]}",
+ "restore": "{\"camera\":{\"lon\":-70.67,\"lat\":41.53,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"barchans\",\"pando\",\"hoh\",\"moonroad\",\"biobay\",\"shimmering\",\"redcrabs\",\"fairy\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"bore\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"sardines\",\"monarchs\",\"scramble\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"lokbatan\",\"minarets\",\"ararat\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"swarm\",\"pebbles\",\"kecak\",\"castells\",\"ringing\",\"fiddlers\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\"]}",
  "events": [
   {
    "t": 0.0,
@@ -19,7 +19,7 @@
   },
   {
    "t": 1.0,
-   "tap": "marsh"
+   "tap": "strokkur"
   },
   {
    "t": 1.125,
@@ -27,7 +27,7 @@
   },
   {
    "t": 1.25,
-   "tap": "marsh"
+   "tap": "strokkur"
   },
   {
    "t": 1.375,
@@ -35,7 +35,7 @@
   },
   {
    "t": 1.5,
-   "tap": "marsh"
+   "tap": "strokkur"
   },
   {
    "t": 1.625,
@@ -43,7 +43,7 @@
   },
   {
    "t": 1.75,
-   "tap": "marsh"
+   "tap": "strokkur"
   },
   {
    "t": 1.875,
@@ -51,7 +51,7 @@
   },
   {
    "t": 2.0,
-   "tap": "marsh"
+   "tap": "strokkur"
   },
   {
    "t": 2.125,
@@ -59,7 +59,7 @@
   },
   {
    "t": 2.25,
-   "tap": "marsh"
+   "tap": "strokkur"
   },
   {
    "t": 2.375,
@@ -67,7 +67,7 @@
   },
   {
    "t": 2.5,
-   "tap": "marsh"
+   "tap": "strokkur"
   },
   {
    "t": 2.625,
@@ -75,7 +75,7 @@
   },
   {
    "t": 2.75,
-   "tap": "marsh"
+   "tap": "strokkur"
   },
   {
    "t": 2.875,
@@ -83,7 +83,7 @@
   },
   {
    "t": 3.0,
-   "tap": "marsh"
+   "tap": "strokkur"
   },
   {
    "t": 3.125,
@@ -91,7 +91,7 @@
   },
   {
    "t": 3.25,
-   "tap": "marsh"
+   "tap": "strokkur"
   },
   {
    "t": 3.375,
@@ -99,7 +99,7 @@
   },
   {
    "t": 3.5,
-   "tap": "marsh"
+   "tap": "strokkur"
   },
   {
    "t": 3.625,
@@ -107,7 +107,7 @@
   },
   {
    "t": 3.75,
-   "tap": "marsh"
+   "tap": "strokkur"
   },
   {
    "t": 3.875,
@@ -115,7 +115,7 @@
   },
   {
    "t": 5.0,
-   "tap": "marsh"
+   "tap": "skyglow"
   },
   {
    "t": 5.125,
@@ -126,7 +126,7 @@
   },
   {
    "t": 5.25,
-   "tap": "marsh"
+   "tap": "skyglow"
   },
   {
    "t": 5.375,
@@ -137,7 +137,7 @@
   },
   {
    "t": 5.5,
-   "tap": "marsh"
+   "tap": "skyglow"
   },
   {
    "t": 5.625,
@@ -148,7 +148,7 @@
   },
   {
    "t": 5.75,
-   "tap": "marsh"
+   "tap": "skyglow"
   },
   {
    "t": 5.875,
@@ -159,7 +159,7 @@
   },
   {
    "t": 6.0,
-   "tap": "marsh"
+   "tap": "skyglow"
   },
   {
    "t": 6.125,
@@ -170,7 +170,7 @@
   },
   {
    "t": 6.25,
-   "tap": "marsh"
+   "tap": "skyglow"
   },
   {
    "t": 6.375,
@@ -181,7 +181,7 @@
   },
   {
    "t": 6.5,
-   "tap": "marsh"
+   "tap": "skyglow"
   },
   {
    "t": 6.625,
@@ -192,7 +192,7 @@
   },
   {
    "t": 6.75,
-   "tap": "marsh"
+   "tap": "skyglow"
   },
   {
    "t": 6.875,
@@ -203,7 +203,7 @@
   },
   {
    "t": 7.0,
-   "tap": "marsh"
+   "tap": "skyglow"
   },
   {
    "t": 7.125,
@@ -214,7 +214,7 @@
   },
   {
    "t": 7.25,
-   "tap": "marsh"
+   "tap": "skyglow"
   },
   {
    "t": 7.375,
@@ -225,7 +225,7 @@
   },
   {
    "t": 7.5,
-   "tap": "marsh"
+   "tap": "skyglow"
   },
   {
    "t": 7.625,
@@ -236,7 +236,7 @@
   },
   {
    "t": 7.75,
-   "tap": "marsh"
+   "tap": "skyglow"
   },
   {
    "t": 7.875,

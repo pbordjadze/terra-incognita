@@ -2,7 +2,8 @@
 """Every toy on Terra's globe played with someone else wears its mark, and no toy played alone does: Terra's
 `doors/play.rs` names each toy for two or for a group (its light then wears a hairline orbit with beads), and a
 toy's code says how it is played. A toy whose crate uses the kit's seats (several people on one screen) or
-plays together (`together`, a link, a gift, a room of phones, the world's one shared game) must be named in
+plays together (`together`, a link, a gift, a room of phones, the world's one shared game, or a round held
+by the whole table, `rounds::Play::Together` or `Rules::together(`, in code, not comments) must be named in
 play.rs; one named there must use one of them. Fails, naming the toy. Ids in play.rs not yet on the globe are
 games still coming and are left alone. Run by ci/lint.sh.
 
@@ -51,12 +52,26 @@ def named() -> set[str]:
     return set(re.findall(r'"(\w+)"', body))
 
 
+# a round held or lost by the whole table, as a token in the code (not a comment's words)
+TOGETHER = re.compile(r"\bPlay::Together\b|\bRules::together\(")
+# a string literal (kept: a `//` in it is no comment) or a line comment (dropped)
+STRING_OR_COMMENT = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*')
+
+
+def code(src: str) -> str:
+    """The Rust source without its `//` comments (doc comments too)."""
+    return STRING_OR_COMMENT.sub(lambda m: m[0] if m[0].startswith('"') else "", src)
+
+
 def plays_with_others(crate: Path) -> bool:
     """Whether the crate's code names one of the kit's lines for play with others: `toy_kit::seats::…`, or
     `seats` among the names a `use toy_kit::{…};` brings in at its top level (nested braces and all)."""
     for f in (crate / "src").rglob("*.rs"):
         src = f.read_text()
         if any(m in LINES for m in PATH.findall(src)):
+            return True
+        # a table's game on the kit's rounds held or lost together (Ringing's band: its seats are its ropes)
+        if TOGETHER.search(code(src)):
             return True
         for group in USE.findall(src):
             depth, top = 0, ""

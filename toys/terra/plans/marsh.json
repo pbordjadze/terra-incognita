@@ -1,8 +1,8 @@
 {
  "strict_taps": true,
- "_": "Magnet Marsh, its light at Woods Hole, Massachusetts, bacteria steering by the magnetic field. Touched, its card comes up; the card touched, it opens, feeling the phone; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":-70.67,\"lat\":41.53,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"barchans\",\"pando\",\"hoh\",\"moonroad\",\"biobay\",\"shimmering\",\"redcrabs\",\"fairy\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"bore\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"sardines\",\"monarchs\",\"scramble\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"lokbatan\",\"minarets\",\"ararat\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\"]}",
- "seconds": 14,
+ "_": "Magnet Marsh, its light at Woods Hole, Massachusetts, bacteria steering by the magnetic field, gathered with Swarm's 150 km away: three touches bring the Earth near enough to part them and the fourth raises its card; the card touched, it opens, feeling the phone; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":-70.67,\"lat\":41.53,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"barchans\",\"pando\",\"hoh\",\"moonroad\",\"biobay\",\"shimmering\",\"redcrabs\",\"fairy\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"bore\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"sardines\",\"monarchs\",\"scramble\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"lokbatan\",\"minarets\",\"ararat\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"swarm\",\"pebbles\",\"kecak\",\"castells\",\"ringing\",\"fiddlers\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\"]}",
+ "seconds": 24,
  "fps": 20,
  "events": [
   {
@@ -18,11 +18,23 @@
    "tap": "marsh"
   },
   {
-   "t": 2.6,
+   "t": 4.0,
+   "tap": "marsh"
+  },
+  {
+   "t": 7.0,
+   "tap": "marsh"
+  },
+  {
+   "t": 10.0,
+   "tap": "marsh"
+  },
+  {
+   "t": 12.6,
    "tap": "card"
   },
   {
-   "t": 9.0,
+   "t": 19.0,
    "tap": "earth"
   }
  ],
@@ -32,29 +44,29 @@
    "name": "the-light"
   },
   {
-   "t": 2.4,
+   "t": 12.4,
    "name": "card"
   },
   {
-   "t": 3.0,
+   "t": 13.0,
    "name": "opening"
   },
   {
-   "t": 7.5,
+   "t": 17.5,
    "name": "inside"
   },
   {
-   "t": 10.0,
+   "t": 20.0,
    "name": "back-to-card"
   },
   {
-   "t": 13.8,
+   "t": 23.8,
    "name": "back"
   }
  ],
  "film": {
   "from": 0.5,
-  "to": 14,
+  "to": 24,
   "every": 0.1
  }
 }

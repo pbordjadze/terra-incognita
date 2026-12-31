@@ -1,0 +1,23 @@
+[package]
+name = "swarm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Swarm (a working title): a honeybee swarm on Appledore Island, Maine, choosing its new home by its scouts' dances, stop signals and a quorum at the box; a party game for up to four round one phone or tablet. Drawn in wax and watercolour ink, double-exposed, as John and Faith Hubley made Moonbird (New York, 1959)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "swarm-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

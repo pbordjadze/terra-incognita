@@ -1,0 +1,24 @@
+[package]
+name = "ringing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Ringing (a working title): the ring of eight at Boughton under Blean, Kent, rung in rounds and plain hunt by whoever is round the table, the tower's band ringing the rest. Watercolour on cardboard cut-outs moved a frame at a time under a 16 mm camera, as Smallfilms made Ivor the Engine at Blean."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "ringing-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
