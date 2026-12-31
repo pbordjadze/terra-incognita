@@ -433,6 +433,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "dominoes"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "elkmont"
 version = "0.1.0"
 dependencies = [
@@ -1745,6 +1757,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "terni"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "terra"
 version = "0.1.0"
 dependencies = [
@@ -1766,6 +1790,7 @@ dependencies = [
  "calving",
  "catatumbo",
  "delta",
+ "dominoes",
  "elkmont",
  "fakarava",
  "floods",
@@ -1807,6 +1832,7 @@ dependencies = [
  "singingice",
  "skyglow",
  "strokkur",
+ "terni",
  "throats",
  "tigerfish",
  "toy-kit",

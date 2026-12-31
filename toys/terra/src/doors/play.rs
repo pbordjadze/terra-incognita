@@ -37,10 +37,14 @@ pub fn company(id: &str) -> Company {
         | "lighthouses" | "tides" | "pteroptyx" | "wrens" | "silbo" | "tungara" | "sofar"
         | "spawning"
         // left for a friend
-        | "bottle" | "barrel" | "cairn" => Company::Two,
+        | "bottle" | "barrel" | "cairn"
+        // family games: two at a board
+        | "terni" => Company::Two,
         // three or more on one phone
         "kecak" | "castells" | "ringing" | "swarm" | "fiddlers" | "applause" | "pebbles"
         | "antbridge" | "vacancy" | "laguna"
+        // family games: up to four round the phone
+        | "dominoes"
         // phones round one big screen
         | "howl" | "crickets" | "dragonboats" | "weaverants"
         // everyone at once

@@ -1,0 +1,9 @@
+{"_": "A person sits at the bottom (a tap on their side) and plays the middle, then a corner; the toy answers from the top; three in a row is cut through and the tally scratched.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 20, "events": [
+  {"t": 1.0, "tap": "seat0"},
+  {"t": 2.6, "tap": "p4"},
+  {"t": 4.6, "tap": "p0"},
+  {"t": 6.6, "tap": "p8"},
+  {"t": 8.6, "tap": "p6"},
+  {"t": 10.6, "tap": "p2"}],
+  "film": { "from": 0.0, "to": 16.0, "every": 0.041666667, "fingers": true },
+  "shots": [{"t": 1.5, "name": "sat"}, {"t": 3.2, "name": "middle"}, {"t": 7.0, "name": "three"}, {"t": 12.0, "name": "late"}, {"t": 15.5, "name": "end"}], "audio": true}

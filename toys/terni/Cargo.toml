@@ -1,0 +1,25 @@
+[package]
+name = "terni"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Three in a row (a working title): noughts and crosses and the Roman three-pebble game, on the boards scratched into the steps of the Basilica Julia in the Roman Forum; pencil on paper under tracing paper, as Francesco and Fernando Cerchio made Notturno n. 2 (Turin, 1935)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "terni-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

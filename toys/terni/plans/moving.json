@@ -1,0 +1,11 @@
+{"_": "The moving game: a person lays three pebbles, then drags one along a line to the next point; the toy answers.", "size": [1179, 2556], "ppp": 3, "seconds": 22, "fps": 20, "events": [
+  {"t": 0.8, "tap": "switches"}, {"t": 1.0, "switch": [0, false]}, {"t": 1.4, "tap": [195, 120], "inert": true},
+  {"t": 2.2, "tap": "seat0"},
+  {"t": 3.8, "tap": "p0"},
+  {"t": 5.8, "tap": "p8"},
+  {"t": 7.8, "tap": "p6"},
+  {"t": 9.8, "tap": "p2"},
+  {"t": 10.8, "drag": ["p6", "p3"], "for": 0.6},
+  {"t": 12.8, "drag": ["p0", "p1"], "for": 0.6},
+  {"t": 14.8, "drag": ["p8", "p7"], "for": 0.6}],
+  "shots": [{"t": 4.2, "name": "first"}, {"t": 9.0, "name": "laid"}, {"t": 11.1, "name": "dragging"}, {"t": 13.5, "name": "slid"}, {"t": 20.0, "name": "late"}], "audio": true}
