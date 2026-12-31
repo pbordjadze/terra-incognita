@@ -1,0 +1,25 @@
+[package]
+name = "bianzhong"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Bianzhong (a working title): the two-tone bronze bells of Marquis Yi of Zeng (Suizhou, 433 BCE), each ringing one note struck at its centre and another a third above struck at its side; painted as the lacquer of his tomb was painted."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "bianzhong-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

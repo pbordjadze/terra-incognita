@@ -1,12 +1,14 @@
-//! Where Terra's lights are: one line for each toy it holds.
+//! Where Terra's lights are: one line for each toy it holds (the music lights' groups are beside it, in music.rs).
 
+use super::music::{instruments, voices_and_water};
 use super::Door;
 use crate::rooms;
 
-/// Every toy Terra holds, one entry each. A new toy: its crate in Cargo.toml, its entry here (its name, where
-/// it is and one line for its postcard, where it opens, its colour, its note, its museum card: `<toy>::museum`,
-/// every label of which says where it comes from), and its name in
-/// tools/toys/terra/manifest.py. That is all: every light is the same plain light of its colour.
+/// Every toy Terra holds, one entry each. A new toy: its crate in Cargo.toml, its entry here or in music.rs (its
+/// name, where it is and one line for its postcard, where it opens, its colour, its note, its museum card:
+/// `<toy>::museum`, every label of which says where it comes from), and its name in
+/// tools/toys/terra/manifest.py (tools/toys/terra/register.py does all of it). Every light is the same plain light
+/// of its colour.
 pub fn doors() -> Vec<Door> {
     let mut all = globes();
     all.extend(scenes());
@@ -24,6 +26,8 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(instruments());
+    all.extend(voices_and_water());
     // (a study of the Earth crowded, for the headless check only: `crowd.rs`)
     let study = super::crowd::doors(&all[1]);
     all.extend(study);

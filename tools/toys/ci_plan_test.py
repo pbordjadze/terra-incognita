@@ -59,7 +59,11 @@ OWL_LOCK = '\n[[package]]\nname = "owl"\nversion = "0.1.0"\n'
 PLAN_START = '{"restore": "{\\"camera\\":{\\"lon\\":1},\\"known\\":[%s]}", "seconds": %s}\n'
 PLACES = ('fn doors() -> Vec<Door> {\n    all.extend(a());\n    all\n}\n\nfn a() -> Vec<Door> {\n    vec![\n        Door {\n'
           '            id: "frost",\n        },\n        Door {\n            id: "bats",\n        },\n    ]\n}\n')
+# a group file beside places.rs (as music.rs is), its group fn's doors judged as places.rs's
+MUSIC = 'pub fn m() -> Vec<Door> {\n    vec![\n        Door {\n            id: "frost",\n        },\n    ]\n}\n'
+MUSIC_OWL = MUSIC.replace('    ]\n}', '        Door {\n            id: "owl",\n            at: [owl::PLACE.0, owl::PLACE.1],\n        },\n    ]\n}')
 JOIN_BASE = {
+    'toys/terra/src/doors/music.rs': MUSIC,
     'toys/Cargo.toml': '[workspace]\nmembers = ["terra", "frost", "bats", "swell"]\n\n[profile.release]\nopt-level = 3\n',
     'toys/Cargo.lock': LOCK % ('', '29.0.0', ''),
     'toys/terra/manifest.json': '{\n "_": "note",\n "files": {\n  "geo.png": "Globe/geo.png"\n }\n}\n',
@@ -103,6 +107,10 @@ JOIN_CASES = [
     ({'toys/terra/plans/frost.json': PLAN_START % ('\\"frost\\",\\"bats\\",\\"owl\\"', 10)}, OWL, sorted(BATS_TOO + ['frost'])),
     # (places.rs doing more than adding Owl's door: Terra itself changed)
     ({'toys/terra/src/doors/places.rs': JOIN_PLACES + 'fn more() {}\n'}, OWL, None),
+    # (Owl's door in the group file beside places.rs instead: still only joining)
+    ({'toys/terra/src/doors/places.rs': PLACES, 'toys/terra/src/doors/music.rs': MUSIC_OWL}, OWL, BATS_TOO),
+    # (the group file doing more than adding Owl's door: Terra itself changed)
+    ({'toys/terra/src/doors/places.rs': PLACES, 'toys/terra/src/doors/music.rs': MUSIC_OWL + 'fn more() {}\n'}, OWL, None),
 ]
 
 

@@ -1,0 +1,24 @@
+[package]
+name = "gamelan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Gamelan (a working title): a Javanese village gamelan's lancaran in slendro, its colotomic cycle (kethuk, kenong, kempul, gong ageng) and the kendhang's changes of irama; up to four people each take an instrument round the phone, and the toy plays the rest. Painted in reverse on glass, as Central Java's gambar kaca painters worked."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+
+[[bin]]
+name = "gamelan-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

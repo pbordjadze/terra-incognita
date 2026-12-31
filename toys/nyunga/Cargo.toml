@@ -1,0 +1,22 @@
+[package]
+name = "nyunga"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Nyunga Nyunga (a working title): the fifteen-key mbira of Manicaland, Zimbabwe, for two: kushaura leads, kutsinhira answers a pulse behind. Built of junk and shot a frame at a time as The Legend of the Sky Kingdom was (Roger Hawkins, Harare, 2003)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "nyunga-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

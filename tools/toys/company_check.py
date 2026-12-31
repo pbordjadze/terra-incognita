@@ -32,8 +32,8 @@ def held_crates() -> dict[str, Path]:
 
 
 def doors() -> dict[str, str]:
-    """Each door's id and the crate it opens."""
-    places = (TOYS / "terra" / "src" / "doors" / "places.rs").read_text()
+    """Each door's id and the crate it opens (places.rs and the group files beside it, as music.rs)."""
+    places = "\n".join(p.read_text() for p in sorted((TOYS / "terra" / "src" / "doors").glob("*.rs")))
     out = {}
     for block in re.split(r"\bDoor \{", places)[1:]:
         i = re.search(r'id: "(\w+)"', block)
@@ -47,6 +47,8 @@ def named() -> set[str]:
     """The ids play.rs names for company (every quoted id inside `fn company`)."""
     src = (TOYS / "terra" / "src" / "doors" / "play.rs").read_text()
     body = src[src.index("pub fn company") :]
+    # (the match on the id, past the crowd study's own match on its letters, to its fall-through arm)
+    body = body[body.index("match id {") :]
     body = body[: body.index("_ => Company::Alone")]
     return set(re.findall(r'"(\w+)"', body))
 

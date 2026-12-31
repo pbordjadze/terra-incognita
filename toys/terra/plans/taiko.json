@@ -1,0 +1,47 @@
+{
+ "strict_taps": true,
+ "_": "Taiko, its light at Ogi, Sado Island, Japan. Its light shares a gathering with Japan's other lights: each touch comes nearer until they part (two here), the next raises its card; the card touched, it opens; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":138.3,\"lat\":37.8,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"scramble\",\"monarchs\",\"biobay\",\"shimmering\",\"sardines\",\"marsh\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"gamelan\",\"taiko\",\"steelpan\",\"bianzhong\",\"seaorgan\",\"waterdrum\",\"nyunga\",\"ringingrocks\",\"khoomei\",\"echowand\"]}",
+ "seconds": 23.0,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "taiko"
+  },
+  {
+   "t": 5.0,
+   "tap": "taiko"
+  },
+  {
+   "t": 7.5,
+   "tap": "taiko"
+  },
+  {
+   "t": 10.0,
+   "tap": "card"
+  },
+  {
+   "t": 18.0,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 9.8,
+   "name": "card"
+  },
+  {
+   "t": 16.0,
+   "name": "open"
+  },
+  {
+   "t": 22.0,
+   "name": "back"
+  }
+ ]
+}

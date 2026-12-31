@@ -1,0 +1,164 @@
+{
+ "_": "The film: left alone the toy plays its calypso (paint already on the whole face, drying); then a player: a random beginner's taps, a held roll, a strum across the outer circle, the iron for a Panorama round, its drops struck on time, one let go by (it drips grey) and one struck late (a clank in the groove). Written by tools/toys/steelpan/start_plan.py.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 23.5,
+ "fps": 24,
+ "events": [
+  {
+   "t": 7.0,
+   "tap": [
+    162.2,
+    434.9
+   ]
+  },
+  {
+   "t": 7.478,
+   "tap": [
+    326.3,
+    429.9
+   ]
+  },
+  {
+   "t": 7.856,
+   "tap": [
+    327.9,
+    416.5
+   ]
+  },
+  {
+   "t": 8.119,
+   "tap": [
+    148.8,
+    387.5
+   ]
+  },
+  {
+   "t": 8.401,
+   "tap": [
+    36.8,
+    448.3
+   ]
+  },
+  {
+   "t": 8.694,
+   "tap": [
+    222.7,
+    520.5
+   ]
+  },
+  {
+   "t": 9.276,
+   "tap": [
+    86.5,
+    308.5
+   ]
+  },
+  {
+   "t": 9.867,
+   "tap": [
+    371.6,
+    419.1
+   ]
+  },
+  {
+   "t": 10.219,
+   "tap": [
+    238.3,
+    419.7
+   ]
+  },
+  {
+   "t": 11.0,
+   "hold": [
+    266.9,
+    407.0
+   ],
+   "for": 1.3
+  },
+  {
+   "t": 12.8,
+   "drag": [
+    [
+     196.5,
+     230.2
+    ],
+    [
+     332.6,
+     366.4
+    ]
+   ],
+   "for": 0.8
+  },
+  {
+   "t": 14.6,
+   "tap": [
+    117.9,
+    700.6
+   ]
+  },
+  {
+   "t": 16.719,
+   "tap": [
+    266.9,
+    407.0
+   ]
+  },
+  {
+   "t": 17.535,
+   "tap": [
+    196.5,
+    331.6
+   ]
+  },
+  {
+   "t": 19.108,
+   "tap": [
+    237.2,
+    295.9
+   ]
+  },
+  {
+   "t": 19.534,
+   "tap": [
+    196.5,
+    285.0
+   ]
+  },
+  {
+   "t": 20.877,
+   "tap": [
+    155.8,
+    295.9
+   ]
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 23.5,
+  "every": 0.041666666666666664,
+  "fingers": false
+ },
+ "shots": [
+  {
+   "t": 3.0,
+   "name": "alone"
+  },
+  {
+   "t": 9.1,
+   "name": "beginner"
+  },
+  {
+   "t": 11.9,
+   "name": "roll"
+  },
+  {
+   "t": 19.5,
+   "name": "round"
+  }
+ ],
+ "audio": true
+}

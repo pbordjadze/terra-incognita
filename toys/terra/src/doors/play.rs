@@ -32,7 +32,7 @@ pub fn company(id: &str) -> Company {
     match id {
         // two on one phone
         "kites" | "bowers" | "rut" | "mudskippers" | "lyrebirds" | "dungbeetles" | "otters"
-        | "rams" | "sheepdogs" | "giraffes"
+        | "rams" | "sheepdogs" | "giraffes" | "taiko" | "nyunga"
         // two phones, by a link
         | "lighthouses" | "tides" | "pteroptyx" | "wrens" | "silbo" | "tungara" | "sofar"
         | "spawning"
@@ -40,7 +40,7 @@ pub fn company(id: &str) -> Company {
         | "bottle" | "barrel" | "cairn" => Company::Two,
         // three or more on one phone
         "kecak" | "castells" | "ringing" | "swarm" | "fiddlers" | "applause" | "pebbles"
-        | "antbridge" | "vacancy" | "laguna"
+        | "antbridge" | "vacancy" | "laguna" | "gamelan" | "waterdrum"
         // phones round one big screen
         | "howl" | "crickets" | "dragonboats" | "weaverants"
         // everyone at once

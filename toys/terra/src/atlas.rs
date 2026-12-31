@@ -178,11 +178,18 @@ impl Terra {
         }
         // (cards rise at most every `card::RAISE_GAP`, so lights hopped fast don't flash the screen; a clock
         // gone back counts as the time being up)
-        if (0.0..card::RAISE_GAP).contains(&(t - self.raised.0)) {
+        if self.too_soon(t) {
             self.raised.1 = Some(i);
             return;
         }
         self.show_card(ctx, i, t);
+    }
+
+    /// Whether a card rising now would come too soon: `card::RAISE_GAP` after the last card rose, or
+    /// `card::AGAIN_GAP` after one was put away (a clock gone back counts as the time being up).
+    fn too_soon(&self, t: f64) -> bool {
+        (0.0..card::RAISE_GAP).contains(&(t - self.raised.0))
+            || (0.0..card::AGAIN_GAP).contains(&(t - self.raised.2))
     }
 
     /// A card held back by `card::RAISE_GAP` rises once the time is up, if the Earth is still in front.
@@ -190,7 +197,7 @@ impl Terra {
         let Some(i) = self.raised.1 else { return };
         if !matches!(self.state, State::Atlas) {
             self.raised.1 = None;
-        } else if !(0.0..card::RAISE_GAP).contains(&(t - self.raised.0)) {
+        } else if !self.too_soon(t) {
             self.raised.1 = None;
             if !(self.card.is_some_and(|c| c.gone.is_none()) && self.door == i) {
                 self.show_card(ctx, i, t);
@@ -221,7 +228,8 @@ impl Terra {
             Err(e) if toy_kit::not_yet(&e) => {
                 // (on the web, the page still fetching the toy's own data: its card rises once it has come,
                 // asked again every `card::RAISE_GAP` as a card held back is)
-                self.raised = (t, Some(i));
+                self.raised.0 = t;
+                self.raised.1 = Some(i);
                 return;
             }
             Err(e) => {
@@ -340,6 +348,7 @@ impl Terra {
         if let Some(c) = self.card.as_mut() {
             if c.gone.is_none() {
                 c.gone = Some(t);
+                self.raised.2 = t; // (the next card waits for it: `card::AGAIN_GAP`)
             }
         }
     }
