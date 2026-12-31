@@ -59,7 +59,9 @@ pub fn museum() -> Vec<info::Exhibit> {
             "Gosōtei Hirosada and the Osaka printers, 1847–60s",
             "Osaka's deluxe actor prints: a key block, colour blocks rubbed with the baren, brass dust sifted onto glue, then embossing.",
         )
-        .see("See Osaka prints at the MFA", "https://www.mfa.org/node/23375"),
+        .see("See Osaka prints at the MFA", "https://www.mfa.org/node/23375")
+        // Osaka, where the prints were designed and printed
+        .at(135.50, 34.69),
         Exhibit::sound(
             "Tsuke and hyōshigi",
             "The kabuki stage, Kamigata",
@@ -68,13 +70,17 @@ pub fn museum() -> Vec<info::Exhibit> {
         .see(
             "Read about it at Ritsumeikan",
             "https://www.arc.ritsumei.ac.jp/lib/vm/kabuki2015_e/2015/11/post-18.html",
-        ),
+        )
+        // Osaka, Kamigata's kabuki stages
+        .at(135.50, 34.67),
         Exhibit::real(
             "Rules of play",
             "Japan Shogi Association",
             "The same position four times is sennichite, and the game is played again. Unless one side checked every move: that side loses.",
         )
-        .see("Read the rules", "https://www.shogi.or.jp/match/taikyoku_rules/"),
+        .see("Read the rules", "https://www.shogi.or.jp/match/taikyoku_rules/")
+        // the Japan Shogi Association's Shogi Kaikan, Sendagaya, Tokyo
+        .at(139.71, 35.68),
         Exhibit::place(
             "Janjan Yokocho, Shinsekai, Osaka",
             "The arcade south of Tsūtenkaku",

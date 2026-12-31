@@ -39,6 +39,8 @@ pub trait Room {
     fn set_switch(&mut self, i: usize, on: bool);
     fn synth(&mut self) -> Option<Box<dyn Synth>>;
     fn take_haptics(&mut self) -> Vec<toy_kit::Haptic>;
+    /// What a game said (a round over, a friend's link: `toy_kit::play::Moment`), for Terra's host to measure.
+    fn take_moments(&mut self) -> Vec<toy_kit::play::Moment>;
     /// The senses the toy reads (`Toy::senses`): Terra asks the frame for them while it is open.
     fn senses(&self) -> toy_kit::Senses;
     /// The device was shaken (Frost sweeps its window clear).
@@ -202,6 +204,9 @@ impl<T: Toy> Room for Inside<T> {
     fn take_haptics(&mut self) -> Vec<toy_kit::Haptic> {
         self.ctx.take_haptics()
     }
+    fn take_moments(&mut self) -> Vec<toy_kit::play::Moment> {
+        self.ctx.take_moments()
+    }
     fn senses(&self) -> toy_kit::Senses {
         self.toy.senses()
     }
@@ -284,6 +289,7 @@ impl crate::Terra {
         if !ready {
             return;
         }
+        self.tally.notes.ready(toy_kit::wall_clock());
         if !first {
             self.warming.late = Some(t);
         }
@@ -302,6 +308,7 @@ impl crate::Terra {
             door.id
         ));
         self.refused = Some((door.name, t));
+        self.tally.notes.trouble(door.id, "gpu-late");
         self.warming.go_in = false;
         self.card = None;
         self.room = None;

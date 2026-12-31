@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Every toy's privacy manifest (toys/ios/build.sh bundles it; painting-company row 312). Terra collects one
-     thing, tracks no one and links nothing to anyone: each time in a toy that ends, the toy's id, the seconds,
-     whether it was opened on an earlier day too, the reader's reaction (loved, meh, laggy), the platform and
-     the build go to Terra's visits endpoint (toys/ios/Sources/Reactions.swift, tools/visits/), with no id of
-     the reader or the device, to weigh which toys stay: Product Interaction, not linked, not tracking,
-     for Analytics. The App Store's privacy label says the same (tools/visits/README.md). The required-reason APIs it may call: the shell's clock
+     kind of thing, tracks no one and links nothing to anyone: each time in a toy that ends, the toy's id, the
+     seconds, whether it was opened on an earlier day too, the reader's reaction (loved, meh, laggy), how it was
+     played as counts and its frame rate (toy-kit's play.rs), and Terra's notes (a card raised, a time in front,
+     a toy that couldn't open), with the platform, the build and the system's major version, go to Terra's
+     visits endpoint (toys/ios/Sources/Reactions.swift, tools/visits/), with no id of the reader or the device:
+     Product Interaction and Performance Data, not linked, not tracking, for Analytics. The App Store's privacy label says the same (tools/visits/README.md). The required-reason APIs it may call: the shell's clock
      (CACurrentMediaTime, which is mach_absolute_time) to time frames and the info card, and the file
      timestamps Rust's std::fs and Foundation read on files inside the app's own container (its save, its
      log, the song a reader opened in Screw). -->
@@ -17,6 +18,13 @@
   <array>
     <dict>
       <key>NSPrivacyCollectedDataType</key><string>NSPrivacyCollectedDataTypeProductInteraction</string>
+      <key>NSPrivacyCollectedDataTypeLinked</key><false/>
+      <key>NSPrivacyCollectedDataTypeTracking</key><false/>
+      <key>NSPrivacyCollectedDataTypePurposes</key>
+      <array><string>NSPrivacyCollectedDataTypePurposeAnalytics</string></array>
+    </dict>
+    <dict>
+      <key>NSPrivacyCollectedDataType</key><string>NSPrivacyCollectedDataTypePerformanceData</string>
       <key>NSPrivacyCollectedDataTypeLinked</key><false/>
       <key>NSPrivacyCollectedDataTypeTracking</key><false/>
       <key>NSPrivacyCollectedDataTypePurposes</key>
