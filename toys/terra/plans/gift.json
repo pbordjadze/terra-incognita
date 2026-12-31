@@ -1,0 +1,35 @@
+{
+ "strict_taps": false,
+ "_": "A friend's link opened on the bare Earth (#barrel/~...: toy-kit's gift.rs): Terra raises the Barrel Post's card, goes in, and hands the card left in the barrel to it once it is ready, 40 days after it was left.",
+ "restore": "{\"camera\":{\"lon\":-90.4,\"lat\":-1.2,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"scramble\",\"monarchs\",\"biobay\",\"shimmering\",\"sardines\",\"marsh\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"go\"]}",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 16,
+ "events": [
+  {
+   "t": 0.2,
+   "days_later": 40
+  },
+  {
+   "t": 0.5,
+   "gift": "barrel/~AQEwX8kBBABAc_f_AADgAb-MAGkAAOkBgDj8uwAA8QJmx_nMAADR1zA"
+  }
+ ],
+ "shots": [
+  {
+   "t": 1.4,
+   "name": "card"
+  },
+  {
+   "t": 6.0,
+   "name": "in"
+  },
+  {
+   "t": 15.5,
+   "name": "found"
+  }
+ ]
+}

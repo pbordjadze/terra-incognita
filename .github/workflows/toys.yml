@@ -86,6 +86,8 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      # the account's 20 job places are shared with every other project's builds: one run takes at most 8
+      max-parallel: 8
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:

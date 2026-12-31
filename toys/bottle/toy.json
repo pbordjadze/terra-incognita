@@ -1,0 +1,9 @@
+{
+  "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id. It ships only inside Terra (toys/terra), so it has no SideStore entry.",
+  "name": "The Bottle",
+  "bundleIdentifier": "com.pbordjadze.toy.bottle",
+  "perf": {
+    "slice_ms": 75,
+    "why": "measured Dec 29, 2026 by the monkey (seeds 1 to 3, 30 s, five times) on a 4-core cloud machine under a load of 7 to 10: warming slices 12 to 60 ms (most runs under 47), frames 0.01 ms typical, 0.4 ms 1 in 100 and under 9 ms slowest. The long slices are the pictures painted once (the background and the waves' four sheets, each in 64 bands, one band a slice), which Mesa's lavapipe rasterises on the CPU inside each submission, its first band of each also compiling the shader; on a phone it is the GPU's. The drift's own slices are 2,500 steps, a few milliseconds. About 1.25 times the worst seen."
+  }
+}
