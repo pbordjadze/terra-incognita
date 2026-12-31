@@ -335,6 +335,10 @@ pub enum In {
     Gift { link: String },
     /// The reader picked a wing's Earth in the frame's switch (`Chrome::halls`).
     Hall { kind: Kind },
+    /// The phone's thermal state changed: 0 as usual, 1 warm, 2 hot enough to slow itself, 3 critical (iOS's
+    /// `ProcessInfo.ThermalState`, Android's thermal status folded to the same four). Only measured
+    /// (`play.rs`'s `hot`).
+    Heat { level: u8 },
 }
 
 impl In {
@@ -353,7 +357,8 @@ impl In {
             | In::Hall { .. }
             | In::React(_)
             | In::Together(_)
-            | In::Gift { .. } => None,
+            | In::Gift { .. }
+            | In::Heat { .. } => None,
         }
     }
 }
@@ -508,8 +513,7 @@ impl<T: Toy> Host<T> {
             In::Switch { i, on } => self.set_switch(i, on),
             In::Press { i, t } => self.press(i, t),
             In::Back { t } => self.back(t),
-            In::Text { scale } => self.set_text_scale(scale),
-            In::Reader { on } => self.reader = on,
+            e @ (In::Text { .. } | In::Reader { .. } | In::Heat { .. }) => self.phone(e),
             In::React(r) => self.toy.react(r),
             In::Together(a) => self.ctx.together.ask(a, self.toy.together().as_ref()),
             In::Gift { link } => self.gift(&link),
@@ -531,6 +535,16 @@ impl<T: Toy> Host<T> {
         }
         if self.info.origins().is_none() && self.marks.origins {
             self.open_origins();
+        }
+    }
+
+    /// What the phone says of itself: the reader's text size, a screen reader, the heat.
+    fn phone(&mut self, e: In) {
+        match e {
+            In::Text { scale } => self.set_text_scale(scale),
+            In::Reader { on } => self.reader = on,
+            In::Heat { level } => self.play.heat(level),
+            _ => {}
         }
     }
 

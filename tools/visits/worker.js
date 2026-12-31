@@ -31,11 +31,16 @@ const COMMON = {
   platform: { of: PLATFORMS, need: true },
   build: { re: /^[0-9A-Za-z.-]{1,24}$/, soft: true },
   os: { re: /^[0-9]{1,3}$/, soft: true },
+  // (Dec 29 2026: the phone's generation by its chip on iOS, its memory's group on Android and the web's Chrome)
+  tier: one('a12-a13', 'a14-a15', 'a16-a17', 'a18+', 'low', 'mem-lt4', 'mem-4-8', 'mem-8+'),
 };
+// (Dec 29 2026: the GPU's time for a frame, median and 1-in-20, and the hottest the phone got)
+const SPEED = { gpu_ms: int(250), gpu_slow_ms: int(250), hot: int(3) };
 const PLAY = {
   first_touch_ms: int(3600000), touches: int(9999), sheet: int(9999), museum: int(9999), show_me: int(9999),
   demo: one('watched', 'cut'), flips: int(9999), off: int(99), fps: int(240), slow: int(100),
   rounds: int(9999), best: int(1e12, -1e12), players: int(64), hosted: int(9999), joined: int(9999), failed: int(9999),
+  ...SPEED,
 };
 const KINDS = {
   visit: {
@@ -58,7 +63,7 @@ const KINDS = {
     fields: {
       seconds: { ...int(14400), need: true }, cards: { ...int(9999), need: true }, opened: { ...int(9999), need: true },
       new: { ...BOOL, need: true, as: 'first' }, screen: one('small', 'large'), touches: int(9999), first_touch_ms: int(3600000),
-      fps: int(240), slow: int(100), ...COMMON,
+      fps: int(240), slow: int(100), ...SPEED, ...COMMON,
     },
   },
   trouble: {

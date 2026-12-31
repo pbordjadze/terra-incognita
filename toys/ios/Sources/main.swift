@@ -189,6 +189,11 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         center.addObserver(forName: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.tell(["reader": ["on": UIAccessibility.isVoiceOverRunning]])
         }
+        // the phone's heat (0 as usual to 3 critical, the kit's `In::Heat`): each visit keeps its hottest
+        tell(["heat": ["level": ProcessInfo.processInfo.thermalState.rawValue]])
+        center.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.tell(["heat": ["level": ProcessInfo.processInfo.thermalState.rawValue]])
+        }
         startLink()
         startMotion()
         becomeFirstResponder()
