@@ -507,17 +507,7 @@ impl Toy for Throats {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look("Permutations", "John Whitney, UCLA, Los Angeles, 1968", "Dots of light computed on an IBM 360's screen, coloured afterwards on an optical printer.")
-                .see("Watch it at the Computer History Museum", "https://www.youtube.com/watch?v=igmr67t8x4A"),
-            Exhibit::sound("Five Film Exercises", "John and James Whitney, California, 1943–44", "Swinging pendulums wrote the sound straight onto the film, as a variable-area track.")
-                .see("Read about it at Canyon Cinema", "https://canyoncinema.com/catalog/film/?i=5672"),
-            Exhibit::real("Rock, paper, scissors", "Barry Sinervo and Curt Lively, California, 1996", "Orange-throated males beat blue, blue beat yellow, yellow beat orange. No colour wins for long.")
-                .see("Read about it at UC Santa Cruz", "https://news.ucsc.edu/2010/02/evolutionary-game-of-rock-paper-scissors-may-lead-to-new-species/"),
-            Exhibit::place("Rocky California hillsides", "April and May, on a sunny morning", "Watch sunny rocks for males doing push-ups. In the park they live on Anacapa and Santa Cruz.")
-                .see("Meet them at Channel Islands National Park", "https://www.nps.gov/chis/learn/nature/side-blotched-lizard.htm"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -586,6 +576,21 @@ fn bind_layout(gpu: &toy_kit::Gpu) -> wgpu::BindGroupLayout {
                 },
             ],
         })
+}
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look("Permutations", "John Whitney, UCLA, Los Angeles, 1968", "Dots of light computed on an IBM 360's screen, coloured afterwards on an optical printer.").at(-118.27, 34.08)
+            .see("Watch it at the Computer History Museum", "https://www.youtube.com/watch?v=igmr67t8x4A"),
+        Exhibit::sound("Five Film Exercises", "John and James Whitney, California, 1943–44", "Swinging pendulums wrote the sound straight onto the film, as a variable-area track.").at(-118.27, 34.08)
+            .see("Read about it at Canyon Cinema", "https://canyoncinema.com/catalog/film/?i=5672"),
+        Exhibit::real("Rock, paper, scissors", "Barry Sinervo and Curt Lively, California, 1996", "Orange-throated males beat blue, blue beat yellow, yellow beat orange. No colour wins for long.").at(-122.06, 36.99)
+            .see("Read about it at UC Santa Cruz", "https://news.ucsc.edu/2010/02/evolutionary-game-of-rock-paper-scissors-may-lead-to-new-species/"),
+        Exhibit::place("Rocky California hillsides", "April and May, on a sunny morning", "Watch sunny rocks for males doing push-ups. In the park they live on Anacapa and Santa Cruz.")
+            .see("Meet them at Channel Islands National Park", "https://www.nps.gov/chis/learn/nature/side-blotched-lizard.htm"),
+    ]
 }
 
 #[cfg(test)]

@@ -38,6 +38,52 @@ use toy_kit::{Ctx, PointerEvent, Synth, Toy};
 
 /// The beigoma museum, Kawaguchi City Local History Museum, Hatogaya (lon, lat; OpenStreetMap's).
 pub const PLACE: (f64, f64) = (139.7405, 35.8336);
+
+/// The museum card (`Toy::museum`), for the wings' globes in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Namakura Gatana",
+            "Jun'ichi Kōuchi, Kobayashi Shōkai, Tokyo, 1917",
+            "Figures inked on paper, cut out and moved on a drawn street, a frame at a time, sixteen to the second.",
+        )
+        .see(
+            "Watch it at the National Film Archive of Japan",
+            "https://animation.filmarchives.jp/en/works/view/100183",
+        )
+        // Tokyo, where Kobayashi Shōkai made the film
+        .at(139.77, 35.68),
+        Exhibit::sound(
+            "The jinta",
+            "Tokyo's street bands, Meiji and Taishō",
+            "A cornet, a clarinet and drums played waltzes outside the cinemas to draw a crowd. The call before a throw is the children's own.",
+        )
+        .see("Read about the jinta", "https://ja.wikipedia.org/wiki/%E3%82%B8%E3%83%B3%E3%82%BF")
+        // Tokyo, whose street bands played outside the cinemas
+        .at(139.77, 35.68),
+        Exhibit::real(
+            "Beigoma",
+            "As the Japan Foundation teaches it",
+            "Wind the cord, crouch by the toko and throw together on the call. The top still spinning at the end wins.",
+        )
+        .see(
+            "Read the lesson",
+            "https://www.erin.jpf.go.jp/materials/let-us-try/download/erin_lesson18_let-us-try_explanation.pdf",
+        )
+        // the Japan Foundation, Yotsuya, Tokyo
+        .at(139.73, 35.69),
+        Exhibit::place(
+            "The beigoma museum, Kawaguchi",
+            "Local History Museum, Hatogaya; closed Mondays",
+            "About 800 tops from the Edo period to now, in the city whose foundries cast them.",
+        )
+        .see(
+            "Read about it from Saitama Prefecture",
+            "https://www.pref.saitama.lg.jp/a0314/sainokuni/sainokuni-kensei-202604p12.html",
+        ),
+    ]
+}
 /// The table's seed: the opening chosen (`--example opening`) so a top is knocked over the rim in the first
 /// seconds the toy is seen, and every few seconds after.
 pub const SEED: u64 = 0x1917_06fc;
@@ -379,42 +425,7 @@ impl Toy for Beigoma {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Namakura Gatana",
-                "Jun'ichi Kōuchi, Kobayashi Shōkai, Tokyo, 1917",
-                "Figures inked on paper, cut out and moved on a drawn street, a frame at a time, sixteen to the second.",
-            )
-            .see(
-                "Watch it at the National Film Archive of Japan",
-                "https://animation.filmarchives.jp/en/works/view/100183",
-            ),
-            Exhibit::sound(
-                "The jinta",
-                "Tokyo's street bands, Meiji and Taishō",
-                "A cornet, a clarinet and drums played waltzes outside the cinemas to draw a crowd. The call before a throw is the children's own.",
-            )
-            .see("Read about the jinta", "https://ja.wikipedia.org/wiki/%E3%82%B8%E3%83%B3%E3%82%BF"),
-            Exhibit::real(
-                "Beigoma",
-                "As the Japan Foundation teaches it",
-                "Wind the cord, crouch by the toko and throw together on the call. The top still spinning at the end wins.",
-            )
-            .see(
-                "Read the lesson",
-                "https://www.erin.jpf.go.jp/materials/let-us-try/download/erin_lesson18_let-us-try_explanation.pdf",
-            ),
-            Exhibit::place(
-                "The beigoma museum, Kawaguchi",
-                "Local History Museum, Hatogaya; closed Mondays",
-                "About 800 tops from the Edo period to now, in the city whose foundries cast them.",
-            )
-            .see(
-                "Read about it from Saitama Prefecture",
-                "https://www.pref.saitama.lg.jp/a0314/sainokuni/sainokuni-kensei-202604p12.html",
-            ),
-        ]
+        crate::museum()
     }
 
     fn save(&self) -> Option<String> {

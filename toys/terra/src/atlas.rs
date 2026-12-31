@@ -31,7 +31,9 @@ impl Terra {
         }
         match e.phase {
             Phase::Down => {
-                self.downs.insert(e.id, ([e.x, e.y], e.t, false));
+                // (a finger stopping a spin picks a toy, `find.rs`, and never taps)
+                let caught = self.catch_down(ctx, &e);
+                self.downs.insert(e.id, ([e.x, e.y], e.t, caught));
                 // a second finger makes every finger down a gesture's, never a tap: the last to lift
                 // would otherwise tap where it went down (a two-finger tap, or the web's wheel)
                 if self.downs.len() > 1 {
@@ -40,13 +42,15 @@ impl Terra {
                 self.flight = None;
             }
             Phase::Move => {
+                self.catch_move(&e);
                 if let Some(d) = self.downs.get_mut(&e.id) {
                     if (e.x - d.0[0]).hypot(e.y - d.0[1]) > 10.0 {
                         d.2 = true;
                     }
                 }
             }
-            Phase::Up | Phase::Cancel => {}
+            Phase::Cancel => self.catch_move(&e),
+            Phase::Up => {}
         }
         self.globe.pointer(e);
         if matches!(e.phase, Phase::Up | Phase::Cancel) {
@@ -84,7 +88,15 @@ impl Terra {
     fn tap(&mut self, ctx: &mut Ctx, at: [f64; 2], t: f64) {
         match self.life.hit(&self.globe, at) {
             Some(Hit::Door(i)) => self.raise_card(ctx, i, t),
+            Some(Hit::Neighbours(all)) if all.len() > crate::doors::FAN_AT => {
+                // a crowd of one place: fanned out round it, each light its own (`doors/fan.rs`)
+                self.put_card_away(t);
+                self.life.open_fan(all, self.globe.camera.zoom);
+                self.strike(2, 0.18, 0.0);
+                ctx.haptic();
+            }
             Some(Hit::Neighbours(all)) => {
+                self.life.close_fan();
                 // lights no nearness parts: the first's card, and each touch after it the next one's
                 let up = self.card.is_some_and(|c| c.gone.is_none());
                 // (from the one held back by `card::RAISE_GAP`, if any, so fast touches still go round)
@@ -98,6 +110,7 @@ impl Terra {
             Some(Hit::Many(ll)) => {
                 // a gathering: the Earth comes down toward it until its lights part
                 self.put_card_away(t);
+                self.life.close_fan();
                 let from = self.globe.camera;
                 let to = Camera {
                     lon: ll.lon,
@@ -108,10 +121,15 @@ impl Terra {
                 self.fly_to(to, t);
                 self.strike(2, 0.18, 0.0);
             }
+            None if self.life.pinprick_at(&self.globe, at).is_some() => {
+                // a pinprick: the Earth comes down to it until it is a light (`doors/dozen.rs`)
+                self.down_to_pinprick(at, t);
+            }
             None => {
                 // something happens anywhere: a soft ring where the finger was, and the nearest light answers;
-                // a card up goes away
+                // a card up goes away, a fan closes
                 self.put_card_away(t);
+                self.life.close_fan();
                 if let Some(ll) = self.globe.unproject(at[0], at[1]) {
                     self.life.ring(ll, t);
                     let pan = ((at[0] / ctx.points()[0]) * 2.0 - 1.0) as f32;
@@ -122,6 +140,27 @@ impl Terra {
                 }
             }
         }
+    }
+
+    /// The Earth brought down to the pinprick under `at` until it is a light.
+    fn down_to_pinprick(&mut self, at: [f64; 2], t: f64) {
+        let Some(i) = self.life.pinprick_at(&self.globe, at) else {
+            return;
+        };
+        self.put_card_away(t);
+        self.life.close_fan();
+        let ([lon, lat], from) = (self.life.at(i), self.globe.camera);
+        let to = Camera {
+            lon,
+            lat,
+            zoom: from
+                .zoom
+                .max(self.life.opens_at(i))
+                .min(self.globe.hand.max_zoom),
+            roll: from.roll,
+        };
+        self.fly_to(to, t);
+        self.strike(2, 0.18, 0.0);
     }
 
     /// Light `i` was touched: it stirs and rings, and its card rises (`show_card`), at once or, sooner than
@@ -237,7 +276,7 @@ impl Terra {
         if p[0] > o[0] && p[0] < o[2] && p[1] > o[1] && p[1] < o[3] && rim < 0.7 {
             return;
         }
-        let at = self.life.doors[i].at;
+        let at = self.life.at(i);
         let to = aim(d, self.globe.camera.zoom, at, within(d, o, want));
         self.fly_to(to, t);
     }
@@ -307,6 +346,8 @@ impl Terra {
 
     /// Back toward the Earth: the toy shrinks into its card, which stays up over the Earth where the reader was.
     pub(crate) fn leave(&mut self, ctx: &mut Ctx, t: f64) {
+        // (a toy come back to on a third day joins the reader's constellation as they come out of it)
+        self.life.keep(&self.tally);
         self.strike(self.life.doors[self.door].degree - 5, 0.18, 0.0);
         ctx.haptic();
         // the toy lets go of every finger still on it, and its demo stops (it would play on into the Earth)
@@ -334,7 +375,9 @@ impl Terra {
     }
 
     /// Each frame on the Earth: a flight under way, the slow turn, and a card going away.
-    pub(crate) fn atlas_step(&mut self, ctx: &Ctx, t: f64, dt: f64) {
+    pub(crate) fn atlas_step(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+        self.catch_step(ctx, t);
+        self.life.keep_fan_in_view(&self.globe);
         if let Some(f) = self.flight {
             let u = (t - f.t0) / f.dur;
             self.globe.camera = fly(f.from, f.to, u.min(1.0));

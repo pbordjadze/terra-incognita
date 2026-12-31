@@ -8,7 +8,7 @@ use crate::info::Rules;
 /// real thing it shows comes from, credited as a museum's wall label is (the work, who made it, where and when,
 /// how it was made), with a way to go and see or hear the original for oneself. Nothing of the original is
 /// bundled: the link opens in the system's browser, outside the app.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Exhibit {
     pub kind: Kind,
     /// The work or the science ("Abstronic"; "Dielectric breakdown").
@@ -19,6 +19,20 @@ pub struct Exhibit {
     pub how: &'static str,
     /// Where to see or hear the original: its words ("Watch it at the Library of Congress") and an https URL.
     pub see: Option<Link>,
+    /// Where on the Earth it comes from, for that wing's globe (Terra's halls): where the film was made, where
+    /// the instrument or machine came from, where the study was done (`Exhibit::at`), or the toy's own place
+    /// (`Exhibit::here`). A place label is always at the toy's own place. The frames never read it.
+    #[serde(skip)]
+    pub at: Option<Origin>,
+}
+
+/// Where a label's work comes from on the Earth.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Origin {
+    /// The toy's own place (the label names nowhere else: the phenomenon was studied where it happens).
+    Here,
+    /// Longitude and latitude, degrees.
+    At([f64; 2]),
 }
 
 /// What a museum label credits: the toy's look, its sound, or the real thing.
@@ -66,6 +80,7 @@ impl Exhibit {
             by,
             how,
             see: None,
+            at: (kind == Kind::Place).then_some(Origin::Here),
         }
     }
     /// The film or process the toy's look follows.
@@ -88,6 +103,21 @@ impl Exhibit {
     pub fn see(mut self, label: &'static str, url: &'static str) -> Exhibit {
         debug_assert!(url.starts_with("https://"), "a museum link is https: {url}");
         self.see = Some(Link { label, url });
+        self
+    }
+    /// Where its work comes from (longitude, latitude in degrees): the city where the film was made, where the
+    /// instrument or machine came from, where the study was done. A city is near enough.
+    pub fn at(mut self, lon: f64, lat: f64) -> Exhibit {
+        debug_assert!(
+            (-180.0..=180.0).contains(&lon) && (-90.0..=90.0).contains(&lat),
+            "a museum label's place is longitude, latitude: {lon}, {lat}"
+        );
+        self.at = Some(Origin::At([lon, lat]));
+        self
+    }
+    /// From the toy's own place: the label names nowhere else (a phenomenon studied where it happens).
+    pub fn here(mut self) -> Exhibit {
+        self.at = Some(Origin::Here);
         self
     }
 }
