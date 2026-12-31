@@ -32,9 +32,9 @@ use toy_kit::{Ctx, Phase as Touch, PointerEvent, Synth, Toy};
 /// East Point Reserve, Darwin (lon, lat; the study site as the papers give it, 12°24′32″ S, 130°49′50″ E).
 pub const PLACE: (f64, f64) = (130.8306, -12.4089);
 /// After a round, the winner's moment lasts this long before the tide goes out and the beach plays itself.
-pub const AFTER_S: f64 = 10.5;
+pub const AFTER_S: f64 = 13.0;
 /// How close the camera comes in on the winner.
-const ZOOM: f32 = 2.2;
+const ZOOM: f32 = 2.8;
 const SEED: u32 = 0x00DA_4817;
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -58,7 +58,8 @@ pub struct Fiddlers {
     shown: f32,
 }
 
-fn beach_for(size: [f32; 2], seats: &Seats, on: [bool; 3]) -> Beach {
+/// The beach for a screen of `size` points and its seats, as the toy lays it out (pub for `examples/party.rs`).
+pub fn beach_for(size: [f32; 2], seats: &Seats, on: [bool; 3]) -> Beach {
     let homes: Vec<_> = seats.iter().map(|s| game::home(s, 0.0)).collect();
     let females = if size[0].min(size[1]) >= 600.0 { 5 } else { 4 };
     let mut b = Beach::new(size, &homes, females, SEED);
@@ -148,6 +149,16 @@ impl Fiddlers {
                         _ => self.ears.beach_visits.add(1.0),
                     }
                 }
+                Said::OutOfStep { male } => {
+                    // a crab waved out of step: she turns away, one of his marks is smoothed over, and his
+                    // glass is only tapped
+                    if let Some(seat) = self.beach.males[male].seat.filter(|&s| s < sound::SEATS) {
+                        if self.game.playing() {
+                            self.score.unvisit(seat);
+                        }
+                        ctx.feel(Haptic::Soft);
+                    }
+                }
                 Said::Sealed { male } => {
                     let seat = self.beach.males[male].seat.map_or(-1.0, |s| s as f32);
                     self.ears.sealed_seat.set(seat);
@@ -172,7 +183,7 @@ impl Fiddlers {
         }
         if self.game.playing() {
             let e = self.game.round_time() as f32;
-            return 0.32 * ease((e - 42.0) / 18.0);
+            return 0.32 * ease((e - (ROUND_S as f32 - 14.0)) / 14.0);
         }
         0.0
     }
@@ -187,7 +198,7 @@ impl Fiddlers {
         let Some(m) = self.beach.seat_male(w) else {
             return whole;
         };
-        let k = ease((e - 1.2) / 2.2) * (1.0 - ease((e - 8.2) / 1.8));
+        let k = ease((e - 1.2) / 2.2) * (1.0 - ease((e - 10.8) / 1.8));
         let p = self.beach.males[m].at(self.beach.u);
         View {
             c: [mid[0] + (p[0] - mid[0]) * k, mid[1] + (p[1] - mid[1]) * k],
@@ -199,18 +210,22 @@ impl Fiddlers {
     /// winner's moment is over.
     fn run_round(&mut self) {
         if self.game.playing() && self.game.round_time() >= ROUND_S {
-            let w = self.score.leader();
+            let (beach_best, beach_male) = self.beach.beach_best();
+            let w = self.score.winner(beach_best);
             match w {
                 Some(w) => {
                     self.game.point(Outcome::Seat(w));
                     self.ears.won_seat.set(w as f32);
                     self.ears.won.add(self.score.visits[w] as f32);
                 }
-                // no one's: the match goes back to waiting, and the tide still comes
-                None => self.game.restart(),
+                // the beach's own crab had as many: she stays with him, the match goes back to waiting
+                None => {
+                    self.game.point(Outcome::Draw);
+                    self.game.restart();
+                }
             }
             self.ended = Some((self.t, w));
-            let chosen = w.and_then(|s| self.beach.seat_male(s));
+            let chosen = w.and_then(|s| self.beach.seat_male(s)).or(beach_male);
             self.beach.flood(chosen);
         }
         if self.since_end().is_some_and(|e| e as f64 >= AFTER_S) {
@@ -227,6 +242,7 @@ impl Fiddlers {
                     self.beach.ebb();
                 }
                 self.score.clear(self.t);
+                self.beach.clear_visits();
                 self.beach.set_humans(&self.score.human);
             }
         }
@@ -388,7 +404,7 @@ impl Toy for Fiddlers {
         let p = self.seat_point(0);
         let p = [p[0] as f64, p[1] as f64];
         Some(Demo::new(
-            "Fiddler crabs at low tide. Tap to wave your crab's claw.",
+            "Fiddler crabs at low tide. Tap your crab as its ring closes.",
             vec![Stroke::tap(0.4, p), Stroke::tap(2.2, p)],
         ))
     }
@@ -397,7 +413,7 @@ impl Toy for Fiddlers {
         Some(toy_kit::info::Rules::lines(&[
             "Fiddler crabs on the mud at East Point, Darwin, at low tide. Why do they wave together?",
             "Each wants to be first. A female walks to the male who waves first after a quiet moment, and his neighbours join in. The rules are above.",
-            "The painted crab in front of you is yours. Tap to wave. Each visit is marked at your edge in your colour; most when the tide comes back wins.",
+            "The painted crab in front of you is yours. When the ring closes on him, tap to wave first. Too soon, and she turns away. Most visits wins, if well ahead of the beach's own crabs.",
         ]))
     }
 
@@ -417,24 +433,28 @@ impl Toy for Fiddlers {
                 "Arthur and Corinne Cantrill, Melbourne, from 1976",
                 "One scene shot three times on black-and-white film, through red, green and blue, and printed together. What moved comes out in colour.",
             )
+            .at(144.96, -37.81)
             .see("Read about it", "https://s8cinema.com/en/2022/06/02/carte-blanche-arsenal-berlin-the-cantrills-and-three-colour-separation/"),
             Exhibit::sound(
                 "Arthur Cantrill's soundtracks",
                 "Chromatic Mysteries: soundtracks 1963 to 2009",
                 "Environmental sound, bird calls and bowed glass, made to fit the finished pictures.",
             )
+            .at(144.96, -37.81)
             .see("Read a review", "https://www.cyclicdefrost.com/2010/10/arthur-cantrill-%e2%80%93-chromatic-mysteries-soundtracks-1963-2009-shame-file-music/"),
             Exhibit::real(
                 "Experiments with robots explain synchronized courtship in fiddler crabs",
                 "Reaney, Sims, Sims, Jennions and Backwell, Current Biology, 2008",
                 "Females did not choose the males waving together. They chose the one who waved first.",
             )
+            .at(130.82, -12.41)
             .see("Read the paper's record", "https://openresearch-repository.anu.edu.au/items/adc91790-2bfc-42cf-9b4d-93f8f6567c41"),
             Exhibit::place(
                 "East Point Reserve, Darwin",
                 "On the mudflat at low tide, best at the neap tides",
                 "The studies were done here at low tide, during the neap tides.",
             )
+            .here()
             .see("Read a study from the reserve", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4909207"),
         ]
     }

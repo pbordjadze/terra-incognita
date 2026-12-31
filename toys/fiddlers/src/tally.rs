@@ -50,7 +50,7 @@ impl Picture {
         let ended = t.since_end.is_some();
         let gather = if ended { ease((e - 1.8) / 1.8) } else { 0.0 };
         let leave = if ended {
-            1.0 - ease((e - 8.6) / 1.4)
+            1.0 - ease((e - 10.8) / 1.4)
         } else {
             1.0
         };

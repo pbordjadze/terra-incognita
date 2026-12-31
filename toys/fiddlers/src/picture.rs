@@ -164,13 +164,18 @@ impl Picture {
         // footprints, fading as they dry and drowned by the tide
         for pr in &beach.prints {
             let age = beach.t - pr.t;
-            let a = (1.0 - age / 45.0).clamp(0.0, 1.0) * 0.5 * dry;
+            let a = (1.0 - age / 20.0).clamp(0.0, 1.0) * 0.32 * dry;
             let c = px(pr.at);
             let d = [pr.turn.cos() * 0.05 * u, pr.turn.sin() * 0.05 * u];
-            // walking to a seat's male, she leaves her trail in its colour, so the table sees whom she chose
-            let (colour, r, a) = match pr.seat {
-                Some(s) => (seat_colour(s as usize), 0.06 * u, (a * 1.5).min(0.8)),
-                None => (MUD_DARK, 0.035 * u, a),
+            // only a female walking to a seat's male now leaves her trail in its colour, fading behind her, so
+            // the table sees whom she is choosing; the rest is mud
+            let now = pr
+                .seat
+                .filter(|&s| beach.walking_to(pr.who as usize) == Some(s as usize));
+            let fresh = (1.0 - age / 5.0).clamp(0.0, 1.0);
+            let (colour, r, a) = match now {
+                Some(s) if fresh > 0.0 => (seat_colour(s as usize), 0.06 * u, 0.8 * fresh * dry),
+                _ => (MUD_DARK, 0.035 * u, a),
             };
             self.line(
                 [c[0] - d[0], c[1] - d[1]],
@@ -244,8 +249,37 @@ impl Picture {
                         rgba(c, 0.7 * m.poke),
                     );
                 }
+                if let Some(c) = paint {
+                    self.hush(beach, m, at, u * m.scale, c);
+                }
                 self.male(m, at, u * m.scale, beach.t, claw, paint);
             }
+        }
+    }
+}
+
+impl Picture {
+    /// The hush, round a seat's male: after each burst a ring of his colour closes in on him as the quiet
+    /// goes on, and once it is over the ring sits on him, bright, until someone waves. Wave then and the
+    /// females come to him; wave before and they turn away.
+    fn hush(&mut self, beach: &Beach, m: &crate::beach::Male, at: [f32; 2], w: f32, c: [f32; 3]) {
+        if !beach.on[0] || m.hiding || m.down > 0.05 || beach.chosen.is_some() {
+            return;
+        }
+        let k = (beach.hush() / crate::beach::QUIET).clamp(0.0, 1.0);
+        if k < 1.0 {
+            let r = (3.0 - 1.9 * k) * w;
+            self.ring(at, r, 0.05 * w, 0.06 * w, rgba(c, 0.5 * k * k));
+        } else {
+            let pulse = 0.5 + 0.5 * (beach.hush() * 9.0).sin();
+            self.ring(at, 1.1 * w, 0.13 * w, 0.05 * w, rgba(c, 0.75 + 0.2 * pulse));
+            self.ring(
+                at,
+                1.32 * w,
+                0.04 * w,
+                0.06 * w,
+                rgba([1.0; 3], 0.35 * pulse),
+            );
         }
     }
 }

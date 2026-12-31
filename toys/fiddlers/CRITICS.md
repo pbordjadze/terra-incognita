@@ -64,4 +64,71 @@ The maker's own read before it: the seats read at once; the winner's moment is c
 from soft shapes (better, not yet hand-made); the colour of the water's glints may read as rainbows rather than as
 the process; during a visit the male's raised claw and its shadow print as an olive and blue ghost.
 
+Verdict (ship: no): warm grey mud, big saturated crabs round the edge, coloured dotted trails, fat tokens stacked
+at the bottom: "my colour, my crab, my pile" reads in two seconds. The tide's rainbow-banded wavelets finally look
+like the Cantrills' three-colour separation. The winner moment exists (the winner's crab alone and large in the
+middle, its rosettes circling, then the burrow and the tide going out). A group gets who is winning; they get what
+to do slowly: nothing shows that waving at the right moment, after the quiet, is the skill, so the first round
+will be hammering. Weakest: the crabs are still clip-art: flat carapace blobs, identical yellow claws on every
+crab, stamped legs; the separation lives on the water and the walking females but the players' own crabs look
+like vector stickers on a painted ground. The middle is a tangle of crossing dotted trails that reads as debug
+lines. Fixes, ranked: (1) paint the seat crabs and their claws in the same separated, printed process as the
+water: no flat fills, no shared yellow claw; (2) thin the trails: only the female now walking leaves one, and it
+fades; (3) make the timing readable: a visible hush before the beach's next burst, so the table learns when to
+wave; (4) the winner's crab bigger and longer on screen, so the token piles at the edge don't pull the eye; (5)
+drop the little "…" chrome during the winner moment if the toy can (it may be the kit's: if so, leave it and say
+so). Sound: a broadband noise floor up to ~17 kHz sits under everything; if it isn't the period's own artefact,
+lower it.
+
+The playtest bots (Dec 29) found that what a seat did didn't matter: the first seat won every round, idle
+included, because its starting tap was the only wave anyone heeded and nothing else counted against it.
+
+What changed for round 3:
+1. The seat crabs are printed, not filled: each seat's colour is laid down in blotches, darker and paler, drawn
+   afresh every second drawing, so the red, green and blue exposures each record their own and the back comes
+   out as the seat's colour built of separated flecks. The big claw is in the seat's own colour (dark at the arm,
+   pale at the palm, with the same flecks), so no two seats' claws are alike; the beach's own keep the yellow the
+   rule names. Every crab now sways and shifts on its legs, a seat's more, so even one standing still is caught a
+   hair apart by each exposure and its edges print in the strips' colours; the legs walk a little, each crab in
+   its own time.
+2. Trails: only a female walking to a seat's crab now leaves her trail in its colour, and it fades in five
+   seconds behind her; the moment she turns away or arrives it goes back to mud. Plain footprints are fainter and
+   gone in twenty seconds.
+3. The hush, made visible and made the game: after each burst a ring of the seat's colour closes in on each seat's
+   crab, and when the quiet is over it sits on him, bright and pulsing, until someone waves. Tap then and you lead:
+   the females come. Tap before (or hammer) and it is out of step: no one heeds it, the female walking to you turns
+   away, and one of your marks is smoothed over. A finger out of step spoils only its own crab, never the beach's
+   rhythm. The beach waits a little longer than the least after each burst, a new length each time, so a player
+   watching the ring leads and one keeping a beat doesn't.
+4. The winner: the close-up comes in nearer (2.8 times, was 2.2) and holds about two seconds longer (the moment
+   is 13 s, was 10.5); he goes down after her at 9.4 s (was 7.2). The others' piles still drown in the first two
+   and a half seconds, so only his rosettes, circling him, are left.
+5. The "…" mark is the kit's (toy-kit's chrome and the frame draw it; a toy has no way to hide it), so it stays.
+- Sound: the bow's roughness on every glass and on the leader's note was white noise multiplied into the tone,
+  which is the broadband floor; it is now noise kept under 180 Hz, so the bow still roughens the note without a
+  hiss over it. The tape's hiss is lower and darker (3 kHz, a little over a third as loud), the snapping shrimp
+  half as loud, the beach's ticks quieter.
+- The game: a round is one low tide of 40 s (was 60). The winner must have two visits more than the beach's
+  busiest crab, or the beach keeps her and nobody wins; idle, hammering and random tapping tables lose to the
+  beach, and a player who waits out each hush wins (`toys/fiddlers/tests/strategies.rs`, and the playtest below).
+- The party film's players answer the beach: their taps come from `examples/party.rs`, which plays them against
+  the toy's own beach, each tapping a reaction after the ring closes, some now and then too soon.
+
+## Round 3 (Dec 31, 2026): ready for a critic
+
+Evidence: `/mnt/project-files/party-toys/fiddlers/`: r3-round-end.mp4 (an iPad, 38 s with sound and the fingers'
+rings: four players, each tapping a reaction after the ring closes on their crab, two often too soon; red wins 7
+to green's 4, the tide, the winner's close-up, the ebb and the next round started); r3-three-players-ipad.jpg and
+r3-four-players-ipad.jpg (full size, the hush rings, the one coloured trail); r3-tide.jpg; r3-winner.jpg and
+r3-gathered.jpg (the close-up, his rosettes circling); r3-phone-four-players.jpg and r3-phone-winner.jpg (a phone);
+r3-alone-phone.jpg (no one playing). start.mp4 is round 1's and pitch.png round 2's.
+The maker's own read before it: the closing rings print in the strips' colours (only one exposure catches a ring
+that moved), so they read as the process but a player's own ring is only plainly their colour once it has closed;
+the seat crabs' flecks read as printed but a little busy at the phone's size; a steady tap at just over a second
+also leads every burst (it is the skill, kept as a rhythm); the bots' holder still won 2 of 4 rounds, under the
+playtest's flag. The sound measures 92% near the notes, 0% above 3 kHz (`tools/toys/fiddlers/spectrum.py`).
+The playtest (games, 4 seats, 2 seeds): idle, mash, tapper and flail won no round against the beach (all draws:
+the beach kept her), holder 2 of 4, swiper 4 of 4; all-mash, all-tapper and all-flail tables: no winner; rounds
+40 s; no flags.
+
 Verdict: (to come)

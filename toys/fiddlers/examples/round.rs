@@ -7,7 +7,8 @@
 //!     cd toys && cargo run --release -p fiddlers --example round -- [rounds] [tablet|phone] [nobots|listeners] [off0 off1 off2]
 //!
 //! `off<i>` turns rule i off; `nobots` leaves every seat to the beach, `listeners` puts three listeners in
-//! seats 0, 2 and 4. The default: a finger hammering in seat 0, a listener in 1, a steady tapper in 2.
+//! seats 0, 2 and 4, `party` the party plan's four (tools/toys/fiddlers/party_plan.py: 1.4, 1.6, 2.1 and
+//! 1.45 s). The default: a finger hammering in seat 0, a listener in 1, a steady tapper in 2.
 use fiddlers::beach::{Beach, Said, QUIET};
 use fiddlers::game::{home, Seats};
 
@@ -21,11 +22,15 @@ struct Count {
     onsets: Vec<f32>,
     leads: u32,
     seat_leads: u32,
+    /// The most visits one of the beach's own crabs had.
+    best: u32,
 }
 
 fn bots(args: &[String]) -> Vec<Bot> {
     if args.iter().any(|a| a == "nobots") {
         vec![]
+    } else if args.iter().any(|a| a == "party") {
+        vec![(0, 1.4), (2, 1.6), (4, 2.1), (3, 1.45)]
     } else if args.iter().any(|a| a == "listeners") {
         vec![(0, 0.0), (2, 0.0), (4, 0.0)]
     } else {
@@ -47,7 +52,8 @@ fn round(mut b: Beach, bots: &[Bot], n: usize) -> Count {
         visits: vec![0; n],
         ..Count::default()
     };
-    for _ in 0..(60.0 / dt) as usize {
+    b.clear_visits();
+    for _ in 0..(fiddlers::game::ROUND_S / dt as f64) as usize {
         b.step(dt);
         for &(s, period) in bots {
             let go = if period == 0.0 {
@@ -75,10 +81,11 @@ fn round(mut b: Beach, bots: &[Bot], n: usize) -> Count {
                     Some(s) => c.visits[s] += 1,
                     None => c.beach += 1,
                 },
-                Said::Sealed { .. } => {}
+                Said::Sealed { .. } | Said::OutOfStep { .. } => {}
             }
         }
     }
+    c.best = b.beach_best().0;
     c
 }
 
@@ -107,9 +114,10 @@ fn main() {
         let c = round(b, &bots, n);
         let close = c.onsets.windows(2).filter(|w| w[1] - w[0] < 0.35).count();
         println!(
-            "round {r}: seats {:?}, beach {}; {} waves heeded, {} answered ({} seats'), {:.0}% in bursts",
+            "round {r}: seats {:?}, beach {} (best crab {}); {} waves heeded, {} answered ({} seats'), {:.0}% in bursts",
             c.visits,
             c.beach,
+            c.best,
             c.onsets.len(),
             c.leads,
             c.seat_leads,

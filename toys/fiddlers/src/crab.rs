@@ -76,6 +76,16 @@ impl ClawPaint {
             shine: [0.8, 0.8, 0.78],
         }
     }
+    /// A seat's claw: its own colour, darker at the arm and paler at the palm, so no two seats' are alike.
+    pub(super) fn seat(c: [f32; 3]) -> ClawPaint {
+        ClawPaint {
+            arm: mix(c, [0.1, 0.07, 0.05], 0.55),
+            wrist: mix(c, [0.1, 0.07, 0.05], 0.3),
+            palm: mix(c, [1.0, 0.97, 0.9], 0.22),
+            under: mix(c, [0.1, 0.07, 0.05], 0.18),
+            shine: mix(c, [1.0; 3], 0.75),
+        }
+    }
     fn shadow() -> ClawPaint {
         let k = [0.0; 3];
         ClawPaint {
@@ -296,7 +306,17 @@ impl Picture {
     ) {
         let a = (1.0 - m.down).powf(0.7);
         let w = w * (1.0 - 0.35 * m.down);
-        let f = Frame::new(at, m.face, w);
+        // never quite still: he shifts on his legs and sways, so each exposure catches him a hair apart and
+        // his edges print in the strips' colours, as the Cantrills' still subjects did
+        let sway = if paint.is_some() { 0.05 } else { 0.025 };
+        let ph = time * 1.7 + m.seed;
+        let at = [
+            at[0] + (ph * 1.3).sin() * sway * w,
+            at[1] + (ph * 0.9 + 1.0).sin() * sway * w,
+        ];
+        let f = Frame::new(at, m.face + (ph * 0.7).sin() * sway * 0.8, w);
+        let claw = paint.map_or(claw, ClawPaint::seat);
+        let shuffle = (time * 0.45 + hash(m.seed)).fract();
         let h = m.height();
         let s = if m.right { 1.0 } else { -1.0 };
         // shadows: the body's low, the claw's further off the higher it is
@@ -316,12 +336,12 @@ impl Picture {
             self.legs(
                 &sh.shifted([SUN[0] * 0.06 * w, SUN[1] * 0.06 * w]),
                 side,
-                0.0,
-                0.0,
+                shuffle,
+                0.3,
                 0.16 * a,
                 m.seed,
             );
-            self.legs(&f, side, 0.0, 0.0, a, m.seed);
+            self.legs(&f, side, shuffle, 0.3, a, m.seed);
         }
         // the small claw feeds while the big one is down
         let feed = (time * 2.4 + hash(m.seed)).fract();
@@ -332,8 +352,74 @@ impl Picture {
             None => (CARAPACE, MOTTLE),
         };
         self.carapace(&f, m.seed, a, body, mottle);
+        if let Some(c) = paint {
+            self.plates(&f, m.seed, a, c, time);
+        }
         self.eyes(&f, a, h);
         self.claw(&f, s, h, claw, a, 0.0);
+        if let Some(c) = paint {
+            self.claw_plates(&f, s, h, m.seed, a, c, time);
+        }
+    }
+
+    /// A seat's colour as the print makes it: no flat fill, but the dye of each strip laid down in its own
+    /// blotches, which differ from one exposure to the next (each strip was a separate negative), so the
+    /// back reads as its colour built of separated flecks, darker and paler, never a sticker.
+    fn plates(&mut self, f: &Frame, seed: f32, a: f32, c: [f32; 3], time: f32) {
+        let w = f.len();
+        // a new set of blotches every second drawing: each filter's exposure gets its own
+        let take = (time * 12.0).floor();
+        for k in 0..22 {
+            let h = |x: f32| hash(seed * 1.9 + k as f32 * 3.7 + take * 0.61 + x);
+            let kx = (h(0.1) - 0.5) * 0.66;
+            let ky = (h(0.7) - 0.5) * 0.5;
+            let r = (0.03 + 0.05 * h(1.3)) * w;
+            let tone = if h(2.9) < 0.5 {
+                mix(c, [0.06, 0.05, 0.04], 0.55)
+            } else {
+                mix(c, [1.0, 0.98, 0.9], 0.45)
+            };
+            self.disc(f.at([kx, ky]), r, r * 0.8, rgba(tone, a * 0.42));
+        }
+    }
+
+    /// The same separated blotches over a seat's big claw, along the palm and fingers.
+    #[allow(clippy::too_many_arguments)] // the claw's frame, side and height, and the seat's paint
+    fn claw_plates(
+        &mut self,
+        f: &Frame,
+        s: f32,
+        h: f32,
+        seed: f32,
+        a: f32,
+        c: [f32; 3],
+        time: f32,
+    ) {
+        let w = f.len();
+        let take = (time * 12.0).floor();
+        let lerp = |p: [f32; 2], q: [f32; 2]| [p[0] + (q[0] - p[0]) * h, p[1] + (q[1] - p[1]) * h];
+        // as `claw` places them, nearer the camera as it goes up
+        let z = 1.0 + 0.16 * h;
+        let sc = |p: [f32; 2]| [s * 0.4 + (p[0] - s * 0.4) * z, 0.24 + (p[1] - 0.24) * z];
+        let heel = sc(lerp([s * 0.08, 0.6], [s * 1.12, 0.62]));
+        let palm = sc(lerp([-s * 0.14, 0.64], [s * 1.3, 0.72]));
+        let finger = sc(lerp([-s * 0.56, 0.8], [s * 1.3, 1.04]));
+        for k in 0..10 {
+            let hh = |x: f32| hash(seed * 2.3 + k as f32 * 5.1 + take * 0.43 + x);
+            let along = hh(0.2);
+            let (p, q) = if k < 7 { (heel, palm) } else { (palm, finger) };
+            let at = [
+                p[0] + (q[0] - p[0]) * along + (hh(0.5) - 0.5) * 0.1,
+                p[1] + (q[1] - p[1]) * along + (hh(0.9) - 0.5) * 0.1,
+            ];
+            let r = (0.025 + 0.035 * hh(1.7)) * w;
+            let tone = if hh(3.3) < 0.5 {
+                mix(c, [0.06, 0.05, 0.04], 0.5)
+            } else {
+                mix(c, [1.0; 3], 0.55)
+            };
+            self.disc(f.at(at), r, r * 0.8, rgba(tone, a * 0.4));
+        }
     }
 
     /// The big claw at height `h` (0 folded across the front, 1 raised out to the side), in `c`; a shadow

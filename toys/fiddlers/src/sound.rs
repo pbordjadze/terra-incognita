@@ -118,6 +118,9 @@ pub struct Sound {
     wind_lo: OnePole,
     wash: Svf,
     hiss: OnePole,
+    /// The bow's friction: noise kept low (under 200 Hz), so it roughens a note without a hiss over it.
+    bow: OnePole,
+    rough: f32,
     wow: f32,
     flutter: f32,
     gust: f32,
@@ -149,6 +152,8 @@ impl Sound {
             wind_lo: OnePole::default(),
             wash: Svf::default(),
             hiss: OnePole::default(),
+            bow: OnePole::default(),
+            rough: 0.0,
             wow: 0.0,
             flutter: 0.0,
             gust: 0.0,
@@ -225,7 +230,7 @@ impl Sound {
         for _ in 0..n {
             let j = self.noise.uniform();
             let p = self.noise.white() * 0.8;
-            self.tick(1200.0 + 700.0 * j, p, 0.05);
+            self.tick(1200.0 + 700.0 * j, p, 0.03);
         }
         if n > 0 {
             let j = (self.noise.uniform() * 3.0) as usize;
@@ -320,7 +325,7 @@ impl Sound {
             *ph = settled((*ph + d.hz * r * speed / self.sr).fract());
             y += sine(*ph) * [0.7, 0.3][k];
         }
-        let y = y * d.amp * (1.0 + 0.1 * self.noise.white());
+        let y = y * d.amp * (1.0 + 0.1 * self.rough);
         let (gl, gr) = pan(d.pan);
         (y * gl, y * gr)
     }
@@ -331,6 +336,7 @@ impl Sound {
         self.wow = (self.wow + 0.55 / sr).fract();
         self.flutter = (self.flutter + 8.7 / sr).fract();
         let speed = 1.0 + 0.0028 * sine(self.wow) + 0.0007 * sine(self.flutter);
+        self.rough = self.bow.low(self.noise.white(), 180.0, sr) * 5.0;
         let (mut l, mut r) = (0.0f32, 0.0f32);
         // snapping shrimp: sparse sharp cracks, more under water
         let rate = 26.0 + 120.0 * self.tide;
@@ -344,11 +350,11 @@ impl Sound {
                 .tick(x, 4200.0 + 1800.0 * k as f32, 0.5, sr)
                 .band;
             if k == 0 {
-                l += y * 0.08;
-                r += y * 0.03;
+                l += y * 0.04;
+                r += y * 0.015;
             } else {
-                r += y * 0.08;
-                l += y * 0.03;
+                r += y * 0.04;
+                l += y * 0.015;
             }
         }
         // the wind, slow gusts
@@ -392,7 +398,7 @@ impl Sound {
                 *ph = settled((*ph + hz * ratios[k] / sr).fract());
                 y += sine(*ph) * [0.6, 0.4, 0.18][k];
             }
-            let rough = 1.0 + 0.08 * self.noise.white();
+            let rough = 1.0 + 0.08 * self.rough;
             let y = y * e * g.amp * rough;
             let (gl, gr) = pan(g.pan);
             l += y * gl;
@@ -420,7 +426,7 @@ impl Sound {
             r += y * gr;
         }
         // the tape: its hiss and its soft top
-        let hiss = self.hiss.low(self.noise.white(), 5000.0, sr) * 0.003;
+        let hiss = self.hiss.low(self.noise.white(), 3000.0, sr) * 0.0012;
         (soft(l * 2.8) * 0.9 + hiss, soft(r * 2.8) * 0.9 + hiss)
     }
 }

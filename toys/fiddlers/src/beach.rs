@@ -14,6 +14,8 @@
 
 use std::f32::consts::{PI, TAU};
 
+#[path = "hush.rs"]
+mod hush;
 #[path = "lay.rs"]
 mod lay;
 
@@ -36,7 +38,14 @@ pub const AGAIN: f32 = CYCLE + 0.06;
 pub const QUIET: f32 = 1.05;
 /// How long after the quiet the beach's boldest male dares to lead (seconds): the window a player has to
 /// lead before the beach does.
-pub const DARE: f32 = 0.32;
+pub const DARE: f32 = 0.45;
+/// A wave this soon after the burst's first is joining it (seconds); a player's wave later than this and
+/// before the quiet is over breaks the hush, and a female walking to him turns away.
+pub const JOIN: f32 = 0.35;
+/// The most the beach's hush is drawn out by, past the least (seconds): a new length each burst.
+const CALM: f32 = 0.8;
+/// How long a female who turned away from a male passes him by (seconds).
+const SPURNED_S: f32 = 4.0;
 /// How long a female walks toward a male she answered before stopping to look again (seconds).
 const PULL_S: f32 = 7.0;
 /// Once she has turned to a male she walks on that long before another's lead can turn her (seconds), and
@@ -174,14 +183,16 @@ pub struct Print {
     pub at: [f32; 2],
     pub t: f32,
     pub turn: f32,
-    /// The seat of the male she was walking to, if any (her trail is drawn in its colour).
+    /// The seat of the male she was walking to, if any (her trail is drawn in its colour while she still is).
     pub seat: Option<u8>,
+    /// Which female left it.
+    pub who: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Said {
-    /// A male began a wave; `lead`: a female answered it; `fidget`: he hadn't waited out a quiet himself,
-    /// so no one heeded it.
+    /// A male began a wave; `lead`: a female answered it; `fidget`: out of step (he hadn't waited out a quiet
+    /// himself, or a player's broke the hush), so no one heeded it.
     Wave {
         male: usize,
         lead: bool,
@@ -191,6 +202,9 @@ pub enum Said {
     Visit { male: usize },
     /// A pair sealed in at the end.
     Sealed { male: usize },
+    /// A player's male waved out of step (broke the hush, or hammered): any female walking to him turned
+    /// away, and the mud smooths over one of his marks.
+    OutOfStep { male: usize },
 }
 
 pub struct Beach {
@@ -213,6 +227,12 @@ pub struct Beach {
     pub ring: [f32; 2],
     /// The male the last female stays with at the end, once chosen.
     pub chosen: Option<usize>,
+    /// When the last burst's first wave began (the beach's clock): the hush runs from it.
+    pub last_wave: f32,
+    /// How much longer than the least the beach waits after the present burst (seconds, 0..CALM).
+    calm: f32,
+    /// Each male's visits since `clear_visits` (the beach's own count, beside the seats' score).
+    pub visits: Vec<u32>,
 }
 
 const PRINTS: usize = 1400;
@@ -237,8 +257,12 @@ impl Beach {
             ring: [1.0, 1.0],
             roots: Vec::new(),
             flood_t: 0.0,
+            last_wave: 0.0,
+            calm: 0.0,
+            visits: Vec::new(),
         };
         b.lay(homes, females);
+        b.visits = vec![0; b.males.len()];
         b
     }
 
@@ -322,9 +346,17 @@ impl Beach {
     /// for the noise that breaks a quiet, so a claw waved as fast as it goes wins nothing and spoils nothing.
     fn start_wave(&mut self, i: usize) {
         let t = self.t;
-        let fidget = self.males[i].since < QUIET;
+        let hush = t - self.last_wave;
+        // a player's male waving out of step (hammering, or breaking the hush after the burst) is heeded by
+        // no one, and the female walking to him turns away: the skill is waiting out the quiet, then going
+        // first; a finger out of step spoils only its own crab's chances, never the beach's rhythm
+        let fidget =
+            self.males[i].since < QUIET || (self.males[i].human && hush > JOIN && hush < QUIET);
         self.males[i].since = 0.0;
-        let lead = !fidget && self.seen_by_females(i);
+        // a wave this soon after the burst began joins it; a later one begins the next burst, and only that
+        // is one the females look at
+        let starts = hush >= JOIN;
+        let lead = !fidget && starts && self.seen_by_females(i);
         self.said.push(Said::Wave {
             male: i,
             lead,
@@ -334,7 +366,16 @@ impl Beach {
             self.said.drain(..30);
         }
         if fidget {
+            if self.males[i].human {
+                self.spurn(i);
+            }
             return;
+        }
+        if starts {
+            self.last_wave = t;
+            // how long the beach holds its breath after this burst: never the same twice, so only a player
+            // watching for the hush's end, not one keeping a beat, goes first every time
+            self.calm = CALM * self.rand();
         }
         for j in 0..self.males.len() {
             if j == i {
@@ -347,6 +388,7 @@ impl Beach {
             }
             let follow = self.on[1] && first && self.rand() < 0.82;
             let r = self.rand();
+            let calm = self.calm;
             let m = &mut self.males[j];
             // an empty seat's crab dares less than the beach's own, so the players race each other first
             let shy = if m.seat.is_some() { 0.35 } else { 0.0 };
@@ -359,7 +401,7 @@ impl Beach {
                 m.next
             } else {
                 // he waits out the quiet, and goes as soon after it as he dares
-                t + QUIET + DARE + shy + 0.5 * r
+                t + QUIET + DARE + calm + shy + 0.3 * r
             };
         }
     }
@@ -430,7 +472,7 @@ impl Beach {
             if wave {
                 self.males[i].queued = false;
                 let r = self.rand();
-                self.males[i].next = t + QUIET + DARE + 0.5 * r;
+                self.males[i].next = t + QUIET + DARE + self.calm + 0.3 * r;
                 self.males[i].pace = 1.5 + 0.9 * self.rand();
                 self.start_wave(i);
             }
@@ -452,7 +494,7 @@ impl Beach {
             }
             Doing::Hide(i) | Doing::Stay(i) => self.going_down(&mut fe, i, dt),
         };
-        self.stride(&mut fe, speed, dt);
+        self.stride(&mut fe, f, speed, dt);
         self.females[f] = fe;
     }
 
@@ -472,6 +514,9 @@ impl Beach {
                 fe.doing = Doing::Visit(fe.target, t);
                 fe.pull = 0.0;
                 self.males[fe.target].visited = true;
+                if let Some(v) = self.visits.get_mut(fe.target) {
+                    *v = v.saturating_add(1);
+                }
                 self.said.push(Said::Visit { male: fe.target });
             }
         } else {
@@ -553,7 +598,7 @@ impl Beach {
             fe.inside += dt;
         }
         // he waves on over her a moment, then goes down after her
-        if fe.inside > 1.6 && stay && m.plug == 0.0 && self.t > self.flood_t + 7.2 {
+        if fe.inside > 1.6 && stay && m.plug == 0.0 && self.t > self.flood_t + 9.4 {
             // he goes down after her and closes the burrow over them
             self.males[i].plug = 0.01;
             self.males[i].visited = false;
@@ -563,7 +608,7 @@ impl Beach {
     }
 
     /// Her step: moved on, her legs' cycle, and a footprint left now and then.
-    fn stride(&mut self, fe: &mut Female, speed: f32, dt: f32) {
+    fn stride(&mut self, fe: &mut Female, who: usize, speed: f32, dt: f32) {
         let (t, u) = (self.t, self.u);
         let [w, h] = self.size;
         if !fe.heading.is_finite() {
@@ -593,6 +638,7 @@ impl Beach {
                 .filter(|_| fe.pull > 0.0)
                 .and_then(|m| m.seat)
                 .map(|s| s as u8),
+            who: who as u8,
         };
         if self.prints.len() < PRINTS {
             self.prints.push(p);

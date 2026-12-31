@@ -11,7 +11,10 @@ pub use toy_kit::rounds::{Event, Match, Outcome, Play, Rules, Stage};
 pub use toy_kit::seats::{Edge, Seat, Seats};
 
 /// A round: one low tide (seconds).
-pub const ROUND_S: f64 = 60.0;
+pub const ROUND_S: f64 = 40.0;
+/// A played seat wins only this many visits or more ahead of the beach's best crab: a finger waving at
+/// random now and then gets about as many as the beach's own, one waiting out each hush gets several times more.
+pub const MARGIN: u32 = 2;
 /// The winner stands this long before a touch may start the next round (seconds).
 pub const WON_PAUSE: f64 = 3.0;
 
@@ -77,6 +80,13 @@ impl Tide {
         }
     }
 
+    /// A wave out of step: one of the seat's marks is smoothed over.
+    pub fn unvisit(&mut self, seat: usize) {
+        if let Some(v) = self.visits.get_mut(seat) {
+            *v = v.saturating_sub(1);
+        }
+    }
+
     pub fn claim(&mut self, seat: usize) {
         if let Some(h) = self.human.get_mut(seat) {
             *h = true;
@@ -97,6 +107,22 @@ impl Tide {
             .filter(|&i| self.visits[i] == best)
             .min_by(|&a, &b| self.last[a].total_cmp(&self.last[b]))
     }
+
+    /// The round's winner when the water comes: the played seat with the most visits (of two with as many,
+    /// the first there), if it is `MARGIN` ahead of `beach`, the most the beach's own crabs had; else the
+    /// beach keeps her (None), so a table that sits still, hammers or waves at random never wins.
+    pub fn winner(&self, beach: u32) -> Option<usize> {
+        let best = (0..self.visits.len())
+            .filter(|&i| self.human[i])
+            .map(|i| self.visits[i])
+            .max()?;
+        if best < beach + MARGIN {
+            return None;
+        }
+        (0..self.visits.len())
+            .filter(|&i| self.human[i] && self.visits[i] == best)
+            .min_by(|&a, &b| self.last[a].total_cmp(&self.last[b]))
+    }
 }
 
 #[cfg(test)]
@@ -115,14 +141,26 @@ mod tests {
         tide.visit(0, 11.0);
         tide.visit(0, 12.0);
         assert_eq!(tide.leader(), Some(0));
-        m.update(62.0);
+        m.update(42.0);
         m.point(Outcome::Seat(0));
         assert!(matches!(m.stage(), Stage::Won { .. }));
-        assert!(m.touch(63.0), "the match's: the winner stands");
+        assert!(m.touch(43.0), "the match's: the winner stands");
         assert!(!m.playing());
-        m.update(66.0);
-        assert!(m.touch(66.0));
+        m.update(46.0);
+        assert!(m.touch(46.0));
         assert!(m.playing(), "a touch after the pause starts the next");
+    }
+
+    #[test]
+    fn the_beach_keeps_her_unless_a_player_beats_it() {
+        let mut tide = Tide::new(3);
+        tide.clear(0.0);
+        tide.visit(1, 3.0);
+        tide.visit(1, 4.0);
+        assert_eq!(tide.winner(0), None, "no seat played");
+        tide.claim(1);
+        assert_eq!(tide.winner(1), None, "only one more than the beach's best");
+        assert_eq!(tide.winner(0), Some(1));
     }
 
     #[test]
