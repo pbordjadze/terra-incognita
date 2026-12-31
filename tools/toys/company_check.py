@@ -47,7 +47,7 @@ def named() -> set[str]:
     """The ids play.rs names for company (every quoted id inside `fn company`)."""
     src = (TOYS / "terra" / "src" / "doors" / "play.rs").read_text()
     body = src[src.index("pub fn company") :]
-    body = body[: body.index("_ => Company::Alone")]
+    body = body[: body.index("\n}\n")]  # (to the function's end: a crowd study's match comes first)
     return set(re.findall(r'"(\w+)"', body))
 
 

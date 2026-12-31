@@ -24,6 +24,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(gifts());
     // (a study of the Earth crowded, for the headless check only: `crowd.rs`)
     let study = super::crowd::doors(&all[1]);
     all.extend(study);
@@ -755,6 +756,34 @@ fn fire_and_reef() -> Vec<Door> {
             degree: 8,
             museum: fakarava::museum,
             open: rooms::open::<fakarava::Fakarava>,
+        },
+    ]
+}
+
+/// Toys you leave for a friend: the gift rides in the link.
+fn gifts() -> Vec<Door> {
+    vec![
+        Door {
+            id: "bottle",
+            name: "The Bottle",
+            place: "The North Atlantic",
+            line: "A bottle drifting for the real days.",
+            at: [bottle::PLACE.0, bottle::PLACE.1],
+            tint: [0.80, 0.86, 0.92],
+            degree: 3,
+            museum: bottle::museum,
+            open: rooms::open::<bottle::Bottle>,
+        },
+        Door {
+            id: "barrel",
+            name: "The Barrel Post",
+            place: "Floreana, Galápagos",
+            line: "Leave a card; a passing ship takes it.",
+            at: [barrel::PLACE.0, barrel::PLACE.1],
+            tint: [0.88, 0.64, 0.40],
+            degree: 3,
+            museum: barrel::museum,
+            open: rooms::open::<barrel::Barrel>,
         },
     ]
 }
