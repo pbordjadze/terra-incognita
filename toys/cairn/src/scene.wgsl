@@ -39,11 +39,12 @@ fn corner(s: Stone, i: i32) -> vec2<f32> {
   return select(q.zw, q.xy, i % 2 == 0);
 }
 
-// (`t`: how far along its nearest face the point lies, 0..1, from one corner to the next)
-struct Outline { d: f32, q: vec2<f32>, fw: vec2<f32>, face: vec2<f32>, t: f32 };
+// (`t`: how far along its nearest face the point lies, 0..1, from one corner to the next; `fr`: the
+// outward direction eased over a wide reach, which turns round the stone's body as its surface does)
+struct Outline { d: f32, q: vec2<f32>, fw: vec2<f32>, face: vec2<f32>, t: f32, fr: vec2<f32> };
 
 // a stone's outline at a world point: a soft distance to it (negative inside), the largest of its faces'
-// distances eased into one another, which takes the very tip off each corner of a granite block,
+// distances eased into one another, which smooths the worn curve of each corner into the faces beside it,
 // and the outward direction there (`face` in the stone's own turn, `fw` in the world's), which turns
 // smoothly round a corner instead of creasing
 fn outline(s: Stone, w: vec2<f32>) -> Outline {
@@ -69,18 +70,23 @@ fn outline(s: Stone, w: vec2<f32>) -> Outline {
       o.t = clamp(dot(o.q - a, e) / max(dot(e, e), 1e-8), 0.0, 1.0);
     }
   }
-  let soft = clamp(0.035 * s.a.w, 0.003, 0.008);
+  let soft = clamp(0.06 * s.a.w, 0.004, 0.012);
+  let wide = max(0.2 * s.a.w, 0.01);
   var sum = 0.0;
   var g = vec2<f32>(0.0);
+  var gr = vec2<f32>(0.0);
   for (var k = 0; k < 10; k++) {
     if (k >= n) { break; }
     let e = exp((ds[k] - inner) / soft);
     sum += e;
     g += e * ns[k];
+    gr += exp((ds[k] - inner) / wide) * ns[k];
   }
   o.d = inner + soft * log(max(sum, 1.0));
   o.face = g / max(length(g), 1e-6);
   o.fw = vec2<f32>(cs * o.face.x - sn * o.face.y, sn * o.face.x + cs * o.face.y);
+  let fr = gr / max(length(gr), 1e-6);
+  o.fr = vec2<f32>(cs * fr.x - sn * fr.y, sn * fr.x + cs * fr.y);
   return o;
 }
 

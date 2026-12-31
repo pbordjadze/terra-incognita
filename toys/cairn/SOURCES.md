@@ -18,9 +18,7 @@ quotations are verbatim. What is drawn or invented rather than measured is said 
 - Wikipedia, *Cairngorms* (fetched again December 29): "an eroded peneplain based on an exposed granite pluton";
   "extensive scree produced by intense frost action"; "classic periglacial weathering"; tors are "masses of
   granite which are less closely jointed than surrounding rock", standing "on top of the boulder-strewn
-  landscape". So the stones are blocks split along the granite's joints: flat faces meeting at sharp edges (drawn
-  as a broad face toward the camera, split once along a joint, and the faces it turns to each side, the top one
-  foreshortened), not river-rounded cobbles.
+  landscape". So the stones are blocks split along the granite's joints and then worn by the frost and the weather on the open plateau: sub-angular, a few flat bedding faces left between corners worn round, some much more than others (drawn from each stone's seed as a block of four to six faces whose corners are cut back into curves; lit as a rounded body, its surface turning away toward the worn edge and broad over the middle, with the weather's lumps, pits where crystals came away, grime, lichen and, in a winter's cold, hoar on the tops). Not river-rounded cobbles, and not sharp-edged facets.
 
 - Wikipedia, *Cairn Gorm* (as above): "There is an automated weather station (AWS) controlled by Heriot-Watt
   University on the summit of the mountain"; "the barren, featureless summit which is ringed in many directions by
@@ -142,7 +140,7 @@ on the cairn, and what is nearer spreads into a disc (each point's own disc gath
 boulder's blur runs out over the sharp snow behind it); the paper negative's mottling holds back light of its
 own; where it is thin (the print's darks) pale flecks and fibre threads print through, in clouds; where it is
 dense (the sky, the snow) clouds of fine dark specks; the light over the sheet is uneven; the print comes up in
-the sun, the shadows first, through the browns measured above (paper, tan, red-brown, chocolate, purple-brown);
+the sun, the shadows first, through the browns measured above (paper, cream, tan, red-brown, chocolate, purple-brown), the toning uneven over the sheet in broad clouds (its darks purpler and cooler where it went further, redder where less) and the coat laid unevenly in brush strokes across it;
 its corners rounded off and its edges soft and ragged where the brush's coat ran out, an olive-yellow margin
 just outside. Hill inked out many of their skies; this sky is left uninked, as some of theirs were, so that the
 day's weather shows. Invented: the exact curves, the flecks' size and spacing (a little larger than the

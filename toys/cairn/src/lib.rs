@@ -604,7 +604,8 @@ impl Toy for Cairn {
         self.arrow = 0.0;
         self.passage = Some(Passage::new(from, to));
         self.left_for_you = Some(words::left_for_you(to - from));
-        self.develop = 0.0;
+        // (the print comes up from the bare paper only when the toy opens: a link opened in a toy already
+        // showing its print takes the friend's cairn into it, never back to a blank sheet)
         self.gfx.restart(1.0);
         true
     }

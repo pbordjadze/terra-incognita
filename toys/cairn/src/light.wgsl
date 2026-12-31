@@ -175,7 +175,7 @@ fn joint(px: vec2<f32>, w: vec2<f32>, e: f32) -> f32 {
 // the tip, lit above and shadowed under. Its cover 0..1 and its light.
 fn feathers(s: Stone, o: Outline, w: vec2<f32>, d: f32) -> vec2<f32> {
   let rime = u.weather.y;
-  let side = smoothstep(0.15, 0.7, -o.fw.x);
+  let side = smoothstep(0.15, 0.7, -o.fr.x);
   if (rime < 0.004 || side <= 0.0) { return vec2<f32>(0.0); }
   // (only out into the open air: not into the cairn, where the wind doesn't reach)
   let open = select(1.0, 0.0, abs(w.x) < 0.98 && w.y < core_top(w.x) - 0.05);
@@ -195,12 +195,13 @@ fn feathers(s: Stone, o: Outline, w: vec2<f32>, d: f32) -> vec2<f32> {
   return vec2<f32>(cover, light);
 }
 
-// snow lying on a block's top face: how thick (m), a pillow between the top's corners, deepest on a
-// flat top and none on a steep one, more on some stones than others (the wind scours some bare)
-fn snow_on(s: Stone, o: Outline) -> f32 {
-  let flat = smoothstep(0.5, 0.9, o.fw.y);
-  let pillow = sqrt(max(4.0 * o.t * (1.0 - o.t), 0.0));
-  let lumps = 0.55 + 0.9 * fbm(vec2<f32>(o.t * 5.0 + s.b.y * 40.0, s.b.y * 9.0));
+// snow lying on a stone's top: how thick (m), a pillow along the top, deepest over its middle and none
+// where the stone's shoulders turn steep, more on some stones than others (the wind scours some bare)
+fn snow_on(s: Stone, o: Outline, w: vec2<f32>) -> f32 {
+  let flat = smoothstep(0.55, 0.92, o.fr.y);
+  let across = (w.x - s.a.x) / max(s.a.w, 0.02);
+  let pillow = sqrt(max(1.0 - 1.4 * across * across, 0.0));
+  let lumps = 0.55 + 0.9 * fbm(vec2<f32>(across * 3.0 + s.b.y * 40.0, s.b.y * 9.0));
   let kept = smoothstep(0.5, 0.75, fract(s.b.y * 53.1) + 0.25 * smoothstep(0.004, 0.03, u.weather.x));
   return u.weather.x * 0.8 * max(s.a.w / 0.12, 1.0) * flat * pillow * lumps * kept * step(-0.5, s.b.w);
 }
@@ -216,7 +217,7 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
   let lobes = 0.16 * noise(q * 220.0) + 0.1 * noise(q * 90.0);
   let spot = smoothstep(size, size - 0.06, lc.x + lobes) * on;
   let map = lc.y < 0.06 + 0.16 * grow;
-  let crust = select(0.66 + 0.1 * noise(q * 300.0), 0.12, map);
+  let crust = select(0.52 + 0.1 * noise(q * 300.0), 0.12, map);
   let ring = smoothstep(0.025, 0.0, abs(lc.x + lobes - size + 0.02)) * on;
   return vec2<f32>(mix(crust, 0.04, ring * 0.8), max(spot, ring * 0.8));
 }
@@ -227,19 +228,19 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
   let o = outline(s, i.w);
   let q = o.q;
   let r = s.a.w;
-  // its edge chipped, a few millimetres in and out, the corners still sharp
-  let d = o.d + 0.004 * (fbm(q * 30.0 + seed * 70.0) - 0.5) + 0.0015 * (noise(q * 140.0 + seed * 9.0) - 0.5);
+  // its outline worn uneven, a centimetre or so in and out round the body, and pitted a little at its edge
+  let d = o.d + 0.05 * r * (fbm(q / max(r, 0.02) * 1.3 + seed * 70.0) - 0.5) + 0.0015 * (noise(q * 140.0 + seed * 9.0) - 0.5);
   let px = 1.0 / u.view.z;
   let own = f32(i.k) + 1.0;
   // (how near: the cairn's stones at the cairn, a boulder in front at its own distance)
   let near = select(1.0 / 4.2, (u.view.w - s.a.y) / (4.2 * u.view.w), s.b.w < -0.5);
-  let cap = snow_on(s, o);
+  let cap = snow_on(s, o, i.w);
   if (d > 0.5 * px) {
     // the snow on its top stands up off it, a pillow, lumpy, its upper side lit by the sky and the sun
     if (cap > 0.003 && d < cap) {
       let k = smoothstep(cap, cap - 1.5 * px, d);
       let up = d / cap;
-      let white = (0.98 + 0.12 * up - 0.08 * o.fw.x * sign(u.sun.x) + 0.04 * noise(i.w * 90.0)) * (1.0 - 0.45 * shade(i.pos.xy, own));
+      let white = (0.98 + 0.12 * up - 0.08 * o.fr.x * sign(u.sun.x) + 0.04 * noise(i.w * 90.0)) * (1.0 - 0.45 * shade(i.pos.xy, own));
       return vec4<f32>(white * k, 0.0, near * k, k);
     }
     let fe = feathers(s, o, i.w, d);
@@ -248,41 +249,29 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
     return vec4<f32>(ice * fe.x, 0.0, near * fe.x, fe.x);
   }
   let depth = max(-d, 0.0);
-  let cs = cos(s.a.z);
-  let sn = sin(s.a.z);
-  let world = turned(cs, sn);
-  // A block of Cairngorm granite, split along its joints: a broad face toward the camera (split once along a
-  // joint of its own into two planes), and round it, sharp-edged, the faces it turns toward each side, the
-  // top foreshortened to a band along its upper edges, the sides narrower.
-  let upper = smoothstep(0.3, 0.7, o.fw.y);
-  let band = mix(0.08, 0.22, upper) * r * (0.8 + 0.4 * fract(seed * 3.3));
-  let edge = smoothstep(band + 0.7 * px, band - 0.7 * px, depth);
-  let ang = seed * 40.0;
-  let dir = vec2<f32>(cos(ang), sin(ang));
-  let cut = dot(q / max(r, 0.02), dir) - (fract(seed * 7.7) - 0.5) * 0.7;
-  let split = smoothstep(-0.6 * px / max(r, 0.02), 0.6 * px / max(r, 0.02), cut);
-  let tilt = (vec2<f32>(fract(seed * 13.7), fract(seed * 29.3)) - 0.5) * vec2<f32>(2.0, 1.0) + dir * 0.6 * (split - 0.5);
-  let front = normalize(vec3<f32>(world * tilt, 1.0));
-  let side = normalize(vec3<f32>(o.fw, 0.7));
-  let grain = q * 60.0 + seed * 91.0;
-  let knob = vec2<f32>(noise(grain) - 0.5, noise(grain + 7.0) - 0.5);
-  let nrm = normalize(mix(front, side, edge) + vec3<f32>(0.14 * knob + 0.1 * (vec2<f32>(fbm(q * 9.0 + seed * 40.0), fbm(q * 9.0 + seed * 47.0)) - 0.5), 0.0));
-  let dark = shade(i.pos.xy, own);
-  // coarse granite: pink feldspar (dark to the silver), grey quartz, a speck of mica
-  var alb = 0.24 + 0.22 * fract(seed * 7.31) + 0.08 * (fbm(q * 9.0 + seed * 30.0) - 0.5);
-  alb += 0.1 * smoothstep(0.55, 0.85, noise(grain * 0.7)) - 0.1 * smoothstep(0.75, 0.95, noise(grain * 1.5 + 4.0));
-  // a stone newly laid: a fresh face, paler, before the weather's grime and the lichen darken it over the years
-  alb += 0.22 * (1.0 - smoothstep(0.0, 8.0, s.b.z)) * step(-0.5, s.b.w);
-  // lichen with the years, on the faces the weather reaches (not in the snow)
+  // how deep its body is: the depth of its middle (its centre of mass lies at its own origin)
+  let inr = max(-outline(s, s.a.xy).d, 0.012);
+  let nrm = rounded(s, o, i.w, depth, inr);
+  // (the sun behind the camera: a stone's shadow falls onto those just behind it and to its right, a few
+  // centimetres, so its own face stays in the light but where the stone beside it overhangs)
+  let dark = shade_over(i.pos.xy, own, 0.08);
+  // weathered granite: its grain, its pits, the grime and the frost's rind, the fresh stone paler
+  var alb = granite(q, seed, s.b.z, s.b.w);
+  // lichen with the years, on the faces the weather reaches (not in the snow), less where the body turns
+  // side-on at its worn edge
   let li = lichen(q, seed, s.b.z * u.more.w);
-  alb = mix(alb, li.x, li.y * (1.0 - 0.6 * edge * upper));
-  let lit = max(dot(nrm, normalize(u.sun.xyz)), 0.0) * (1.0 - 0.92 * dark) * cloud(i.w);
-  let sky = 0.04 + 0.3 * max(nrm.y, 0.0) + 0.04 * max(nrm.z, 0.0);
-  var e = alb * (sky + 2.4 * lit * u.sun.w);
-  // the joint that splits its face, a dark line, and the arris between faces catching the light
-  e *= 1.0 - 0.6 * smoothstep(1.2 * px / max(r, 0.02), 0.0, abs(cut)) * (1.0 - edge);
-  let arris = smoothstep(1.2 * px, 0.0, abs(depth - band)) * max(dot(side, normalize(u.sun.xyz)), 0.0);
-  e += 0.12 * arris * (1.0 - dark);
+  alb = mix(alb, li.x, li.y * smoothstep(-0.4, 0.3, nrm.z - 0.5));
+  // hoar frost on its upper side, in a winter's cold: a pale bloom of fine grains where the air reached it
+  let cold = smoothstep(0.0, 0.01, u.weather.x + u.weather.y);
+  let hoar = cold * smoothstep(0.4, 0.85, nrm.y) * smoothstep(0.35, 0.7, fbm(q * 30.0 + seed * 13.0));
+  alb = mix(alb, 0.8 + 0.1 * noise(q * 260.0), 0.55 * hoar);
+  let sun = normalize(u.sun.xyz);
+  let lit = max(dot(nrm, sun), 0.0) * (1.0 - 0.92 * dark) * cloud(i.w);
+  // the sky's light: most on what faces up, falling off over the body's turn, little under it
+  let sky = 0.03 + 0.22 * clamp(0.5 + 0.5 * nrm.y, 0.0, 1.0) * (0.4 + 0.6 * max(nrm.z, 0.0));
+  var e = alb * (sky + 2.5 * lit * u.sun.w);
+  // the body's own turn darkens into its underside and its worn edge, where the next stone's dark reaches
+  e *= 0.72 + 0.28 * smoothstep(-0.2, 0.6, nrm.z) * smoothstep(-0.9, -0.1, nrm.y);
   // where it meets the stones round it: the joint goes dark into it
   let probe = o.fw * 0.016;
   let touch = max(step(0.5, abs(mask_at(i.pos.xy, probe) - own)) * step(0.5, mask_at(i.pos.xy, probe)),
@@ -290,16 +279,16 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
   e *= 1.0 - 0.8 * touch * (1.0 - smoothstep(0.0, 0.035, depth));
   // the snow lying on its top, over the edge a little, and the shadow under the snow's lip on its face
   if (cap > 0.003) {
-    let lip = 0.35 * cap + 0.15 * band * upper;
+    let lip = 0.35 * cap + 0.012;
     let k = smoothstep(lip, lip - 1.5 * px, depth);
     let under = smoothstep(lip + 0.012, lip, depth) * (1.0 - k);
     e *= 1.0 - 0.55 * under;
-    let white = (1.0 - 0.1 * smoothstep(0.0, lip, depth) - 0.08 * o.fw.x * sign(u.sun.x)) * (1.0 - 0.5 * dark);
+    let white = (1.0 - 0.1 * smoothstep(0.0, lip, depth) - 0.08 * o.fr.x * sign(u.sun.x)) * (1.0 - 0.5 * dark);
     e = mix(e, white, k);
   }
   // the rime's crust on its windward faces, where the wind reaches them (no stone just to windward), lumpy
   let windward = step(mask_at(i.pos.xy, vec2<f32>(-0.05, 0.0)), 0.5);
-  let crust = min(u.weather.y, 0.03) * smoothstep(0.2, 0.8, -o.fw.x) * windward
+  let crust = min(u.weather.y, 0.03) * smoothstep(0.2, 0.8, -o.fr.x) * windward
     * smoothstep(0.3, 0.7, fbm(q * 25.0 + seed * 50.0)) * 1.6;
   if (crust > 0.002) {
     let rough = 0.8 + 0.3 * noise(q * 140.0);
@@ -323,4 +312,68 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
 // the stone's own turn, as a matrix from its frame to the world's
 fn turned(cs: f32, sn: f32) -> mat2x2<f32> {
   return mat2x2<f32>(vec2<f32>(cs, sn), vec2<f32>(-sn, cs));
+}
+
+// a weathered stone's surface normal at a point: its body rounded, the surface turning away side-on toward
+// the worn edge and lying broad and flat over the middle (a bedding face), bulging a little as a whole, so
+// the light falls off over the form; on it the weather's lumps and the pits where crystals came away
+fn rounded(s: Stone, o: Outline, w: vec2<f32>, depth: f32, inr: f32) -> vec3<f32> {
+  let seed = s.b.y;
+  let r = max(s.a.w, 0.02);
+  // (how far in the turn reaches: worn stones round more of their body, slabs keep a broad face)
+  let reach = inr * (0.45 + 0.4 * fract(seed * 5.13));
+  let k = 1.0 - clamp(depth / reach, 0.0, 1.0);
+  let slope = 2.4 * k * k;
+  let bulge = 0.25 * (w - s.a.xy) / r;
+  // (its broad face lies as the stone lies: tilted its own way, toward the light or from it)
+  let tilt = (vec2<f32>(fract(seed * 13.7), fract(seed * 29.3)) - 0.5) * vec2<f32>(0.7, 0.5);
+  var n = vec3<f32>(o.fr * slope + bulge + tilt, 1.0);
+  // the weather's lumps, a few to a stone, and the grain's roughness
+  let q = o.q / r;
+  let lump = vec2<f32>(fbm(q * 2.2 + seed * 31.0), fbm(q * 2.2 + seed * 37.0 + 5.0)) - 0.5;
+  let grit = vec2<f32>(noise(o.q * 220.0 + seed * 9.0), noise(o.q * 220.0 + seed * 9.0 + 3.0)) - 0.5;
+  n += vec3<f32>(0.5 * lump + 0.12 * grit, 0.0);
+  // pits: small hollows, each lit on its far side and shadowed on its near
+  let pit = cells(o.q * 70.0 + seed * 17.0);
+  let inpit = smoothstep(0.3, 0.12, pit.x) * step(pit.y, 0.22);
+  let cs = cos(s.a.z);
+  let sn = sin(s.a.z);
+  let toward = cells_dir(o.q * 70.0 + seed * 17.0);
+  n += vec3<f32>(turned(cs, sn) * toward * 0.9 * inpit, 0.0);
+  return normalize(n);
+}
+
+// from a point to the nearest of `cells`'s points, as a direction
+fn cells_dir(p: vec2<f32>) -> vec2<f32> {
+  let i = floor(p);
+  var best = 9.0;
+  var to = vec2<f32>(0.0);
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      let c = i + vec2<f32>(f32(x), f32(y));
+      let o = vec2<f32>(hash2(c), hash2(c + 17.3));
+      let d = length(p - c - o);
+      if (d < best) { best = d; to = c + o - p; }
+    }
+  }
+  return to / max(length(to), 1e-5);
+}
+
+// weathered Cairngorm granite's albedo as the blue-sensitive negative sees it: pink feldspar dark, grey
+// quartz paler, in a coarse grain; a weathered rind, blotched and grimed with the years; a pit's floor
+// darker; a stone newly laid paler (its face fresh); `who` < -0.5 for the boulders in front
+fn granite(q: vec2<f32>, seed: f32, age: f32, who: f32) -> f32 {
+  var alb = 0.2 + 0.18 * fract(seed * 7.31);
+  // the rind's blotches, a hand's width each, and the weather's stains run down its face
+  alb += 0.16 * (fbm(q * 8.0 + seed * 30.0) - 0.5);
+  alb -= 0.06 * smoothstep(0.55, 0.8, fbm(vec2<f32>(q.x * 40.0, q.y * 6.0) + seed * 23.0));
+  // crystals: feldspar (dark), quartz (pale), a few millimetres to a centimetre
+  let g = cells(q * 95.0 + seed * 91.0);
+  alb += 0.08 * (g.y - 0.5) * smoothstep(0.5, 0.2, g.x);
+  // grime in the pits and hollows
+  let pit = cells(q * 70.0 + seed * 17.0);
+  alb -= 0.08 * smoothstep(0.25, 0.05, pit.x) * step(pit.y, 0.22);
+  // a stone newly laid: a fresh face, paler, before the weather's grime and the lichen darken it
+  alb += 0.2 * (1.0 - smoothstep(0.0, 8.0, age)) * step(-0.5, who);
+  return max(alb, 0.04);
 }

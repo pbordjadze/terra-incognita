@@ -99,17 +99,21 @@ fn lens(uv: vec2<f32>, px: vec2<f32>) -> f32 {
   return sum / wsum;
 }
 
-// the salted paper's browns, from its white to its deepest: a pale tan, a red-brown, chocolate, and a
-// purple-brown in the deepest shadow
-fn browns(dp: f32) -> vec3<f32> {
-  let paper = vec3<f32>(0.945, 0.915, 0.835);
-  let tan = vec3<f32>(0.85, 0.72, 0.57);
-  let red = vec3<f32>(0.57, 0.39, 0.29);
-  let choc = vec3<f32>(0.31, 0.21, 0.18);
-  let deep = vec3<f32>(0.17, 0.115, 0.12);
-  var c = mix(paper, tan, smoothstep(0.0, 0.3, dp));
-  c = mix(c, red, smoothstep(0.25, 0.6, dp));
-  c = mix(c, choc, smoothstep(0.55, 0.85, dp));
+// the salted paper's browns, from its white to its deepest, as measured from the Met's scans (SOURCES.md):
+// the paper's warm white, a cream, a straw tan, the red-brown of a shaded wall, chocolate, and the deepest
+// shadow's cool purple-brown. The toning is uneven over a sheet (`tone` 0..1): where it went further the
+// darks turn purple and cool, where less a redder brown, and the lights a little yellower.
+fn browns(dp: f32, tone: f32) -> vec3<f32> {
+  let paper = vec3<f32>(0.955, 0.935, 0.87);
+  let cream = mix(vec3<f32>(0.925, 0.865, 0.745), vec3<f32>(0.92, 0.87, 0.78), tone);
+  let tan = mix(vec3<f32>(0.80, 0.64, 0.48), vec3<f32>(0.76, 0.63, 0.53), tone);
+  let red = mix(vec3<f32>(0.55, 0.37, 0.27), vec3<f32>(0.49, 0.37, 0.32), tone);
+  let choc = mix(vec3<f32>(0.34, 0.235, 0.19), vec3<f32>(0.31, 0.245, 0.24), tone);
+  let deep = mix(vec3<f32>(0.235, 0.18, 0.16), vec3<f32>(0.205, 0.175, 0.185), tone);
+  var c = mix(paper, cream, smoothstep(0.03, 0.18, dp));
+  c = mix(c, tan, smoothstep(0.15, 0.4, dp));
+  c = mix(c, red, smoothstep(0.35, 0.62, dp));
+  c = mix(c, choc, smoothstep(0.58, 0.84, dp));
   return mix(c, deep, smoothstep(0.82, 1.0, dp));
 }
 
@@ -158,8 +162,12 @@ fn image_edge(mm: vec2<f32>, size: vec2<f32>, seed: f32) -> f32 {
   let inside = image_edge(mm, size, seed);
   let coat = min(brushed(mm, size, seed), clamp(inside / 1.4, 0.0, 1.0));
   var dp = printed * coat * (0.94 + 0.08 * fibres(mm * 0.8, seed + 2.0));
+  // the coat laid on unevenly by the brush, in strokes across the sheet: a little more printed in some
+  dp *= 1.0 + 0.14 * (fbm(vec2<f32>(mm.x * 0.006, mm.y * 0.045) + seed * 6.0) - 0.5);
   dp = clamp(dp, 0.0, 1.0);
-  var col = browns(dp);
+  // the toning, uneven over the sheet in broad clouds
+  let tone = smoothstep(0.3, 0.7, fbm(mm * 0.009 + seed * 9.0));
+  var col = browns(dp, tone);
   // just outside the image, the coat a little yellowed where the sun reached it through the negative's edge
   let margin = smoothstep(-5.0, 0.0, inside) * smoothstep(0.6, 0.0, coat);
   col = mix(col, vec3<f32>(0.86, 0.81, 0.64), 0.45 * margin * (0.6 + 0.4 * fbm(mm * 0.3 + seed)));
