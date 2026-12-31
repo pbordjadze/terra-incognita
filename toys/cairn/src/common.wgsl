@@ -11,7 +11,7 @@ struct U {
   weather: vec4<f32>,
   // seconds, the gust now 0..1, how far the print has come up 0..1, the exposure's share this frame
   t: vec4<f32>,
-  // the negative's seed, still (reduce motion), the wind's lean, the light's warmth
+  // the negative's seed, the exposure for the day's light (view.rs's meter), the wind's lean, the light's warmth
   print: vec4<f32>,
   // the arrow that passes the cairn on: its middle (px), how shown, its size (px)
   arrow: vec4<f32>,
@@ -19,6 +19,8 @@ struct U {
   more: vec4<f32>,
   // the stone in the hand: where its shadow falls on what is behind it (m), its reach (m), held 0..1
   hand: vec4<f32>,
+  // the snow knocked off a stone's bed as it is set down: where (m), seconds since (below 0: none), its reach
+  puff: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> u: U;
 

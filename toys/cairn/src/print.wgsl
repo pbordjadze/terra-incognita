@@ -72,18 +72,14 @@ fn coc(near: f32) -> f32 {
 
 // the light the lens throws at a pixel: each point of the negative spread over its own disc, so a near
 // boulder's blur runs out over the sharp snow behind it (each point's disc gathered where it reaches)
-fn lens(uv: vec2<f32>, px: vec2<f32>) -> f32 {
+fn lens(uv: vec2<f32>, px: vec2<f32>) -> vec2<f32> {
   let c0 = textureSampleLevel(neg, samp, uv, 0.0).rg;
   let wy = u.view.y - (px.y - 0.5 * u.full.y) / u.view.z;
   let row = max(u.view.w - wy, 0.0) / (4.2 * u.view.w);
   let reach = max(coc(c0.y), coc(row));
   let texel = 1.0 / u.full;
   if (reach < 1.5) {
-    // (sharp: the paper negative's own softness, a pixel or so)
-    let b = 0.8 * texel;
-    let soft = 0.25 * (textureSampleLevel(neg, samp, uv + vec2(b.x, 0.0), 0.0).r + textureSampleLevel(neg, samp, uv - vec2(b.x, 0.0), 0.0).r
-      + textureSampleLevel(neg, samp, uv + vec2(0.0, b.y), 0.0).r + textureSampleLevel(neg, samp, uv - vec2(0.0, b.y), 0.0).r);
-    return mix(c0.x, soft, 0.5);
+    return vec2<f32>(c0.x, reach);
   }
   var sum = c0.x;
   var wsum = 1.0;
@@ -96,21 +92,64 @@ fn lens(uv: vec2<f32>, px: vec2<f32>) -> f32 {
     sum += c.x * wk;
     wsum += wk;
   }
-  return sum / wsum;
+  return vec2<f32>(sum / wsum, reach);
 }
 
-// the salted paper's browns, from its white to its deepest: a pale tan, a red-brown, chocolate, and a
-// purple-brown in the deepest shadow
-fn browns(dp: f32) -> vec3<f32> {
-  let paper = vec3<f32>(0.945, 0.915, 0.835);
-  let tan = vec3<f32>(0.85, 0.72, 0.57);
-  let red = vec3<f32>(0.57, 0.39, 0.29);
-  let choc = vec3<f32>(0.31, 0.21, 0.18);
-  let deep = vec3<f32>(0.17, 0.115, 0.12);
-  var c = mix(paper, tan, smoothstep(0.0, 0.3, dp));
-  c = mix(c, red, smoothstep(0.25, 0.6, dp));
-  c = mix(c, choc, smoothstep(0.55, 0.85, dp));
-  return mix(c, deep, smoothstep(0.82, 1.0, dp));
+// the light through the paper negative: printed through a sheet of writing paper, the image is diffused by
+// its fibres, a few pixels every way and further along the fibres' run, so the fine detail goes soft while the
+// masses keep; and the brightest light (the sky, the snow) spreads a little further, eating into the dark
+// edges beside it, as it does where the negative is densest
+fn through_paper(uv: vec2<f32>, px: vec2<f32>, seen: vec2<f32>) -> f32 {
+  let sharp = seen.x;
+  let k = u.full.x / 1179.0;
+  let texel = 1.0 / u.full;
+  let mm = px * (216.0 / u.full.x);
+  // (the fibres' run here, turning slowly over the sheet)
+  let a = 6.28 * fbm(mm * 0.05 + u.print.x * 3.0);
+  let along = vec2<f32>(cos(a), sin(a));
+  let across = vec2<f32>(-along.y, along.x);
+  var soft = 0.0;
+  var wide = 0.0;
+  var halo = 0.0;
+  for (var j = 0; j < 8; j++) {
+    let t = f32(j) * 0.785398 + 0.4;
+    let o = (along * cos(t) * 4.2 + across * sin(t) * 2.2) * k;
+    soft += textureSampleLevel(neg, samp, uv + o * texel, 0.0).r;
+    let o2 = vec2<f32>(cos(t + 0.39), sin(t + 0.39)) * 7.0 * k;
+    wide += textureSampleLevel(neg, samp, uv + o2 * texel, 0.0).r;
+    let o3 = vec2<f32>(cos(t + 0.2), sin(t + 0.2)) * 15.0 * k;
+    halo += textureSampleLevel(neg, samp, uv + o3 * texel, 0.0).r;
+  }
+  soft /= 8.0;
+  wide /= 8.0;
+  halo /= 8.0;
+  // (where the lens has already spread it wider, the fibres add nothing)
+  let diffused = mix(sharp, soft, 0.75 * smoothstep(5.0, 2.0, seen.y / k));
+  // (the bleed: only light spilling into what is darker than it)
+  let bleed = max(wide - diffused, 0.0) * smoothstep(0.55, 1.05, wide);
+  // halation: the sky's light scattered back through the negative's paper, a faint glow a few millimetres
+  // wide where the bright sky meets a dark mass, lifting the edge of the dark and the sky beside it
+  let glow = max(halo - diffused, 0.0) * smoothstep(0.6, 1.05, halo);
+  let edge = smoothstep(0.02, 0.3, max(halo - min(diffused, wide), 0.0) + max(diffused - halo, 0.0));
+  return diffused + 0.6 * bleed + 0.55 * glow + 0.04 * edge * smoothstep(0.6, 1.0, diffused);
+}
+
+// the salted paper's browns, from its white to its deepest, as measured from the Met's scans (SOURCES.md):
+// the paper's warm white, a cream, a straw tan, the red-brown of a shaded wall, chocolate, and the deepest
+// shadow's cool purple-brown. The toning is uneven over a sheet (`tone` 0..1): where it went further the
+// darks turn purple and cool, where less a redder brown, and the lights a little yellower.
+fn browns(dp: f32, tone: f32) -> vec3<f32> {
+  let paper = vec3<f32>(0.95, 0.935, 0.885);
+  let cream = mix(vec3<f32>(0.915, 0.875, 0.79), vec3<f32>(0.905, 0.88, 0.82), tone);
+  let tan = mix(vec3<f32>(0.76, 0.655, 0.55), vec3<f32>(0.72, 0.64, 0.58), tone);
+  let red = mix(vec3<f32>(0.51, 0.38, 0.33), vec3<f32>(0.46, 0.37, 0.36), tone);
+  let choc = mix(vec3<f32>(0.31, 0.225, 0.215), vec3<f32>(0.28, 0.22, 0.235), tone);
+  let deep = mix(vec3<f32>(0.2, 0.15, 0.16), vec3<f32>(0.17, 0.135, 0.165), tone);
+  var c = mix(paper, cream, smoothstep(0.03, 0.2, dp));
+  c = mix(c, tan, smoothstep(0.18, 0.45, dp));
+  c = mix(c, red, smoothstep(0.38, 0.64, dp));
+  c = mix(c, choc, smoothstep(0.58, 0.84, dp));
+  return mix(c, deep, smoothstep(0.8, 1.0, dp));
 }
 
 // how far inside the printed image a point is (mm): its corners rounded off, its edge ragged
@@ -131,7 +170,7 @@ fn image_edge(mm: vec2<f32>, size: vec2<f32>, seed: f32) -> f32 {
   // the lens: its focus, then softer and darker toward the corners
   let c = (i.uv - 0.5) * vec2<f32>(1.0, u.full.y / u.full.x);
   let off = dot(c, c);
-  var light = lens(i.uv, px);
+  var light = through_paper(i.uv, px, lens(i.uv, px));
   light *= 1.0 - 0.3 * smoothstep(0.08, 0.6, off);
   // the light uneven over the sheet: the negative's own thickness, the sun on the printing frame
   light *= 1.0 + 0.3 * (fbm(mm * 0.012 + seed * 2.0) - 0.5) + 0.06 * (i.uv.x - 0.5);
@@ -145,11 +184,11 @@ fn image_edge(mm: vec2<f32>, size: vec2<f32>, seed: f32) -> f32 {
   let fl = cells(mm * 1.25 + seed * 11.0);
   let fleck = smoothstep(0.24, 0.08, fl.x) * step(fl.y, 0.2 + 0.55 * clouds);
   let thread = smoothstep(0.6, 0.7, fibres(mm * 0.8, seed + 1.0));
-  dn += thin * (0.55 * fleck + 0.35 * thread + 0.12 * (fibres(mm * 1.3, seed) - 0.5));
+  dn += thin * (0.05 * fleck + 0.07 * thread + 0.25 * (fbm(mm * 0.5 + seed * 4.0) - 0.5) + 0.1 * (fibres(mm * 1.3, seed) - 0.5));
   // where it is dense, its thin spots let light through: clouds of fine dark specks in the sky and snow
   let sp = cells(mm * 1.6 + seed * 7.0);
   let speck = smoothstep(0.22, 0.06, sp.x) * step(sp.y, 0.55 * clouds);
-  dn -= (1.0 - thin) * 0.45 * speck;
+  dn -= (1.0 - thin) * 0.2 * speck;
   // printed out in the sun through the negative: as the print comes up, the shadows come first
   let through = pow(10.0, -dn);
   let printed = 1.0 - exp(-11.0 * through * u.t.z);
@@ -158,8 +197,12 @@ fn image_edge(mm: vec2<f32>, size: vec2<f32>, seed: f32) -> f32 {
   let inside = image_edge(mm, size, seed);
   let coat = min(brushed(mm, size, seed), clamp(inside / 1.4, 0.0, 1.0));
   var dp = printed * coat * (0.94 + 0.08 * fibres(mm * 0.8, seed + 2.0));
+  // the coat laid on unevenly by the brush, in strokes across the sheet: a little more printed in some
+  dp *= 1.0 + 0.14 * (fbm(vec2<f32>(mm.x * 0.006, mm.y * 0.045) + seed * 6.0) - 0.5);
   dp = clamp(dp, 0.0, 1.0);
-  var col = browns(dp);
+  // the toning, uneven over the sheet in broad clouds
+  let tone = smoothstep(0.3, 0.7, fbm(mm * 0.009 + seed * 9.0));
+  var col = browns(dp, tone);
   // just outside the image, the coat a little yellowed where the sun reached it through the negative's edge
   let margin = smoothstep(-5.0, 0.0, inside) * smoothstep(0.6, 0.0, coat);
   col = mix(col, vec3<f32>(0.86, 0.81, 0.64), 0.45 * margin * (0.6 + 0.4 * fbm(mm * 0.3 + seed)));

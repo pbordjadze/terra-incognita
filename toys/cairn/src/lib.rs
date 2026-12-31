@@ -92,6 +92,7 @@ fn hit_of(k: &physics::Knock) -> sound::Hit {
         size: k.size as f32,
         pan: (k.at[0] / 2.0).clamp(-1.0, 1.0) as f32,
         grate: false,
+        down: false,
     }
 }
 
@@ -138,12 +139,16 @@ impl Cairn {
         let start = toy_kit::work_clock();
         while self.built < stones::walkers().len() || self.settling > 0 {
             if self.settling == 0 {
+                self.heap.clear_foot();
                 self.heap.walker(self.built);
                 self.built += 1;
                 self.settling = 260;
             }
             self.heap.step_on(false);
             self.settling -= 1;
+            if self.settling == 0 && self.built == stones::walkers().len() {
+                self.heap.clear_foot();
+            }
             if self.built == stones::walkers().len()
                 && self.settling == 0
                 && self.extra < 20
@@ -201,6 +206,7 @@ impl Cairn {
                     size: 0.1,
                     pan: 0.0,
                     grate: false,
+                    down: false,
                 });
             }
         }
@@ -319,7 +325,7 @@ impl Cairn {
             develop: (k * k * (3.0 - 2.0 * k)) as f32,
             share: share as f32,
             seed: 0.37,
-            still: if self.still { 1.0 } else { 0.0 },
+            meter: view::meter(sun, strength * (1.0 - 0.35 * fog)) as f32,
             lean: (0.15 + wind / 40.0) as f32,
             warm: 0.5,
             arrow: [
@@ -334,6 +340,7 @@ impl Cairn {
                 spin as f32,
                 if self.on[words::LICHEN] { 1.0 } else { 0.0 },
             ],
+            puff: self.puff(),
             hand: self.hand.as_ref().map_or([0.0; 4], |h| {
                 // (held in front of the cairn, the sun behind the camera: its shadow falls on the stones
                 // behind it a little to the left and below)
@@ -352,9 +359,6 @@ impl Cairn {
     /// then the one in the hand.
     fn stones(&mut self) {
         let today = self.day_now();
-        let glint = self.passage.as_ref().map_or(0.0, |p| {
-            (1.0 - (p.clock - passage::DEVELOP - 1.0).abs() / 1.5).max(0.0)
-        });
         self.order.clear();
         self.order
             .extend((0..self.heap.metas.len()).filter(|&i| self.heap.metas[i].who == Who::Hill));
@@ -364,18 +368,28 @@ impl Cairn {
         });
         self.order.extend(loose);
         self.drawn.clear();
-        for (seed, b) in stones::foreground() {
-            // (a glint below zero: sunk in the snow)
-            self.drawn.push(drawn(b, *seed, 80.0, -1.0));
-        }
+        let arriving = self.arriving();
         for &i in &self.order {
             let (b, m) = (&self.heap.world.bodies[i], &self.heap.metas[i]);
-            self.drawn.push(drawn(
-                b,
-                m.seed,
-                (today - m.day as f64) / 365.25,
-                if m.who == Who::Sender { glint } else { 0.0 },
-            ));
+            let mut b = *b;
+            let mut glint = 0.0;
+            if let Some((k, p)) = arriving.zip(self.passage.as_ref()) {
+                if k == i {
+                    // (the friend's stone, being set down on its bed: not there until it is)
+                    let Some((up, turn)) = p.set(m.seed, b.shape.r) else {
+                        continue;
+                    };
+                    b.p[1] += up;
+                    b.a += turn;
+                    // (and taken whole by the negative the moment it is there, solid, not faded in over the
+                    // exposure: only where it was a moment before keeps a streak of its fall)
+                    if p.landed().is_none_or(|s| s < 0.5) {
+                        glint = gfx::WHOLE as f64;
+                    }
+                }
+            }
+            self.drawn
+                .push(drawn(&b, m.seed, (today - m.day as f64) / 365.25, glint));
         }
         if let Some(h) = &self.hand {
             // (held up in the full light, out of the cairn's shade)
@@ -384,6 +398,52 @@ impl Cairn {
         } else if self.passage.is_none() {
             let b = stones::body(self.next, WAIT, flat_down(self.next));
             self.drawn.push(drawn(&b, self.next, 0.0, 0.0));
+        }
+    }
+}
+
+impl Cairn {
+    /// The friend's stone a link brought, while the link is opening (its index).
+    fn arriving(&self) -> Option<usize> {
+        self.passage.as_ref()?;
+        self.heap
+            .loose()
+            .filter(|&i| self.heap.metas[i].who == Who::Sender)
+            .last()
+    }
+
+    /// The puff of snow knocked off the friend's stone's bed as it comes down on it: where (m), seconds
+    /// since, the stone's reach (m); seconds below 0 when there is none.
+    fn puff(&self) -> [f32; 4] {
+        let at = self
+            .arriving()
+            .zip(self.passage.as_ref().and_then(|p| p.landed()));
+        at.map_or([0.0, 0.0, -1.0, 0.0], |(i, s)| {
+            let b = &self.heap.world.bodies[i];
+            [
+                b.p[0] as f32,
+                (b.p[1] - 0.45 * b.shape.r) as f32,
+                s as f32,
+                b.shape.r as f32,
+            ]
+        })
+    }
+
+    /// The knock of the friend's stone coming down on its bed, once, as it lands.
+    fn set_knock(&mut self, before: Option<f64>) {
+        let Some(i) = self.arriving() else {
+            return;
+        };
+        let now = self.passage.as_ref().and_then(|p| p.landed());
+        if before.is_none() && now.is_some() {
+            let b = &self.heap.world.bodies[i];
+            self.sound.hit(sound::Hit {
+                vel: 1.0,
+                size: b.shape.r as f32,
+                pan: (b.p[0] / 2.0).clamp(-1.0, 1.0) as f32,
+                grate: false,
+                down: true,
+            });
         }
     }
 }
@@ -421,7 +481,7 @@ impl Toy for Cairn {
             layout: Layout::new(size, ctx.ppp),
             still: ctx.reduce_motion,
             hand: None,
-            next: 1843,
+            next: stones::handy(1843),
             rng: Rng::new(0xCA12),
             ask: false,
             arrow: 0.0,
@@ -500,9 +560,11 @@ impl Toy for Cairn {
         let mut days = 0.0;
         if let Some(p) = self.passage.as_mut() {
             let before = p.shown();
+            let landed = p.landed();
             p.run(dt, &mut self.heap);
             days = p.shown() - before;
-            if p.done() {
+            self.set_knock(landed);
+            if self.passage.as_ref().is_some_and(Passage::done) {
                 self.passage = None;
             }
         }
@@ -533,9 +595,10 @@ impl Toy for Cairn {
             0.0
         };
         let gale = self.passage.as_ref().and_then(|p| p.gale.map(|g| g.0));
+        let hush = self.passage.as_ref().map_or(1.0, Passage::hush);
         self.sound
             .wind
-            .set((gale.unwrap_or(wind) / 30.0).clamp(0.0, 1.0) as f32);
+            .set((gale.unwrap_or(wind) / 30.0 * hush).clamp(0.0, 1.0) as f32);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -604,7 +667,8 @@ impl Toy for Cairn {
         self.arrow = 0.0;
         self.passage = Some(Passage::new(from, to));
         self.left_for_you = Some(words::left_for_you(to - from));
-        self.develop = 0.0;
+        // (the print comes up from the bare paper only when the toy opens: a link opened in a toy already
+        // showing its print takes the friend's cairn into it, never back to a blank sheet)
         self.gfx.restart(1.0);
         true
     }
