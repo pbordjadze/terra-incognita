@@ -1,176 +1,33 @@
-//! What the ringers read, painted on card in the set's own way: the row being struck as the ceiling rose's
-//! petals (each place a petal, clockwise from the top, coloured and numbered by the bell that struck there,
-//! knocked askew when it struck out of its time), the table's score as the garland round the rose (an arc
-//! gilded for each touch held), each bell's blow coming as a card disc swelling at its ringer's hands, and
-//! each ringer's good blows as tally marks in their colour on a card pinned by their rope, five-barred gates
-//! as a belfry's chalk tallies are.
+//! What each ringer reads at their own rope, painted on card in the set's own way: their blow coming as a
+//! card disc swelling at their hands, and their good blows as tally marks in their colour on a card stuck to
+//! the wall beside the rope, five-barred gates as a belfry's chalk tallies are; and the brush-lettered
+//! numerals the rose uses (`rose.rs` is the row and the garland).
 //!
 //! Everything here is laid fresh each placement (`scene::moving`), sized from the screen's short side so it
 //! reads at arm's length on a phone and across a table on an iPad.
 
 use crate::cut::{bar, ellipse, Kind, Look, Stand, CARD, INK};
 use crate::game::COLOURS;
-use crate::scene::{BellPose, Pose, View, HC, ROSE, RR};
-use crate::tower::N;
+use crate::scene::{BellPose, View};
 use std::f32::consts::{PI, TAU};
 
-/// The band's petals: the plain card, lightly washed.
-const BAND: [f32; 3] = [0.93, 0.89, 0.77];
-/// An empty arc of the garland: the bare wood it will be gilded on.
-/// A petal not yet struck in this row.
-const UNLIT: [f32; 3] = [0.6, 0.45, 0.32];
-const BARE: [f32; 3] = [0.38, 0.26, 0.17];
-const GOLD: [f32; 3] = [0.86, 0.67, 0.27];
+/// The band's petals and cues: the plain card, lightly washed.
+pub const BAND: [f32; 3] = [0.93, 0.89, 0.77];
+pub const GOLD: [f32; 3] = [0.86, 0.67, 0.27];
 
-fn ease(x: f32) -> f32 {
+pub fn ease(x: f32) -> f32 {
     let x = x.clamp(0.0, 1.0);
     x * x * (3.0 - 2.0 * x)
 }
 
 /// A hundredth of the screen's short side, in pixels.
-fn unit(v: &View) -> f32 {
+pub fn unit(v: &View) -> f32 {
     0.01 * v.size[0].min(v.size[1])
-}
-
-/// The angle of place `k` round the rose: the lead at the top, clockwise (screen angles, y down).
-pub fn place_angle(k: usize) -> f32 {
-    TAU * k as f32 / N as f32 - PI * 0.5
-}
-
-/// The rose: the garland, the petals of the row and their numbers, the boss.
-pub fn rose(st: &mut Stand, v: &View, pose: &Pose) {
-    let c = v.at([0.0, 0.0, HC]);
-    // as large as the ropes' holes leave room for, its garland just inside them
-    let room = (0..N)
-        .map(|b| {
-            let a = crate::scene::angle(b);
-            let h = v.at([RR * a.cos(), RR * a.sin(), HC]);
-            (h[0] - c[0]).hypot(h[1] - c[1]) - v.width(0.14, HC)
-        })
-        .fold(f32::MAX, f32::min);
-    let r = (room / 1.22).max(v.width(ROSE, HC) * 0.6) * (1.0 + 0.55 * ease(pose.big));
-    garland(st, c, r, pose);
-    for k in 0..N {
-        let p = pose.places[k];
-        let bell = p.bell.min(N - 1);
-        if !p.lit {
-            // not struck yet in this row: the bare petal
-            let a = place_angle(k);
-            st.piece(
-                &petal(c, r * 0.92, a),
-                c,
-                a,
-                Look::wash(UNLIT, 50.0 + k as f32).ink(0.8).wet(0.6),
-            );
-            continue;
-        }
-        let claimed = pose.bells[bell].claimed;
-        let pop = 1.0 + 0.22 * (1.0 - p.age / 0.35).max(0.0);
-        // a blow struck out of its time knocks its petal askew
-        let askew = if p.good { 0.0 } else { 0.28 };
-        let a = place_angle(k) + askew;
-        let pts = petal(c, r * pop, a);
-        let mut col = if claimed { COLOURS[bell] } else { BAND };
-        // a touch struck badly: the rose goes dull as its gold comes off
-        let dull = 0.75 * ease(pose.lost);
-        for (c, u) in col.iter_mut().zip(UNLIT) {
-            *c += (u - *c) * dull;
-        }
-        st.piece(
-            &pts,
-            c,
-            a,
-            Look::wash(col, 50.0 + k as f32)
-                .ink(if claimed { 1.6 } else { 1.0 })
-                .wet(0.6),
-        );
-        let at = [
-            c[0] + 0.64 * r * pop * a.cos(),
-            c[1] + 0.64 * r * pop * a.sin(),
-        ];
-        let look = if claimed {
-            Look::wash(CARD, 60.0 + k as f32).kind(Kind::Card).ink(0.0)
-        } else {
-            Look::wash(INK, 60.0 + k as f32).kind(Kind::Ink).ink(0.0)
-        };
-        // upright for whoever reads it from the edge it points to: its top towards the middle
-        numeral(st, bell + 1, at, 0.3 * r * pop, a + PI * 0.5, look);
-    }
-    let boss = ellipse(c, [r * 0.26, r * 0.26], 18, 0.0);
-    st.piece(&boss, c, 0.0, Look::wash([0.35, 0.45, 0.32], 61.0).ink(1.1));
-    // the lead's place marked with a brass pin
-    let lead = place_angle(0);
-    st.pin(
-        [c[0] + 0.34 * r * lead.cos(), c[1] + 0.34 * r * lead.sin()],
-        1.6,
-    );
-}
-
-/// A petal pointing along `a` from `c`, `r` pixels long: a teardrop widest two thirds out.
-fn petal(c: [f32; 2], r: f32, a: f32) -> Vec<[f32; 2]> {
-    let n = 14;
-    (0..n)
-        .map(|k| {
-            let t = k as f32 / n as f32;
-            let s = if t < 0.5 { t * 2.0 } else { 2.0 - t * 2.0 };
-            let half = 0.36 * (PI * s).sin().max(0.0) * (1.0 - 0.3 * s);
-            let dir = if t < 0.5 { 1.0 } else { -1.0 };
-            let out = r * (0.3 + 0.7 * s);
-            let ang = a + dir * half;
-            [c[0] + out * ang.cos(), c[1] + out * ang.sin()]
-        })
-        .collect()
-}
-
-/// An arc of a ring round `c` between radii `r0` and `r1`, from angle `a0` to `a1`.
-fn arc(c: [f32; 2], r0: f32, r1: f32, a0: f32, a1: f32) -> Vec<[f32; 2]> {
-    let n = 10;
-    let mut out = Vec::with_capacity(2 * n + 2);
-    for i in 0..=n {
-        let a = a0 + (a1 - a0) * i as f32 / n as f32;
-        out.push([c[0] + r1 * a.cos(), c[1] + r1 * a.sin()]);
-    }
-    for i in (0..=n).rev() {
-        let a = a0 + (a1 - a0) * i as f32 / n as f32;
-        out.push([c[0] + r0 * a.cos(), c[1] + r0 * a.sin()]);
-    }
-    out
-}
-
-/// The garland: eight arcs round the rose, gilded one a touch held; the gold peeling back when one isn't.
-fn garland(st: &mut Stand, c: [f32; 2], r: f32, pose: &Pose) {
-    let (r0, r1) = (1.03 * r, 1.2 * r);
-    let half = PI / N as f32 * 0.86;
-    let held = (pose.garland as usize).min(N);
-    for k in 0..N {
-        let a = place_angle(k);
-        st.piece(
-            &arc(c, r0, r1, a - half, a + half),
-            c,
-            0.0,
-            Look::wash(BARE, 70.0 + k as f32).kind(Kind::Wood).ink(1.0),
-        );
-        if k >= held {
-            continue;
-        }
-        let mut g = if k + 1 == held { pose.gilding } else { 1.0 };
-        g *= 1.0 - ease(pose.lost);
-        if g <= 0.01 {
-            continue;
-        }
-        let (i0, i1) = (r0 + 0.12 * (r1 - r0), r1 - 0.12 * (r1 - r0));
-        st.painted(
-            &arc(c, i0, i1, a - half * g, a + half * g),
-            c,
-            0.0,
-            Look::wash(GOLD, 80.0 + k as f32).kind(Kind::Gilt).ink(0.0),
-        );
-    }
 }
 
 /// A numeral `d` (1 to 8) as a sign-writer's brush letters it: strokes of ink, `h` pixels tall, centred on
 /// `at`, its top turned to `up` (the angle of the direction its top points).
-fn numeral(st: &mut Stand, d: usize, at: [f32; 2], h: f32, up: f32, look: Look) {
+pub fn numeral(st: &mut Stand, d: usize, at: [f32; 2], h: f32, up: f32, look: Look) {
     let strokes = digit(d);
     // the glyph's own frame: x across (0..0.6), y down (0..1), centred
     let (s, co) = (up + PI * 0.5).sin_cos();
@@ -307,50 +164,55 @@ fn ring(st: &mut Stand, c: [f32; 2], r: f32, w: f32, seed: f32) {
     }
 }
 
-/// Marks in a row before a gate's fifth is struck through, and gates in a row.
-const GATES: usize = 4;
-const ROWS: usize = 2;
+/// Gates in a row on a card, and rows on it.
+const GATES: usize = 2;
+const ROWS: usize = 4;
 
-/// A ringer's good blows this touch: five-barred gates in their colour on a card pinned by their rope, the
-/// right way up for them. At the touch's end it is shown big, and the table's best striker's card is
-/// gilt-edged.
+/// Where bell `b`'s ringer's card goes: on the wall beside their rope, in the gap between it and the next
+/// rope clockwise, nearer their own; its outward direction and how wide it may be (pixels).
+fn card_spot(v: &View, b: usize) -> ([f32; 2], [f32; 2], f32) {
+    let dir = |k: usize| {
+        let g = v.grip(k % crate::tower::N);
+        let d = [g[0] - v.c[0], g[1] - v.c[1]];
+        let l = d[0].hypot(d[1]).max(1e-3);
+        ([d[0] / l, d[1] / l], l)
+    };
+    let ((d0, l0), (d1, _)) = (dir(b), dir(b + 1));
+    let a0 = d0[1].atan2(d0[0]);
+    let gap = (d1[1].atan2(d1[0]) - a0).rem_euclid(TAU);
+    let a = a0 + 0.42 * gap;
+    let r = 0.63 * l0;
+    let out = [a.cos(), a.sin()];
+    let at = [v.c[0] + out[0] * r, v.c[1] + out[1] * r];
+    (at, out, 0.34 * gap * r)
+}
+
+/// A ringer's good blows this touch: five-barred gates in their colour on a card stuck with Blu-Tack to the
+/// wall beside their rope (clear of the hands and the ropes), the right way up for them. When a touch is
+/// held it is shown bigger, and the table's best striker's card is gilt-edged.
 pub fn tally(st: &mut Stand, v: &View, b: usize, bp: &BellPose, big: f32) {
     if !bp.claimed {
         return;
     }
-    let u = unit(v) * (1.0 + 0.5 * ease(big));
-    let g = v.grip(b);
-    let (dx, dy) = (g[0] - v.c[0], g[1] - v.c[1]);
-    let l = dx.hypot(dy).max(1e-3);
-    let out = [dx / l, dy / l];
+    let (o, out, room) = card_spot(v, b);
+    let gate = 5.6;
+    let half_units = 0.5 * GATES as f32 * gate + 0.6;
+    // as large as the gap between the ropes lets it be
+    let u = (room / half_units).min(unit(v) * 1.15) * (1.0 + 0.25 * ease(big));
     // the card's own frame: x across from the ringer's left, y towards the middle
     let xa = [out[1], -out[0]];
     let ya = [-out[0], -out[1]];
-    // clear of the cue's ring at the hands, the rows going out towards the ringer
-    let mut o = [g[0] + out[0] * 8.5 * u, g[1] + out[1] * 8.5 * u];
     let tall = 4.4 * u;
     let pitch = 1.15 * u;
-    let gate = 5.6 * u;
+    let gate = gate * u;
     let line = tall + 1.4 * u;
     let shown = (bp.good as usize).min(5 * GATES * ROWS);
-    let rows = shown.div_ceil(5 * GATES).max(1);
-    let half_w = 0.5 * GATES as f32 * gate + 0.6 * u;
-    let (y0, y1) = (-(rows as f32) * line - 0.2 * u, 0.0);
-    // kept on the screen: a card that would run off its edge comes in along its rope
-    let margin = 1.5 * u;
-    let mut over = 0.0f32;
-    for (x, y) in [(-half_w, y0), (half_w, y0), (half_w, y1), (-half_w, y1)] {
-        let p = [o[0] + xa[0] * x + ya[0] * y, o[1] + xa[1] * x + ya[1] * y];
-        for (d, (q, lim)) in [(0usize, (p[0], v.size[0])), (1, (p[1], v.size[1]))] {
-            let lo = margin - q;
-            let hi = q - (lim - margin);
-            let o_d = out[d].abs().max(0.2);
-            over = over.max(lo.max(hi) / o_d);
-        }
-    }
-    if over > 0.0 {
-        o = [o[0] - out[0] * over, o[1] - out[1] * over];
-    }
+    let rows = shown.div_ceil(5 * GATES).max(2);
+    let half_w = half_units * u;
+    let (y0, y1) = (
+        -0.5 * rows as f32 * line - 0.2 * u,
+        0.5 * rows as f32 * line,
+    );
     let at = |x: f32, y: f32| [o[0] + xa[0] * x + ya[0] * y, o[1] + xa[1] * x + ya[1] * y];
     let card = |m: f32| {
         [
@@ -392,7 +254,7 @@ pub fn tally(st: &mut Stand, v: &View, b: usize, bp: &BellPose, big: f32) {
         let in_row = m % (5 * GATES);
         let (gi, k) = (in_row / 5, in_row % 5);
         let x0 = -half_w + 0.6 * u + gi as f32 * gate + 0.7 * u;
-        let yc = -0.7 * u - row as f32 * line - 0.5 * tall;
+        let yc = y1 - 0.7 * u - row as f32 * line - 0.5 * tall;
         let (a, z) = if k < 4 {
             let x = x0 + k as f32 * pitch;
             // a hand's marks are never quite upright
@@ -406,5 +268,26 @@ pub fn tally(st: &mut Stand, v: &View, b: usize, bp: &BellPose, big: f32) {
         };
         st.painted(&bar(a, z, w), a, 0.0, ink);
     }
-    st.pin(at(0.0, -0.35 * u), 1.4);
+    // stuck up with a lump of Blu-Tack at its top, as Smallfilms held its cut-outs
+    blu_tack(st, at(0.0, y0 + 0.2 * u), 1.3 * u, b);
+}
+
+/// A thumbed lump of Blu-Tack: a squashed blue-grey blob, never quite round.
+pub fn blu_tack(st: &mut Stand, c: [f32; 2], r: f32, seed: usize) {
+    let n = 9;
+    let lump: Vec<[f32; 2]> = (0..n)
+        .map(|i| {
+            let a = TAU * i as f32 / n as f32;
+            let k = 0.75 + 0.4 * crate::cut::hash(seed as f32, i as f32 + 40.0);
+            [c[0] + r * 1.3 * k * a.cos(), c[1] + r * k * a.sin()]
+        })
+        .collect();
+    st.piece(
+        &lump,
+        c,
+        0.0,
+        Look::wash([0.42, 0.55, 0.72], 130.0 + seed as f32)
+            .ink(0.6)
+            .wet(0.1),
+    );
 }

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Ringing's played plans: fingers on the ropes at the moments the touch asks for them, as people round the
 table would pull (each a little early or late, the same way each time). The touch's timing mirrors
-toys/ringing/src/tower.rs (a beat of 0.25 s, a beat's gap before each handstroke row, four rows of rounds,
-the plain hunt on eight until it comes round, four rows of rounds to a backstroke, stand); the toy opens with
-its first blow at 0.3 s.
+toys/ringing/src/tower.rs (a beat of 0.25 s, a beat's gap before each handstroke row, two rows of rounds,
+the plain hunt on eight until it comes round, rounds to a backstroke, stand); the toy opens with its first
+blow at 0.3 s.
 
-    python3 tools/toys/ringing/plans.py      # writes toys/ringing/plans/party.json and alone.json
+    python3 tools/toys/ringing/plans.py      # writes toys/ringing/plans/party.json, lost.json and alone.json
 
 Then play one: cd toys && cargo run --release -p ringing --bin ringing-check -- play ringing/plans/party.json out
 """
@@ -22,7 +22,7 @@ T0 = 0.3
 
 
 def touch_rows() -> list[list[int]]:
-    rows = [list(range(N)) for _ in range(4)]
+    rows = [list(range(N)) for _ in range(2)]
     r = list(range(N))
     for step in range(1, 17):
         start = 0 if step % 2 == 1 else 1
@@ -31,7 +31,7 @@ def touch_rows() -> list[list[int]]:
             r[i], r[i + 1] = r[i + 1], r[i]
         rows.append(r)
     came = len(rows) - 1
-    stand = came + 4
+    stand = came + 1
     if stand % 2 == 1:
         stand += 1
     while len(rows) < stand:
@@ -50,7 +50,7 @@ def ideals(bell: int) -> list[float]:
     return out
 
 
-def grip(bell: int, size: list[int]) -> list[float]:
+def grip(bell: int, size: list[float]) -> list[float]:
     """Where a bell's ringer's hands are, in points (toys/ringing/src/scene.rs: View::grip): the ropes round
     the circle from the treble at the bottom left, the hands at 0.8 / 1.06 of the half screen out."""
     a = math.pi * 0.5 + math.pi / 8 + bell * 2 * math.pi / N
@@ -66,7 +66,7 @@ def taps(
     lean: float,
     upto: float,
     every: int = 1,
-    size: list[int] | None = None,
+    size: list[float] | None = None,
     slip: int = 0,
 ) -> list[dict]:
     """A finger down on the rope at each blow (a pull), held a little as a hand stays on the sally; with
@@ -84,35 +84,61 @@ def taps(
     ]
 
 
-def main() -> None:
-    # three people round the table: the 2nd, the 5th and the 7th, from the fourth blow on, to the stand;
-    # the 7th's ringer lets a blow slip every so often
+def party_plan(size: list[int], ppp: int) -> dict:
+    """Three people round the table on the 2nd, 5th and 7th, from the fourth blow on, to the stand; the
+    7th's ringer lets a blow slip every so often."""
+    pts = [size[0] / ppp, size[1] / ppp]
     party = []
     for bell, lean, slip in [(1, -0.03, 0), (4, 0.02, 0), (6, 0.04, 5)]:
-        party += [
-            e for e in taps(bell, lean, 60.0, size=[1032, 1376], slip=slip) if e["t"] > 2.0
-        ]
+        party += [e for e in taps(bell, lean, 60.0, size=pts, slip=slip) if e["t"] > 2.0]
     party.sort(key=lambda e: e["t"])
-    plan = {
+    return {"size": size, "ppp": ppp, "events": party}
+
+
+def main() -> None:
+    plan = party_plan([1032, 1376], 1) | {
         "_": "Three people round the table take the 2nd, 5th and 7th ropes from the band, each marked in its "
         "own colour, and ring them through the plain hunt, each a little early or late in their own way (the "
-        "7th's slipping now and then); the band rings the other five. The bells stood, the touch is shown: "
-        "the rose and each ringer's tally big, an arc of the garland gilded, the best striker's card gilt.",
-        "size": [1032, 1376],
-        "ppp": 1,
-        "film": {"from": 40.0, "to": 60.0, "every": 0.041666667, "fingers": True},
-        "seconds": 62,
+        "7th's slipping now and then, its petal torn); the band rings the other five. The bells stood, the "
+        "touch is shown: the rose and each ringer's tally bigger, an arc of the garland gilded, gold falling, "
+        "the best striker's card gilt.",
+        "film": {"from": 26.0, "to": 44.0, "every": 0.041666667, "fingers": True},
+        "seconds": 44,
         "fps": 24,
-        "events": party,
         "shots": [
             {"t": 9.0, "name": "three"},
-            {"t": 24.0, "name": "hunting"},
-            {"t": 53.0, "name": "stood"},
-            {"t": 54.4, "name": "gilded"},
+            {"t": 16.3, "name": "hunting"},
+            {"t": 39.2, "name": "stood"},
+            {"t": 40.6, "name": "gilded"},
         ],
         "audio": True,
     }
     (PLANS / "party.json").write_text(json.dumps(plan, indent=1) + "\n")
+    # the same three, careless: a quarter second out, one early, one late, one dropping blows
+    lost = []
+    for bell, lean, every in [(1, -0.26, 1), (4, 0.22, 1), (6, -0.3, 2)]:
+        lost += [
+            e for e in taps(bell, lean, 60.0, every=every, size=[1032, 1376]) if e["t"] > 2.0
+        ]
+    lost.sort(key=lambda e: e["t"])
+    plan = {
+        "_": "The same three ring carelessly, a quarter second out and dropping blows: their petals torn and "
+        "turned grey, and at the stand the touch is lost: every rope jerks, the garland goes to soot, the "
+        "petals come off and fall, and the bells are rung down muffled under the bassoon's low line.",
+        "size": [1032, 1376],
+        "ppp": 1,
+        "film": {"from": 30.0, "to": 44.0, "every": 0.041666667, "fingers": True},
+        "seconds": 44,
+        "fps": 24,
+        "events": lost,
+        "shots": [
+            {"t": 16.3, "name": "careless"},
+            {"t": 39.6, "name": "fired-out"},
+            {"t": 40.8, "name": "lost"},
+        ],
+        "audio": True,
+    }
+    (PLANS / "lost.json").write_text(json.dumps(plan, indent=1) + "\n")
     # one person on the treble, then letting go (the band takes it back)
     alone = [e for e in taps(0, 0.0, 14.0) if e["t"] > 1.0]
     plan = {
@@ -125,7 +151,7 @@ def main() -> None:
         "events": alone,
         "shots": [
             {"t": 4.0, "name": "taken"},
-            {"t": 12.0, "name": "ringing"},
+            {"t": 9.9, "name": "ringing"},
             {"t": 20.0, "name": "given-back"},
         ],
         "audio": True,

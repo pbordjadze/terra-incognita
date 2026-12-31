@@ -38,3 +38,42 @@ What the maker changed for round 2:
    gilt-edged; a touch struck badly dulls the rose, its gold comes off, and the match starts again. A touch
    the band rang alone goes straight into the next.
 5. The match is now the kit's `toy_kit::rounds::Match` (`Play::Together`), one seat joined per rope taken.
+
+## Round 2
+
+Verdict (round 2, ship: no, from stills and films only): a warm paper-cut ringing chamber seen from below; the
+swelling disc that becomes an inked ring is the best new thing, and a group gets "pull when your disc swells"
+in ten seconds. Weakest: losing looks like winning (gold flecks fall and a gilt card comes up big, as when the
+bells stand), and a dull brown rose is too quiet to say "you lost". Fixes, ranked: (1) a lost touch
+unmistakable, a different motion, colour and sound, no gold; (2) the rose larger, most of all on the phone,
+and the swap shown as two petals trading; (3) the score cards off the hands and ropes; (4) the rope's travel
+bigger and slower near the balance; (5) a petal struck wrong more dramatic than askew. The critic couldn't tell
+which artist's process the look follows, and party.mp4 had no sound. The playtest bots found no round ever
+ended untouched (a touch the band rang alone restarted without a result) and rounds of 52 s.
+
+What the maker changed for round 3:
+1. A lost touch: no gold falls and nothing comes up big. Every rope jerks at once (the touch fires out), the
+   garland goes to soot as its gold peels, the petals turn slate grey-blue and come off one by one, tumbling
+   down into the chamber, nearer and larger; the bells are rung down muffled, tenor first, under the bassoon's
+   low line sagging to its bottom. A held touch keeps the gold, the bigger rose and cards, and the gilt card.
+2. The rose is a fifth of the iPad's short side and a quarter of the phone's in radius (it was under half
+   that), its petals laid between the ropes as the screen shows them, the garland breaking where the ropes
+   come through. Two bells that trade places swing across to each other's petal as they strike, and an inked
+   arrow with a head at each end joins the pair on the garland for the rest of the row.
+3. Each ringer's card is stuck with a lump of Blu-Tack to the wall beside their rope, in the gap before the
+   next rope clockwise, sized to fit it: never over the hands, the ropes or the disc.
+4. The rope rises a third further (1.3 m) and takes up to 1.3 s over its travel, on a curve that lingers at
+   both ends, so it hangs at the balance before the next pull.
+5. A blow out of its time tears its petal across, knocks it out of the rose turned grey side up, and splashes
+   a blot of ink.
+6. The style: kept as SOURCES.md has it (cut card, watercolour, inked edges, pins, placed twelve times a
+   second and shot on 16 mm), and the cut-outs now visibly held with Blu-Tack as Smallfilms' were. A critic
+   judging stills alone can't be told whose process it is; the museum card names it.
+7. The game: a touch is now two rows of rounds, the plain hunt, a row of rounds and stand (about 39 s). A
+   touch with fewer than six blows by hand is the band's: it ends as a draw and the next begins, so a round
+   always ends by itself and an idle table never holds one. A blow a hand drops counts as struck badly, good
+   striking is within 0.12 s, and half good holds. Playtest (seeds 1, 2): idle draws every round, mash,
+   tapper, holder, swiper and flail lose every touch, rounds 39 s; `tower.rs`' test holds a touch struck
+   within a tenth of a second either side and loses one tapped half a second early or one blow in three.
+8. Evidence: `party.mp4` (three ringers, colours, tallies, the touch held, with sound), `lost.mp4` (the same
+   three careless: torn petals, then the touch lost, with sound), r3 stills on iPad and phone.

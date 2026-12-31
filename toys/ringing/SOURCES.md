@@ -48,11 +48,12 @@ https://treblesgoing.org.uk/roundsandccworksheet.html (via a search's excerpt, n
 `tower.rs` is these rules: eight bells, a row each with every bell once, rounds, the plain hunt on eight (16
 changes, back to rounds), the handstroke gap, the calls. Its pace is drawn from the peal's: 5040 changes in
 three hours is about 2.1 s a row, so a beat of 0.25 s (two seconds a row and a beat's gap). Invented: the
-touch's shape (four rows of rounds, the plain hunt, rounds, stand: a practice touch, not a method rung at
-Boughton); the band's ringers' small habits (each a hundredth or so early or late); how early a pull can come
+touch's shape (two rows of rounds, the plain hunt, a row of rounds, stand: a short practice touch, not a
+method rung at Boughton); the band's ringers' small habits (each a hundredth or so early or late); how early a pull can come
 (0.55 s), how late the band waits before catching a dropped blow (0.32 s), what counts as good striking (within
-0.085 s) and as a clash (two blows within 0.07 s); the rule that a petal is gilded when at least six blows were
-pulled by hand and more than half of them were good. A real bell strikes some time after its pull; here the
+0.12 s) and as a clash (two blows within 0.07 s); the rule that an arc is gilded when at least six blows were
+pulled by hand (a blow a hand dropped counting as one struck badly) and at least half of them were good; a
+lost touch's bells rung down muffled (as for a funeral, a leather pad on each clapper). A real bell strikes some time after its pull; here the
 blow is heard as the rope is pulled, so a finger hears itself at once.
 
 ## The bells' sound

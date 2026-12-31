@@ -17,14 +17,12 @@ pub const RR: f32 = 1.4;
 pub const HC: f32 = 3.0;
 pub const AX: f32 = 2.25;
 /// How far a rope rises from handstroke to backstroke (m), and the sally on it (m above the rope's end).
-pub const LIFT: f32 = 0.95;
+pub const LIFT: f32 = 1.3;
 pub const SALLY: [f32; 2] = [0.8, 1.4];
 /// Where the ringers' hands are (m).
 pub const HAND_Z: f32 = 1.06;
 /// The top of the walls' dado (m).
 const DADO: f32 = 1.62;
-/// The rose's radius on the ceiling (m).
-pub const ROSE: f32 = 1.05;
 /// Ropes, sallies and hands are drawn fatter than life, as a cut-out has to be to read.
 const FAT: f32 = 2.2;
 
@@ -62,6 +60,8 @@ pub struct PlacePose {
     /// struck yet in the row being rung
     pub lit: bool,
     pub bell: usize,
+    /// the place this bell struck in the row before (itself in rounds)
+    pub from: usize,
     pub age: f32,
     pub good: bool,
 }
@@ -404,23 +404,27 @@ fn ceiling(st: &mut Stand, v: &View) {
                 .ink(1.1),
         );
     }
-    // each rope's hole, a wooden boss round it
     for b in 0..N {
-        let an = angle(b);
-        let h = v.at([RR * an.cos(), RR * an.sin(), HC]);
-        let rr = v.width(0.12, HC);
-        let ring = ellipse(h, [rr, rr], 14, 0.0);
-        st.piece(
-            &ring,
-            h,
-            0.0,
-            Look::wash([0.5, 0.34, 0.2], 70.0 + b as f32)
-                .kind(Kind::Wood)
-                .ink(0.9),
-        );
-        let hole = ellipse(h, [rr * 0.45, rr * 0.45], 10, 0.0);
-        st.painted(&hole, h, 0.0, Look::wash([0.12, 0.09, 0.07], 80.0).ink(0.0));
+        hole(st, v, b);
     }
+}
+
+/// Rope `b`'s hole in the ceiling, a wooden boss round it.
+fn hole(st: &mut Stand, v: &View, b: usize) {
+    let an = angle(b);
+    let h = v.at([RR * an.cos(), RR * an.sin(), HC]);
+    let rr = v.width(0.12, HC);
+    let ring = ellipse(h, [rr, rr], 14, 0.0);
+    st.piece(
+        &ring,
+        h,
+        0.0,
+        Look::wash([0.5, 0.34, 0.2], 70.0 + b as f32)
+            .kind(Kind::Wood)
+            .ink(0.9),
+    );
+    let hole = ellipse(h, [rr * 0.45, rr * 0.45], 10, 0.0);
+    st.painted(&hole, h, 0.0, Look::wash([0.12, 0.09, 0.07], 80.0).ink(0.0));
 }
 
 /// A strip of rope from `p0` to `p1` (world), its width at each end following the height, as one piece.
@@ -446,7 +450,11 @@ fn strip(v: &View, pts: &[[f32; 3]], wide: f32, out: &mut Vec<[f32; 2]>) {
 
 /// Lays the moving pieces: the ropes, sallies and tail ends, the band's hands, the gilt.
 pub fn moving(st: &mut Stand, v: &View, pose: &Pose, work: &mut Vec<[f32; 2]>) {
-    crate::marks::rose(st, v, pose);
+    crate::rose::rose(st, v, pose);
+    // the ropes come down through their holes in the rose's garland
+    for b in 0..N {
+        hole(st, v, b);
+    }
     // the band's cues under the ropes
     for b in 0..N {
         if !pose.bells[b].own {
@@ -486,7 +494,8 @@ fn flecks(st: &mut Stand, v: &View, pose: &Pose) {
     for k in 0..pose.fleck_n.min(64) {
         let kf = k as f32;
         let a = TAU * h(kf, 1.0);
-        let r0 = ROSE * (1.0 + 0.6 * pose.big) * (0.5 + 0.7 * h(kf, 2.0));
+        let rose_m = crate::rose::layout(v, pose.big).r * HC / v.fs;
+        let r0 = rose_m * (0.5 + 0.7 * h(kf, 2.0));
         let speed = 0.6 + 0.6 * h(kf, 3.0);
         let fall = (u * speed).min(1.0);
         let z = HC - 0.05 - (HC - 0.75) * fall * fall;

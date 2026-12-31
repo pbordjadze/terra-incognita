@@ -30,6 +30,11 @@ pub enum Hit {
         vel: f32,
         pan: f32,
     },
+    /// a bell rung muffled (a leather pad on its clapper, as for a funeral): a lost touch's bells rung down
+    Muffled {
+        bell: usize,
+        pan: f32,
+    },
     /// a rope pulled: the sally's thump, the rope through its guide
     Pull {
         vel: f32,
@@ -85,8 +90,15 @@ fn notes(p: Phrase) -> &'static [(f32, f32)] {
             (19.0, 0.4),
             (24.0, 1.8),
         ],
-        // down the minor third and the fifth, slowly
-        Phrase::Lost => &[(12.0, 0.6), (10.0, 0.6), (7.0, 0.6), (3.0, 1.8)],
+        // low and slow, sagging down a minor scale to the bassoon's bottom: the melancholy end of a tune
+        Phrase::Lost => &[
+            (3.0, 0.9),
+            (2.0, 0.9),
+            (0.0, 0.9),
+            (-2.0, 0.9),
+            (-4.0, 0.9),
+            (-5.0, 2.6),
+        ],
     }
 }
 
@@ -311,7 +323,7 @@ impl Voice {
         (self.seed as f32 / u32::MAX as f32) * 2.0 - 1.0
     }
 
-    fn bell(&mut self, b: usize, vel: f32, pan: f32) {
+    fn bell(&mut self, b: usize, vel: f32, pan: f32, muffled: bool) {
         let rate = self.rate;
         let b = b.min(7);
         let nominal = TENOR_NOMINAL * 2f32.powf(STEPS[b] / 12.0);
@@ -339,8 +351,10 @@ impl Voice {
         for (k, &(r, a, tau)) in table.iter().enumerate() {
             // brighter when struck harder: the upper partials grow with the blow
             let a = a * if k >= 5 { vel } else { 1.0 } * vel * 0.23;
+            // muffled: the leather kills the nominal and all above it, and the rest dies fast
+            let a = if muffled && k >= 3 { a * 0.08 } else { a };
             let f = nominal * r;
-            let tau = tau * (0.55 + 0.65 * size);
+            let tau = tau * (0.55 + 0.65 * size) * if muffled { 0.22 } else { 1.0 };
             // each partial a near pair, beating slowly
             let split = 0.4 + 0.9 * crate::cut::hash(b as f32, k as f32);
             for (i, df) in [-0.5 * split, 0.5 * split].iter().enumerate() {
@@ -352,12 +366,17 @@ impl Voice {
                 }
             }
         }
-        let knock_bp = Biquad::bandpass(nominal * 2.6, 2.0, rate);
+        let knock_bp = if muffled {
+            // the pad's thud, low
+            Biquad::bandpass(nominal * 0.4, 1.2, rate)
+        } else {
+            Biquad::bandpass(nominal * 2.6, 2.0, rate)
+        };
         self.push_note(Note {
             parts,
             len,
             pan,
-            knock: 0.12 * vel,
+            knock: if muffled { 0.35 } else { 0.12 * vel },
             knock_bp,
             age: 0.0,
             fade: 1.0,
@@ -392,7 +411,8 @@ impl Voice {
         }
         for i in 0..self.pending.len() {
             match self.pending[i] {
-                Hit::Bell { bell, vel, pan } => self.bell(bell, vel, pan),
+                Hit::Bell { bell, vel, pan } => self.bell(bell, vel, pan, false),
+                Hit::Muffled { bell, pan } => self.bell(bell, 0.9, pan, true),
                 Hit::Pull { vel, pan } => {
                     if self.ropes.len() < 12 {
                         let rate = self.rate;

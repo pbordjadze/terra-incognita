@@ -64,6 +64,15 @@ pub struct Clock {
 }
 
 impl Clock {
+    /// The date `day` (days since January 1st), standing still.
+    pub fn still(day: f64) -> Clock {
+        Clock {
+            day,
+            running: false,
+            rate: 0.0,
+        }
+    }
+
     /// The day of the year, 0 at January 1st, on the climatology's typical year of 365.25 days.
     pub fn year_day(&self) -> f64 {
         // (rem_euclid of a day just under 0 rounds to 365.25 itself: that is January 1st again)

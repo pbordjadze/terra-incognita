@@ -14,22 +14,26 @@ pub const N: usize = 8;
 /// Seconds between blows (a row of eight in two seconds: about a peal's pace on an eleven-hundredweight
 /// tenor, 5040 changes in three hours).
 pub const BEAT: f64 = 0.25;
-/// Rows of rounds before "Go", and after the changes come round.
-pub const ROUNDS_BEFORE: usize = 4;
-pub const ROUNDS_AFTER: usize = 4;
+/// Rows of rounds before "Go", and after the changes come round (a short practice touch: a party's round
+/// is under forty seconds).
+pub const ROUNDS_BEFORE: usize = 2;
+pub const ROUNDS_AFTER: usize = 1;
 /// How early a ringer can pull before the ideal moment (the bell is not yet near its balance before), and
 /// how late the band waits before taking a dropped blow.
 pub const EARLY: f64 = 0.55;
 pub const LATE: f64 = 0.32;
-/// A blow within this of its moment is good striking.
-pub const GOOD: f64 = 0.085;
+/// A blow within this of its moment is good striking (a finger on glass, following a disc: rougher than a
+/// ringer's ear, so a table trying can hold a touch).
+pub const GOOD: f64 = 0.12;
+/// Blows pulled by hand before a touch is the table's to win or lose: fewer, and the band rang it.
+pub const MIN_HAND: u32 = 6;
 /// Two blows closer than this clash.
 pub const CLASH: f64 = 0.07;
 /// Misses running before the band takes a rope back.
 pub const GIVE_UP: u32 = 2;
 /// How long a rope takes to rise or fall after a pull, the bell swinging through the bottom to its balance
 /// (s); then it waits there for its ringer.
-pub const SWING: f64 = 0.8;
+pub const SWING: f64 = 1.3;
 
 /// The switches.
 pub const RULES: [&str; 3] = [
@@ -128,7 +132,7 @@ pub struct Tower {
     pub on: [bool; 3],
     pub ringing: bool,
     pub events: Vec<Event>,
-    /// this touch's blows by hand: all, good, clashes
+    /// this touch's blows by hand (a blow dropped by a hand among them): all, good, clashes
     pub tally: [u32; 3],
     /// this touch's good blows by hand, each bell's
     pub good: [u32; N],
@@ -313,8 +317,8 @@ impl Tower {
         // the rope rushes through its travel as the bell swings down and up, then waits at the balance
         let span = (arrive - bell.pulled).clamp(0.4, SWING);
         let u = ((t - bell.pulled) / span).clamp(0.0, 1.0);
-        // the bell swings fast through the bottom and slows to its balance: the rope likewise
-        let s = 0.5 - 0.5 * (std::f64::consts::PI * u).cos();
+        // the bell swings fast through the bottom and slows to its balance, lingering there: the rope likewise
+        let s = u * u * u * (u * (u * 6.0 - 15.0) + 10.0);
         let pull = ((t - bell.pulled) / 0.22).clamp(0.0, 1.0);
         let jerk = (std::f64::consts::PI * pull).sin() * (1.0 - pull);
         (bell.from + (to - bell.from) * s, jerk)
@@ -429,8 +433,10 @@ impl Tower {
                 }
                 Holder::Hand { misses } => {
                     if t >= ideal + LATE {
-                        // dropped: the band's ringer beside them catches it, late
+                        // dropped: the band's ringer beside them catches it, late, and it counts against
+                        // the table as a blow struck badly
                         let m = misses + 1;
+                        self.tally[0] += 1;
                         self.bells[b].holder = if m >= GIVE_UP {
                             self.bells[b].held_since = t;
                             Holder::Band
@@ -481,7 +487,7 @@ impl Tower {
     /// Whether this touch was struck well enough by hand to gild a petal.
     pub fn well_struck(&self) -> bool {
         let [all, good, clash] = self.tally;
-        all >= 6 && good as f64 >= 0.55 * all as f64 && (clash as f64) < 0.25 * all as f64
+        all >= MIN_HAND && good as f64 >= 0.5 * all as f64 && (clash as f64) < 0.25 * all as f64
     }
 
     /// How many ropes are held round the table.
@@ -527,8 +533,8 @@ mod tests {
         assert!(stood);
         // rounds, sixteen changes, rounds to a whole pull, each row eight blows
         assert_eq!(strikes % N, 0);
-        assert!((24..=26).contains(&(strikes / N)), "{} rows", strikes / N);
-        assert!(x > 45.0 && x < 65.0, "a touch of {x} s");
+        assert!((18..=20).contains(&(strikes / N)), "{} rows", strikes / N);
+        assert!(x > 30.0 && x < 42.0, "a touch of {x} s");
     }
 
     #[test]
@@ -544,9 +550,50 @@ mod tests {
             }
             t.run(x);
         }
-        assert!(t.tally[0] >= 3);
-        assert_eq!(t.tally[1], t.tally[0]);
+        // every blow pulled was good; the two dropped after count against it
+        assert!(t.tally[1] >= 3);
+        assert_eq!(t.tally[1] + GIVE_UP, t.tally[0]);
         // after 12 s the hand stops: the band takes the rope back after its misses
         assert_eq!(t.bells[3].holder, Holder::Band);
+    }
+
+    /// A touch played by a hand on one rope: pulls at the moment plus `err(k)` for its `k`th blow, or none;
+    /// the tally at the end.
+    fn play(err: impl Fn(usize) -> Option<f64>) -> Tower {
+        let mut t = Tower::new();
+        t.begin(1.0);
+        let mut x = 0.0;
+        let mut planned: Option<(usize, Option<f64>)> = None;
+        while x < 60.0 && t.ringing {
+            x += 0.004;
+            let row = t.bells[4].row;
+            if t.due(4) && planned.is_none_or(|p| p.0 != row) {
+                let ideal = t.ideal(4);
+                planned = Some((row, err(row).map(|e| ideal + e)));
+            }
+            if let Some((row, Some(at))) = planned {
+                if x >= at && t.bells[4].row == row {
+                    t.touch(4, x);
+                }
+            }
+            t.run(x);
+            t.events.clear();
+        }
+        t
+    }
+
+    #[test]
+    fn a_rough_hand_holds_a_touch_and_a_careless_one_does_not() {
+        // trying: each blow within about a tenth either side, now early, now late
+        let rough = play(|k| Some(0.1 * (k as f64 * 2.39).sin()));
+        assert!(rough.well_struck(), "rough {:?}", rough.tally);
+        // tapping as the disc appears (half a second early), or catching one blow in three
+        let early = play(|_| Some(-0.5));
+        assert!(!early.well_struck(), "early {:?}", early.tally);
+        let lazy = play(|k| (k % 3 == 0).then_some(0.0));
+        assert!(!lazy.well_struck(), "lazy {:?}", lazy.tally);
+        // nothing: the band rang it, and the touch still ends
+        let none = play(|_| None);
+        assert!(!none.ringing && none.tally[0] == 0);
     }
 }

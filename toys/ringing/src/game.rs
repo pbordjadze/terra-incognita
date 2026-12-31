@@ -6,7 +6,8 @@
 //! The seats are the ropes: whoever's finger first comes down on a rope has it, in that rope's own colour,
 //! for as long as the toy is open (one more seat at the match for each, `Match::join`), and each ringer's
 //! own score is their good blows in this touch, marked in their colour by their rope. A touch the band rang
-//! alone, with no one's hand on a rope, counts for nothing either way (`Outcome::Draw`).
+//! (fewer than `MIN_HAND` blows by hand, a dropped one among them) counts for nothing either way
+//! (`Outcome::Draw`), and the band goes straight into the next: an idle table never holds one.
 
 use crate::tower::N;
 pub use toy_kit::rounds::{Event, Match, Outcome, Play, Rules, Stage};
@@ -62,9 +63,9 @@ impl Ringers {
     }
 }
 
-/// How a touch came out: no hand on it, struck well, or not.
+/// How a touch came out: too few blows by hand to be the table's (the band rang it), struck well, or not.
 pub fn outcome(hand_blows: u32, well: bool) -> Outcome {
-    if hand_blows == 0 {
+    if hand_blows < crate::tower::MIN_HAND {
         Outcome::Draw
     } else {
         Outcome::Table { held: well }
@@ -93,5 +94,7 @@ mod tests {
         assert!(m.playing());
         m.point(outcome(10, false));
         assert!(matches!(m.stage(), Stage::Won { .. }));
+        // a stray tap or two is the band's touch, not the table's
+        assert_eq!(outcome(3, false), Outcome::Draw);
     }
 }

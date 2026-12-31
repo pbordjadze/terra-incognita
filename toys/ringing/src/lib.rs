@@ -18,6 +18,7 @@ pub mod cut;
 pub mod game;
 pub mod hands;
 pub mod marks;
+pub mod rose;
 pub mod scene;
 pub mod sound;
 pub mod tower;
@@ -41,6 +42,8 @@ const FINGERS: usize = 16;
 const GILD_S: f64 = 1.4;
 /// How long the gold leaf takes to fall (s).
 const FALL_S: f64 = 3.0;
+/// How long a lost touch's petals take to come off the rose and fall (s).
+const LOST_S: f64 = 2.6;
 
 pub struct Ringing {
     tower: Tower,
@@ -53,6 +56,8 @@ pub struct Ringing {
     lost_run: u32,
     /// the table's best striker in the touch just ended
     best: Option<usize>,
+    /// a lost touch's bells, rung down muffled: when, which
+    muffled: Vec<(f64, usize)>,
     sound: Sound,
     camera: Camera,
     stand: Stand,
@@ -155,21 +160,34 @@ impl Ringing {
         let well = self.tower.well_struck();
         let blows = self.tower.tally[0];
         let (held, _) = self.round.held();
-        if blows == 0 && held == 0 {
-            // the band rang it alone: straight into the next, with no result to wait on
+        let outcome = game::outcome(blows, well);
+        if outcome == Outcome::Draw && held == 0 {
+            // the band rang it: the round is over, and straight into the next with no result to wait on
+            self.round.point(outcome);
             self.round.restart();
             self.round.touch(t);
             self.ended = None;
             return;
         }
         self.lost_run = held;
-        self.round.point(game::outcome(blows, well));
+        self.round.point(outcome);
         self.ended_at = t;
-        self.ended = (blows > 0).then_some(well);
+        self.ended = (outcome != Outcome::Draw).then_some(well);
         let top = (0..N)
             .filter(|&b| self.ringers.claimed[b])
             .max_by_key(|&b| self.tower.good[b]);
-        self.best = top.filter(|&b| self.tower.good[b] > 0);
+        self.best = top.filter(|&b| well && self.tower.good[b] > 0);
+        if !well && outcome != Outcome::Draw {
+            // fired out: every rope jerked at once, and the bells rung down muffled, the tenor first
+            for (k, bell) in self.tower.bells.iter_mut().enumerate() {
+                bell.clashed = t + 0.05 * k as f64;
+            }
+            for k in 0..N {
+                let jag = 0.07 * cut::hash(k as f32, 3.0) as f64;
+                self.muffled
+                    .push((t + 0.6 + 0.21 * k as f64 + jag, N - 1 - k));
+            }
+        }
     }
 
     fn pose_now(&mut self, t: f64) -> Pose {
@@ -183,7 +201,7 @@ impl Ringing {
         };
         // the result's moment: the rose and the marks come up big, and go back as the next touch is called
         let showing = !self.round.playing() && self.ended.is_some();
-        if showing {
+        if showing && self.ended == Some(true) {
             let hold = if won {
                 game::AGAIN
             } else {
@@ -200,21 +218,30 @@ impl Ringing {
             Some(false) if showing && won => {
                 // the run so far, and its gold coming off
                 pose.garland = self.lost_run;
-                pose.lost = ((since - 0.4) / GILD_S).clamp(0.0, 1.0) as f32;
+                pose.lost = ((since - 0.2) / LOST_S).clamp(0.0, 1.0) as f32;
             }
             _ => pose.gilding = 1.0,
         }
+        // gold leaf falls only from a rose being gilded
         let fall = (since - 0.3) / FALL_S;
-        if showing && (0.0..1.0).contains(&fall) {
+        if showing && self.ended == Some(true) && (0.0..1.0).contains(&fall) {
             pose.flecks = fall.max(1e-3) as f32;
             pose.fleck_n = if won { 64 } else { 40 };
         }
         let row = self.tower.places.iter().map(|p| p.row).max().unwrap_or(0);
         for k in 0..N {
             let p = self.tower.places[k];
+            // where this bell struck in the row before: a petal that moved swings across from there
+            let from = p
+                .row
+                .checked_sub(1)
+                .and_then(|r| self.tower.rows.get(r))
+                .and_then(|(prev, _)| prev.iter().position(|&x| x as usize == p.bell))
+                .unwrap_or(k);
             pose.places[k] = PlacePose {
                 lit: p.row == row,
                 bell: p.bell,
+                from,
                 age: (t - p.at).clamp(0.0, 10.0) as f32,
                 good: p.good,
             };
@@ -281,6 +308,7 @@ impl Toy for Ringing {
             ended_at: -100.0,
             ended: None,
             best: None,
+            muffled: Vec::with_capacity(N),
             lost_run: 0,
             sound: Sound::default(),
             camera: Camera::new(&ctx.gpu, size, ppp as f32),
@@ -365,6 +393,13 @@ impl Toy for Ringing {
         }
         self.tower.run(t);
         self.hear(ctx, t);
+        while let Some(k) = self.muffled.iter().position(|m| m.0 <= t) {
+            let (_, bell) = self.muffled.swap_remove(k);
+            self.sound.hit(Hit::Muffled {
+                bell,
+                pan: Self::pan(bell),
+            });
+        }
         let k = (dt / 0.45).clamp(0.0, 1.0) as f32;
         for b in 0..N {
             let on = self.tower.bells[b].holder == Holder::Band && self.tower.on[tower::BAND];
