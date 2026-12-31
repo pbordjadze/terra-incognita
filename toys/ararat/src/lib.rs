@@ -160,45 +160,7 @@ impl Toy for Ararat {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Wow, a Talking Fish!",
-                "Robert Sahakyants, Armenfilm, Yerevan, 1983",
-                "Every cel drawn new, so one shape keeps turning into the next.",
-            )
-            .see(
-                "Read about Sahakyants",
-                "https://animationobsessive.substack.com/p/in-flux-with-robert-sahakyants",
-            ),
-            Exhibit::sound(
-                "The duduk and its dam",
-                "Armenia; UNESCO Intangible Heritage, 2008",
-                "An apricot-wood double reed over a drone held with circular breathing.",
-            )
-            .see(
-                "Read about the duduk at UNESCO",
-                "https://ich.unesco.org/en/RL/duduk-and-its-music-00092",
-            ),
-            Exhibit::real(
-                "Lee waves and lenticular clouds",
-                "Ararat, seen from Yerevan, Armenia",
-                "Stable air bounces behind a peak in waves that stay in place. Clouds stand at the crests while the wind blows through.",
-            )
-            .see(
-                "Read Stull's chapter on mountain waves",
-                "https://geo.libretexts.org/Bookshelves/Meteorology_and_Climate_Science/Practical_Meteorology_(Stull)/17%3A_Regional_Winds/17.7%3A_Mountain_Waves",
-            ),
-            Exhibit::place(
-                "The Cascade, Yerevan, Armenia",
-                "A clear day, when Ararat shows",
-                "Climb its 572 steps on a clear day. Ararat stands 65 km south, across the border in Türkiye.",
-            )
-            .see(
-                "Read about the Cascade",
-                "https://inyourpocket.com/armenia/yerevan/venues/cascade",
-            ),
-        ]
+        crate::museum()
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
@@ -456,3 +418,46 @@ impl Toy for Ararat {
 }
 
 toy_kit::ios_shell!(Ararat);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Wow, a Talking Fish!",
+            "Robert Sahakyants, Armenfilm, Yerevan, 1983",
+            "Every cel drawn new, so one shape keeps turning into the next.",
+        ).at(44.51, 40.18)
+        .see(
+            "Read about Sahakyants",
+            "https://animationobsessive.substack.com/p/in-flux-with-robert-sahakyants",
+        ),
+        Exhibit::sound(
+            "The duduk and its dam",
+            "Armenia; UNESCO Intangible Heritage, 2008",
+            "An apricot-wood double reed over a drone held with circular breathing.",
+        ).at(44.51, 40.18)
+        .see(
+            "Read about the duduk at UNESCO",
+            "https://ich.unesco.org/en/RL/duduk-and-its-music-00092",
+        ),
+        Exhibit::real(
+            "Lee waves and lenticular clouds",
+            "Ararat, seen from Yerevan, Armenia",
+            "Stable air bounces behind a peak in waves that stay in place. Clouds stand at the crests while the wind blows through.",
+        ).at(44.51, 40.18)
+        .see(
+            "Read Stull's chapter on mountain waves",
+            "https://geo.libretexts.org/Bookshelves/Meteorology_and_Climate_Science/Practical_Meteorology_(Stull)/17%3A_Regional_Winds/17.7%3A_Mountain_Waves",
+        ),
+        Exhibit::place(
+            "The Cascade, Yerevan, Armenia",
+            "A clear day, when Ararat shows",
+            "Climb its 572 steps on a clear day. Ararat stands 65 km south, across the border in Türkiye.",
+        )
+        .see(
+            "Read about the Cascade",
+            "https://inyourpocket.com/armenia/yerevan/venues/cascade",
+        ),
+    ]
+}

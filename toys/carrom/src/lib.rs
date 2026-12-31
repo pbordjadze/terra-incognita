@@ -36,6 +36,55 @@ use view::View;
 /// Where it is: the Cherian Nagar Carrom Club, New Washermanpet, North Chennai (lon, lat).
 pub const PLACE: (f64, f64) = (80.2905, 13.1206);
 
+/// The museum card (`Toy::museum`), for the wings' globes in Terra.
+pub fn museum() -> Vec<info::Exhibit> {
+    use info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Book of Labels for Coronation Fireworks",
+            "Unknown maker, Sivakasi, 20th century",
+            "Firework labels printed offset in a few bright inks, each its own plate. The picture here is made the same way.",
+        )
+        .see(
+            "See it at the Museum of Art & Photography",
+            "https://map-india.org/collections/cumulus/popular-culture/POP.00595/?id=63436",
+        )
+        // Sivakasi, where the labels were printed
+        .at(77.80, 9.45),
+        Exhibit::sound(
+            "Viswanathan–Ramamoorthy",
+            "M. S. Viswanathan and T. K. Ramamoorthy, Madras, 1952–65",
+            "Tamil film songs with accordion, piccolo, xylophone and tuba. Here a radio plays a few notes for each pocket.",
+        )
+        .see(
+            "Read about them",
+            "https://en.wikipedia.org/wiki/Viswanathan%E2%80%93Ramamoorthy",
+        )
+        // Madras (Chennai), where they wrote for the films
+        .at(80.27, 13.08),
+        Exhibit::real(
+            "The Laws of Carrom",
+            "International Carrom Federation, founded in Chennai, 1988",
+            "Nine white, nine black and the queen (red; pink here); the striker flicked from the base line; a pocketed striker costs a coin.",
+        )
+        .see(
+            "Read the laws",
+            "https://www.carrom.de/_files/ugd/944b7d_bdb04c1b32df49fbafc5b649f6e03214.pdf",
+        )
+        // Chennai, where the International Carrom Federation was founded
+        .at(80.27, 13.08),
+        Exhibit::place(
+            "Cherian Nagar Carrom Club, Chennai",
+            "New Washermanpet, North Chennai",
+            "Six boards and a run of national champions. Its players began on the street boards.",
+        )
+        .see(
+            "Read about it",
+            "https://thefederal.com/category/news/carrom-champion-khazima-north-chennai-173425",
+        ),
+    ]
+}
+
 /// Sheets the press prints a second (each plate's slip new on each).
 const SHEETS: f64 = 12.0;
 /// A pull this long (points) is full power.
@@ -702,45 +751,7 @@ impl Toy for Carrom {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Book of Labels for Coronation Fireworks",
-                "Unknown maker, Sivakasi, 20th century",
-                "Firework labels printed offset in a few bright inks, each its own plate. The picture here is made the same way.",
-            )
-            .see(
-                "See it at the Museum of Art & Photography",
-                "https://map-india.org/collections/cumulus/popular-culture/POP.00595/?id=63436",
-            ),
-            Exhibit::sound(
-                "Viswanathan–Ramamoorthy",
-                "M. S. Viswanathan and T. K. Ramamoorthy, Madras, 1952–65",
-                "Tamil film songs with accordion, piccolo, xylophone and tuba. Here a radio plays a few notes for each pocket.",
-            )
-            .see(
-                "Read about them",
-                "https://en.wikipedia.org/wiki/Viswanathan%E2%80%93Ramamoorthy",
-            ),
-            Exhibit::real(
-                "The Laws of Carrom",
-                "International Carrom Federation, founded in Chennai, 1988",
-                "Nine white, nine black and the queen (red; pink here); the striker flicked from the base line; a pocketed striker costs a coin.",
-            )
-            .see(
-                "Read the laws",
-                "https://www.carrom.de/_files/ugd/944b7d_bdb04c1b32df49fbafc5b649f6e03214.pdf",
-            ),
-            Exhibit::place(
-                "Cherian Nagar Carrom Club, Chennai",
-                "New Washermanpet, North Chennai",
-                "Six boards and a run of national champions. Its players began on the street boards.",
-            )
-            .see(
-                "Read about it",
-                "https://thefederal.com/category/news/carrom-champion-khazima-north-chennai-173425",
-            ),
-        ]
+        crate::museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {

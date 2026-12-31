@@ -117,33 +117,7 @@ impl Toy for Lokbatan {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Lökbatan and Oil Symphony",
-                "Azfilm, Baku, 1933",
-                "Cut paper on a stand brought from Moscow, shot in black and white for two oil documentaries.",
-            )
-            .see("Read about it at Azerbaijan.az", "https://azerbaijan.az/en/information/505"),
-            Exhibit::sound(
-                "The tar, kamancha and naghara",
-                "Azerbaijani mugham, on a sound-on-film track of the 1930s",
-                "Each bubble rings as its open cavity does. A tar answers on the nearest note of Shur.",
-            )
-            .see("Read about the tar at UNESCO", "https://ich.unesco.org/en/RL/craftsmanship-and-performance-art-of-the-tar-a-long-necked-string-musical-instrument-00671"),
-            Exhibit::real(
-                "Bubble ascent and rupture in mud volcanoes",
-                "Rudolph, Manga, Hantz and others, Royal Society Open Science, 2024",
-                "A bubble in thick mud swells into a dome, tears in many places at once and falls back as threads.",
-            )
-            .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC11289644/"),
-            Exhibit::place(
-                "The mud volcanoes of Absheron and Gobustan",
-                "Year round; Lökbatan erupts every few years",
-                "Lökbatan is 15 km south-west of Baku. For walkways and a visitor centre, go to the Ghilinj volcanoes.",
-            )
-            .see("Plan a visit with Azerbaijan's tourism agency", "https://tourism.gov.az/en/news/president-lham-aliyev-attended-inauguration-of-mud-volcanoes-tourism-complex"),
-        ]
+        crate::museum()
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
@@ -339,3 +313,34 @@ impl Lokbatan {
 }
 
 toy_kit::ios_shell!(Lokbatan);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Lökbatan and Oil Symphony",
+            "Azfilm, Baku, 1933",
+            "Cut paper on a stand brought from Moscow, shot in black and white for two oil documentaries.",
+        ).at(49.87, 40.41)
+        .see("Read about it at Azerbaijan.az", "https://azerbaijan.az/en/information/505"),
+        Exhibit::sound(
+            "The tar, kamancha and naghara",
+            "Azerbaijani mugham, on a sound-on-film track of the 1930s",
+            "Each bubble rings as its open cavity does. A tar answers on the nearest note of Shur.",
+        ).at(49.87, 40.41)
+        .see("Read about the tar at UNESCO", "https://ich.unesco.org/en/RL/craftsmanship-and-performance-art-of-the-tar-a-long-necked-string-musical-instrument-00671"),
+        Exhibit::real(
+            "Bubble ascent and rupture in mud volcanoes",
+            "Rudolph, Manga, Hantz and others, Royal Society Open Science, 2024",
+            "A bubble in thick mud swells into a dome, tears in many places at once and falls back as threads.",
+        ).at(-122.26, 37.87)
+        .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC11289644/"),
+        Exhibit::place(
+            "The mud volcanoes of Absheron and Gobustan",
+            "Year round; Lökbatan erupts every few years",
+            "Lökbatan is 15 km south-west of Baku. For walkways and a visitor centre, go to the Ghilinj volcanoes.",
+        )
+        .see("Plan a visit with Azerbaijan's tourism agency", "https://tourism.gov.az/en/news/president-lham-aliyev-attended-inauguration-of-mud-volcanoes-tourism-complex"),
+    ]
+}

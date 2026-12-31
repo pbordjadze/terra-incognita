@@ -20,6 +20,8 @@ struct Saved {
     introduced: Option<bool>, // None: a save from before, by someone who has used Terra already
     #[serde(default, deserialize_with = "or_none")]
     tally: crate::tally::Tallies, // the reader's reactions and times in each toy (`tally.rs`)
+    #[serde(default)]
+    spun: bool, // the reader has stopped a spin to pick a toy (`find.rs`): its hint is done
 }
 
 /// The tally as saved, or none if this build can't read it (a reaction a later build added, say): the rest of
@@ -54,6 +56,7 @@ impl Terra {
             shown: ids(&self.seen),
             introduced: Some(self.introduced),
             tally: self.tally.clone(),
+            spun: self.catch.spun,
         })
         .ok()
     }
@@ -65,6 +68,8 @@ impl Terra {
         let new = self.life.know(s.known.as_deref(), s.mapped.as_deref());
         self.introduced = s.introduced.unwrap_or(true);
         self.tally = s.tally;
+        self.life.keep(&self.tally);
+        self.catch.spun = s.spun;
         self.seen = s
             .shown
             .iter()
