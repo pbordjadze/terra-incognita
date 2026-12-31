@@ -702,42 +702,7 @@ impl Toy for Swarm {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Moonbird",
-                "John and Faith Hubley, New York, 1959",
-                "Paraffin rubbed hard on paper, watercolour ink washed over it, the wax resisting. Figures double-exposed over backgrounds made the same way.",
-            )
-            .see(
-                "Read about it at Animation Obsessive",
-                "https://animationobsessive.substack.com/p/truth-and-the-budget-have-the-last",
-            ),
-            Exhibit::sound(
-                "Moonbird's soundtrack",
-                "Mark and Ray Hubley, recorded by their parents",
-                "Their film's sound is their two sons at play, taped at bedtime. Here the swarm makes the sound: wings, waggle buzzes and piping, taped the way theirs was.",
-            )
-            .see(
-                "Read about it at Skwigly",
-                "https://www.skwigly.co.uk/100-greatest-animated-shorts-moonbird-john-faith-hubley/",
-            ),
-            Exhibit::real(
-                "Group Decision Making in Honey Bee Swarms",
-                "Seeley, Visscher and Passino, American Scientist, 2006",
-                "They gave swarms nest boxes on a treeless island and counted the scouts. Fifteen at one box at once, and the swarm gets ready to fly.",
-            )
-            .see("Read the article", "https://bees.ucr.edu/media/156/download"),
-            Exhibit::place(
-                "Appledore Island, Isles of Shoals, Maine",
-                "The Shoals Marine Laboratory, Cornell and the University of New Hampshire",
-                "In summer, docents take day trips out by research boat from New Castle, New Hampshire. The rocks are rough; mind the nesting gulls.",
-            )
-            .see(
-                "See the walking tours",
-                "https://www.shoalsmarinelaboratory.org/public-programs/appledore-island-walking-tours",
-            ),
-        ]
+        crate::museum()
     }
 
     fn style(&self) -> Option<info::Style> {
@@ -761,3 +726,46 @@ impl Toy for Swarm {
 }
 
 toy_kit::ios_shell!(Swarm);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Moonbird",
+            "John and Faith Hubley, New York, 1959",
+            "Paraffin rubbed hard on paper, watercolour ink washed over it, the wax resisting. Figures double-exposed over backgrounds made the same way.",
+        )
+        .at(-74.00, 40.71)
+        .see(
+            "Read about it at Animation Obsessive",
+            "https://animationobsessive.substack.com/p/truth-and-the-budget-have-the-last",
+        ),
+        Exhibit::sound(
+            "Moonbird's soundtrack",
+            "Mark and Ray Hubley, recorded by their parents",
+            "Their film's sound is their two sons at play, taped at bedtime. Here the swarm makes the sound: wings, waggle buzzes and piping, taped the way theirs was.",
+        )
+        .at(-74.00, 40.71)
+        .see(
+            "Read about it at Skwigly",
+            "https://www.skwigly.co.uk/100-greatest-animated-shorts-moonbird-john-faith-hubley/",
+        ),
+        Exhibit::real(
+            "Group Decision Making in Honey Bee Swarms",
+            "Seeley, Visscher and Passino, American Scientist, 2006",
+            "They gave swarms nest boxes on a treeless island and counted the scouts. Fifteen at one box at once, and the swarm gets ready to fly.",
+        )
+        .here()
+        .see("Read the article", "https://bees.ucr.edu/media/156/download"),
+        Exhibit::place(
+            "Appledore Island, Isles of Shoals, Maine",
+            "The Shoals Marine Laboratory, Cornell and the University of New Hampshire",
+            "In summer, docents take day trips out by research boat from New Castle, New Hampshire. The rocks are rough; mind the nesting gulls.",
+        )
+        .see(
+            "See the walking tours",
+            "https://www.shoalsmarinelaboratory.org/public-programs/appledore-island-walking-tours",
+        ),
+    ]
+}

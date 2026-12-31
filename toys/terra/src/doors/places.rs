@@ -771,6 +771,7 @@ fn party() -> Vec<Door> {
             at: [swarm::PLACE.0, swarm::PLACE.1],
             tint: [0.95, 0.78, 0.30],
             degree: 4,
+            museum: swarm::museum,
             open: rooms::open::<swarm::Swarm>,
         },
         Door {
@@ -781,6 +782,7 @@ fn party() -> Vec<Door> {
             at: [pebbles::PLACE.0, pebbles::PLACE.1],
             tint: [0.74, 0.80, 0.90],
             degree: 1,
+            museum: pebbles::museum,
             open: rooms::open::<pebbles::Pebbles>,
         },
     ]

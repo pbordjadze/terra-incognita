@@ -739,33 +739,7 @@ impl Toy for Pebbles {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "A Game with Stones",
-                "Jan Švankmajer, Studio A, Linz, 1965",
-                "Real stones moved by hand a frame at a time, black and white ones, laid into patterns, figures and faces.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/A_Game_with_Stones"),
-            Exhibit::sound(
-                "A xylophone and a music box",
-                "The film's score",
-                "A pinned cylinder plucks a steel comb as the spring runs down. Here each stone laid on a nest strikes a bar.",
-            )
-            .see("Read about the music box", "https://en.wikipedia.org/wiki/Music_box"),
-            Exhibit::real(
-                "Maintenance of nest quality in Adélie penguins",
-                "Morandini, Dugger, Lescroël, Schmidt and Ballard, Polar Biology, 2021",
-                "They watched thieves at Cape Royds and Cape Crozier. With no bird on a nest, nothing stops a thief. An owner at home drives thieves off with threats, pecks and flipper blows, but nests at the colony's edge are raided most and lose most.",
-            )
-            .see("Read the paper", "https://par.nsf.gov/servlets/purl/10278376"),
-            Exhibit::place(
-                "Cape Royds, Ross Island, Antarctica",
-                "The southernmost Adélie colony known",
-                "About 3,000 pairs nest beside the hut Shackleton's party wintered in, in 1908. The cape is a protected area.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Cape_Royds"),
-        ]
+        crate::museum()
     }
 
     fn style(&self) -> Option<info::Style> {
