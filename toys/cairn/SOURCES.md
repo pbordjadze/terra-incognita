@@ -46,9 +46,8 @@ quotations are verbatim. What is drawn or invented rather than measured is said 
 
 The camera stands a few metres from the cairn and looks north-west, so the low winter sun stands behind it on
 the left and lights the stones' faces toward it and their left sides. To the left the summit's broad dome goes
-on to the weather station, drawn some forty metres off (its distance from the cairn was not found; the tower
-5.5 m high, the hut 4 m long, judged from the photographs); in winter it is drawn white with rime, lumped and
-feathered out to windward. To the right the summit's lip, where it falls toward the north corries; past it,
+on toward the weather station, which stands out of the picture (it was drawn in earlier versions, but as a
+small pale shape forty metres off it read as pasted on). To the right the summit's lip, where it falls toward the north corries; past it,
 between the corrie's two sides, the glen: Glenmore's pines dark, Loch Morlich in them, bright (frozen and
 snowed over, or holding the sky), its east end's beach paler, the hills north of the glen beyond, the lowlands
 to the horizon. Invented: the cairn's exact shape (a round heap about 2 m across and 1.2 m high of granite
@@ -145,7 +144,7 @@ its corners rounded off and its edges soft and ragged where the brush's coat ran
 just outside. Hill inked out many of their skies; this sky is left uninked, as some of theirs were, so that the
 day's weather shows. Invented: the exact curves, the flecks' size and spacing (a little larger than the
 originals', so that they show on a phone), the lens's blur toward the distance (less than a real lens would
-give, so the station and the glen stay legible), and the exposure, which stands far short of the minutes a
+give, so the glen stays legible), and the exposure, which stands far short of the minutes a
 real one took (a toy's stones must be seen to move).
 
 ## The sound: the Aeolian harp

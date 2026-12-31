@@ -364,10 +364,6 @@ impl Cairn {
         });
         self.order.extend(loose);
         self.drawn.clear();
-        for (seed, b) in stones::foreground() {
-            // (a glint below zero: sunk in the snow)
-            self.drawn.push(drawn(b, *seed, 80.0, -1.0));
-        }
         for &i in &self.order {
             let (b, m) = (&self.heap.world.bodies[i], &self.heap.metas[i]);
             self.drawn.push(drawn(

@@ -71,8 +71,9 @@ pub fn sun_at(secs: f64) -> (f64, f64) {
     (el, az.rem_euclid(std::f64::consts::TAU))
 }
 
-/// Where the camera looks: north-west from the summit (radians from north), over the weather station and
-/// the lip of the north corries to Glenmore and Loch Morlich (which lies at 328°, 6.5 km off).
+/// Where the camera looks: north-west from the summit (radians from north), past the weather station (off to
+/// the left, out of the picture) and over the lip of the north corries to Glenmore and Loch Morlich (which
+/// lies at 328°, 6.5 km off).
 pub const FACING: f64 = 7.0 * std::f64::consts::FRAC_PI_4;
 
 /// The light a calotype is made by: the sun now if it is up, or else the day's noon sun (a paper negative

@@ -58,84 +58,91 @@ pub fn hull(mut p: Vec<V2>) -> Vec<V2> {
     h
 }
 
-/// A walker's stone from its seed: a block of granite split along its joints (the plateau's granite splits
-/// into blocks and slabs), its corners worn round by the frost and the weather, fist to head sized, often
-/// flatter than it is tall (a stone picked up from a frost-split boulder field). Its outline and its
-/// thickness into the picture (m).
+/// A walker's stone from its seed: a piece of the summit's frost-split granite, split along its joints and
+/// its bedding into slabs and blocks (not a pebble: nothing rolled it smooth), from a fist to a head and now
+/// and then bigger, some thin flat slabs, some chunky blocks. Its outline and its thickness into the picture
+/// (m).
 pub fn stone(seed: u16) -> (Shape, f64) {
     let mut r = Rng::new(0xCA1E_0000 | seed as u64);
-    // mostly fist to head sized, now and then a bigger one, and some long and flat (a split slab)
-    let mut size = r.range(0.07, 0.15) * if r.f() < 0.2 { 1.2 } else { 1.0 };
-    let flat = if r.f() < 0.3 {
-        size *= 0.8;
-        r.range(1.9, 2.6)
+    let mut size = r.range(0.06, 0.15) * if r.f() < 0.18 { 1.3 } else { 1.0 };
+    let kind = r.f();
+    let flat = if kind < 0.35 {
+        // a thin slab off a bedding plane
+        size *= 0.85;
+        r.range(2.2, 3.4)
+    } else if kind < 0.6 {
+        // a chunky block
+        r.range(1.0, 1.3)
     } else {
-        r.range(1.15, 1.8)
+        r.range(1.3, 2.1)
     };
     let (w, h) = (size * flat.sqrt(), size / flat.sqrt());
-    weathered(&mut r, w, h, 0.26)
+    weathered(&mut r, w, h, 0.1)
         .unwrap_or_else(|| outline(&mut Rng::new(1), 0.12, 0.09, 0.0).unwrap())
 }
 
-/// A weathered stone `w` by `h` half-sizes, its block's faces jittered by `jag`, and its depth.
+/// A frost-split stone `w` by `h` half-sizes, its faces' angles jittered by `jag`, and its depth.
 fn outline(r: &mut Rng, w: f64, h: f64, jag: f64) -> Option<(Shape, f64)> {
     weathered(r, w, h, jag)
 }
 
-/// A stone as the summit's weather leaves one: a block of four or five faces split along the granite's
-/// joints, its corners worn back by frost and wind, some much more than others, each a curve from one face
-/// into the next, so that two or three flat bedding faces are left between rounded ends; at most `CORNERS`
-/// points, convex (the physics is of convex outlines).
+/// A stone as the summit's frost leaves one: a block bounded by two bedding faces (its top and its foot,
+/// nearly parallel, a little out of true) and two joint faces at its ends, slanting each its own way; a
+/// corner or two split off where the frost opened a crack across it; then every corner worn back only a
+/// little (a centimetre or so), the sharpest most. At most `CORNERS` points, convex (the physics is of
+/// convex outlines).
 fn weathered(r: &mut Rng, w: f64, h: f64, jag: f64) -> Option<(Shape, f64)> {
-    let n = [4, 4, 5, 5, 6][(r.u64() % 5) as usize];
-    // (a little larger than its half-sizes: the wear takes its corners back in)
-    let block = hull(lump(r, n, 0.5, 1.15 * w, 1.15 * h, jag));
+    let tilt = |r: &mut Rng| r.range(-0.1, 0.1) * h;
+    let slant = |r: &mut Rng| r.range(-0.45, 0.45) * h * (1.0 + jag);
+    let (sl, sr) = (slant(r), slant(r));
+    let mut block = vec![
+        [-w - 0.5 * sl, -h + tilt(r)],
+        [w - 0.5 * sr, -h + tilt(r)],
+        [w + 0.5 * sr, h + tilt(r)],
+        [-w + 0.5 * sl, h + tilt(r)],
+    ];
+    // frost splits: a corner taken off along a crack, one on most stones, two on some
+    let splits = [0, 1, 1, 1, 2, 2][(r.u64() % 6) as usize];
+    for _ in 0..splits {
+        let m = block.len();
+        let i = (r.u64() as usize) % m;
+        let (p, v, nx) = (block[(i + m - 1) % m], block[i], block[(i + 1) % m]);
+        let a = toward(v, p, r.range(0.2, 0.55));
+        let b = toward(v, nx, r.range(0.2, 0.55));
+        block.splice(i..=i, [a, b]);
+    }
+    let block = hull(block);
     let m = block.len();
     if m < 3 {
         return None;
     }
-    // how worn each corner is: a few nearly egg-round stones, most with some corners worn far back and
-    // others still sharp-ish where a newer break or a sheltered side left them
-    let wear = r.range(0.12, 0.36);
-    let worn: Vec<f64> = (0..m)
-        .map(|_| (wear * r.range(0.3, 1.6)).min(0.48))
-        .collect();
-    // points to spend: a corner barely worn keeps one, a worn one two, the most worn three (its curve's
-    // middle), within CORNERS
+    // the wear: each corner chamfered back a little, the sharpest first, within CORNERS
+    let angle = |i: usize| {
+        let (p, v, nx) = (block[(i + m - 1) % m], block[i], block[(i + 1) % m]);
+        let (a, b) = ([p[0] - v[0], p[1] - v[1]], [nx[0] - v[0], nx[1] - v[1]]);
+        (a[0] * b[0] + a[1] * b[1]) / (dist(p, v) * dist(v, nx)).max(1e-12)
+    };
     let mut order: Vec<usize> = (0..m).collect();
-    order.sort_by(|&a, &b| worn[b].total_cmp(&worn[a]));
-    let mut points = vec![1usize; m];
-    let mut left = CORNERS - m;
-    for pass in 0..2 {
-        for &i in &order {
-            if left > 0 && worn[i] > if pass == 0 { 0.12 } else { 0.25 } {
-                points[i] += 1;
-                left -= 1;
-            }
-        }
+    // (the cosine of the corner's angle: larger is sharper)
+    order.sort_by(|&a, &b| angle(b).total_cmp(&angle(a)));
+    let mut worn = vec![false; m];
+    for &i in order.iter().take(CORNERS - m) {
+        worn[i] = true;
     }
+    let wear = w.min(h) * r.range(0.06, 0.2);
     let mut pts = Vec::with_capacity(CORNERS);
     for i in 0..m {
         let (p, v, nx) = (block[(i + m - 1) % m], block[i], block[(i + 1) % m]);
-        if points[i] == 1 {
+        if !worn[i] {
             pts.push(v);
             continue;
         }
         let (lp, ln) = (dist(p, v), dist(v, nx));
-        let d = worn[i] * lp.min(ln);
-        let a = toward(v, p, d / lp.max(1e-9));
-        let b = toward(v, nx, d / ln.max(1e-9));
-        pts.push(a);
-        if points[i] > 2 {
-            // (the curve's middle: a quadratic through the corner, halfway along)
-            pts.push([
-                0.25 * a[0] + 0.5 * v[0] + 0.25 * b[0],
-                0.25 * a[1] + 0.5 * v[1] + 0.25 * b[1],
-            ]);
-        }
-        pts.push(b);
+        let d = (wear * r.range(0.6, 1.3)).min(0.3 * lp.min(ln));
+        pts.push(toward(v, p, d / lp.max(1e-9)));
+        pts.push(toward(v, nx, d / ln.max(1e-9)));
     }
-    // (no stone reaches past 28 cm from its middle: a sharp corner of a jagged long slab is taken in)
+    // (no stone reaches past 28 cm from its middle: a sharp corner of a long slab is taken in)
     let far = pts.iter().map(|p| dist(*p, [0.0, 0.0])).fold(0.0, f64::max);
     let k = (0.27 / far.max(1e-9)).min(1.0);
     let pts: Vec<V2> = pts.iter().map(|p| [p[0] * k, p[1] * k]).collect();
@@ -150,19 +157,6 @@ fn dist(a: V2, b: V2) -> f64 {
 /// The point `k` of the way from `a` to `b`.
 fn toward(a: V2, b: V2, k: f64) -> V2 {
     [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]
-}
-
-/// A block's corners: `n` of them round its middle, `w` by `h`, jittered by `jag`.
-fn lump(r: &mut Rng, n: usize, phase: f64, w: f64, h: f64, jag: f64) -> Vec<V2> {
-    let skew = r.range(-0.25, 0.25);
-    (0..n)
-        .map(|i| {
-            let a = std::f64::consts::TAU * (i as f64 + phase + r.range(-0.3, 0.3)) / n as f64;
-            let k = 1.0 + r.range(-jag, jag);
-            let (s, c) = a.sin_cos();
-            [w * k * (c + skew * s * 0.3), h * k * s]
-        })
-        .collect()
 }
 
 /// The ground's height under x (m): the summit's broad dome, falling away to either side.
@@ -456,37 +450,13 @@ pub fn settle(all: &World, shape: Shape, x: f64, a: f64) -> Option<Body> {
     Some(Body::fixed(shape, [x, y], a))
 }
 
-/// The boulders of the summit in front of the cairn, nearer the camera and so drawn larger, standing out of
-/// the snow (drawn only: nothing rolls that far toward the camera). Their seeds and bodies.
-pub fn foreground() -> &'static [(u16, Body)] {
-    static NEAR: OnceLock<Vec<(u16, Body)>> = OnceLock::new();
-    NEAR.get_or_init(make_foreground)
-}
-
-fn make_foreground() -> Vec<(u16, Body)> {
-    let mut r = Rng::new(1245);
-    // (x, y on the picture; y below the cairn's foot is nearer)
-    let places = [[-1.2, -1.25], [1.05, -0.4], [0.45, -1.05]];
-    let mut out = Vec::new();
-    for p in places {
-        let seed = (r.u64() & 0xffff) as u16;
-        // (how much nearer than the cairn: the ground's distance goes as one over the drop below the eye)
-        let near = (crate::view::HORIZON - p[1]) / crate::view::HORIZON;
-        let (w, h) = (r.range(0.16, 0.3) * near, r.range(0.07, 0.13) * near);
-        if let Some((s, _)) = outline(&mut Rng::new(seed as u64 ^ 5), w, h, 0.15) {
-            out.push((seed, Body::fixed(s, p, r.range(-0.12, 0.12))));
-        }
-    }
-    out
-}
-
 /// A walker's stone as a loose body at a pose.
 pub fn body(seed: u16, p: V2, a: f64) -> Body {
     let (s, depth) = stone(seed);
     Body::stone(s, p, a, depth)
 }
 
-/// Where the hill's own walkers dropped their stones (x, turn) and when (days since 1950): the same for
+/// Where the hill's own walkers laid their stones (x, turn) and when (days since 1950): the same for
 /// everyone, so the cairn alone is always the same cairn.
 pub fn walkers() -> Vec<(Meta, f64, f64)> {
     let mut r = Rng::new(4085);
@@ -499,7 +469,8 @@ pub fn walkers() -> Vec<(Meta, f64, f64)> {
                 who: Who::Walker,
             };
             let x = r.range(-0.75, 0.75) * (1.0 - 0.5 * (k as f64 / 15.0));
-            (m, x, r.range(0.0, std::f64::consts::TAU))
+            // (laid on its broadest face, as a walker sets a stone down, give or take)
+            (m, x, crate::hand::flat_down(m.seed) + r.range(-0.3, 0.3))
         })
         .collect()
 }
