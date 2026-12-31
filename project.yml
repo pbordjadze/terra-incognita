@@ -8,7 +8,6 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
-    TARGETED_DEVICE_FAMILY: "1"
 targets:
   WidgetPack:
     type: application
@@ -19,6 +18,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pbordjadze.widgetpack
+        TARGETED_DEVICE_FAMILY: "1"  # here, not above: XcodeGen sets 1,2 on each target
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: Generated/App-Info.plist
@@ -30,6 +30,8 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
         NSHealthShareUsageDescription: Shows today's steps, distance, active energy and flights climbed in your widgets. It stays on this iPhone.
+        # App Store Connect asks for this one too, though nothing is written.
+        NSHealthUpdateUsageDescription: Widget Pack only reads Health. It never adds or changes anything.
     entitlements:
       path: Generated/App.entitlements
       properties:
@@ -42,6 +44,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pbordjadze.widgetpack.widgets
+        TARGETED_DEVICE_FAMILY: "1"  # here, not above: XcodeGen sets 1,2 on each target
     info:
       path: Generated/Widgets-Info.plist
       properties:
@@ -49,6 +52,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSHealthShareUsageDescription: Shows today's steps, distance, active energy and flights climbed in your widgets. It stays on this iPhone.
+        # App Store Connect asks for this one too, though nothing is written.
+        NSHealthUpdateUsageDescription: Widget Pack only reads Health. It never adds or changes anything.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
