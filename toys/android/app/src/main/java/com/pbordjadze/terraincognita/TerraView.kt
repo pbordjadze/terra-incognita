@@ -21,6 +21,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 @SuppressLint("ViewConstructor")
@@ -68,6 +69,8 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         size = width to height
+        // (a new surface asks the screen's own rate until told: tell it again)
+        chrome?.let { pace(it.calm) }
         when {
             handle == 0L -> {
                 start(holder, width, height)
@@ -157,12 +160,21 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
         TerraNative.chrome(handle)?.let { json ->
             runCatching { Chrome.parse(json) }.onSuccess { c ->
                 if (c.senses != chrome?.senses) sense(c.senses)
+                if (c.calm != chrome?.calm) pace(c.calm)
                 chrome = c
                 onChrome(c)
             }.onFailure { android.util.Log.w("terra", "chrome: $it") }
         }
         TerraNative.events(handle)?.let(::events)
         Choreographer.getInstance().postFrameCallback(this)
+    }
+
+    /** At most 60 frames a second while the toy is calm (toy-kit's `Toy::calm`: the bare Earth's slow turn reads
+     *  the same at 60 on a 90 or 120 Hz screen, at a fraction of the GPU's work); else the screen's own rate. */
+    private fun pace(calm: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val s = holder.surface
+        if (s.isValid) s.setFrameRate(if (calm) 60f else 0f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
     }
 
     /** What the reader did in the frame's controls (Say's JSON). */
@@ -214,16 +226,19 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
 
     private fun events(json: String) {
         val list = runCatching { JSONArray(json) }.getOrNull() ?: return
+        // (the visits and notes of one frame go in one send: Visits.send)
+        val rows = ArrayList<JSONObject>()
         for (i in 0 until list.length()) {
             val e = list.getJSONObject(i)
             when (e.optString("event")) {
                 "haptic" -> Haptics.play(this, e.optString("haptic", "tick"))
                 // (Terra holds no toy that asks for a file: Screw's song is the iPhone's alone for now)
                 "file" -> android.util.Log.i("terra", "a file was asked for; not on Android yet")
-                "visit" -> e.optJSONObject("visit")?.let { Visits.send(context, it) }
+                "visit", "note" -> e.optJSONObject(e.optString("event"))?.let { rows.add(it) }
                 "together" -> e.optJSONObject("together")?.let { socket.op(it) }
             }
         }
+        if (rows.isNotEmpty()) Visits.send(context, rows)
     }
 
     // the senses: only those the toy asks for (the chrome's `senses`), for the battery

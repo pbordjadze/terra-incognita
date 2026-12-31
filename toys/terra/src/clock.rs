@@ -12,3 +12,11 @@ pub fn this_month() -> u32 {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     (m - 1) as u32
 }
+
+/// The land pictures Terra's Earth reads as it starts today (`toy_kit::wall_clock`): the two months its date
+/// blends (`Globe::new`). The web fetches these with the globe before Terra starts, and the other months after.
+pub fn first_land() -> [String; 2] {
+    let month = this_month();
+    let (a, b, _) = toy_kit::Clock::still(month as f64 * 30.44 + 15.0).months();
+    [a, b].map(|m| format!("land-{:02}.jpg", m + 1))
+}
