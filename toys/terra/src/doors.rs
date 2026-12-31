@@ -85,10 +85,13 @@ pub struct Life {
     away: Vec<String>,
     /// The museum's wing shown, and each light's place in every wing (`Kind::ALL`'s order) and now.
     pub halls: crate::halls::Halls,
-    pub wings: Vec<[[f64; 2]; 4]>,
+    pub wings: Vec<[[f64; 2]; crate::halls::WINGS]>,
     now: Vec<[f64; 2]>,
+    /// Whether each light has a place in every wing (only games have one in Games), and how far it shows now.
+    present: Vec<[bool; crate::halls::WINGS]>,
+    seen: Vec<f64>,
     /// Each light's card's words in every wing (`halls::words`).
-    words: Vec<[[&'static str; 3]; 4]>,
+    words: Vec<[[&'static str; 3]; crate::halls::WINGS]>,
     /// Who each toy is for (`play.rs`): its light shows it.
     pub company: Vec<play::Company>,
     /// The day's bright dozen (`dozen.rs`).
@@ -119,26 +122,32 @@ fn smooth(a: f64, b: f64, x: f64) -> f64 {
 }
 
 /// Each light's place and card words in every wing of the museum (`Kind::ALL`'s order), from its toy's labels.
-type Wings = (Vec<[[f64; 2]; 4]>, Vec<[[&'static str; 3]; 4]>);
+/// And whether it has a light there at all (`halls::present`).
+type Wings = (
+    Vec<[[f64; 2]; crate::halls::WINGS]>,
+    Vec<[[&'static str; 3]; crate::halls::WINGS]>,
+    Vec<[bool; crate::halls::WINGS]>,
+);
 fn in_every_wing(doors: &[Door]) -> Wings {
-    doors
-        .iter()
-        .map(|d| {
-            let m = (d.museum)();
-            let all = toy_kit::info::Kind::ALL;
-            (
-                all.map(|k| crate::halls::spot(d, &m, k)),
-                all.map(|k| crate::halls::words(d, &m, k)),
-            )
-        })
-        .unzip()
+    let mut wings = Wings::default();
+    for d in doors {
+        let m = (d.museum)();
+        let together = play::company(d.id).together();
+        let all = toy_kit::info::Kind::ALL;
+        wings.0.push(all.map(|k| crate::halls::spot(d, &m, k)));
+        wings.1.push(all.map(|k| crate::halls::words(d, &m, k)));
+        wings
+            .2
+            .push(all.map(|k| crate::halls::present(&m, k, together)));
+    }
+    wings
 }
 
 impl Life {
     pub fn new() -> Life {
         let doors = doors();
         let n = doors.len();
-        let (wings, words) = in_every_wing(&doors);
+        let (wings, words, present) = in_every_wing(&doors);
         let mut life = Life {
             company: doors.iter().map(|d| play::company(d.id)).collect(),
             dozen: None,
@@ -148,6 +157,8 @@ impl Life {
             ringed: vec![false; n],
             fan: None,
             words,
+            present,
+            seen: vec![1.0; n],
             now: doors.iter().map(|d| d.at).collect(),
             halls: Default::default(),
             wings,
@@ -174,7 +185,8 @@ impl Life {
         self.kept.clear();
         self.fan = None;
         self.company = self.doors.iter().map(|d| play::company(d.id)).collect();
-        (self.wings, self.words) = in_every_wing(&self.doors);
+        (self.wings, self.words, self.present) = in_every_wing(&self.doors);
+        self.seen = vec![1.0; n];
         self.now = self.doors.iter().map(|d| d.at).collect();
         self.pick_dozen();
     }
@@ -186,6 +198,7 @@ impl Life {
         let n = self.doors.len();
         for (i, w) in self.wings.iter().enumerate() {
             self.now[i] = self.halls.now(t, i, n, w);
+            self.seen[i] = self.halls.seen(t, i, n, &self.present[i]);
         }
         for (i, g) in self.glint_at.iter_mut().enumerate() {
             if t > *g + 1.4 {
@@ -221,18 +234,28 @@ impl Life {
         }
     }
 
+    /// Whether any light has a place in wing `kind`.
+    pub fn lit_in(&self, kind: toy_kit::info::Kind) -> bool {
+        let w = crate::halls::wing(kind);
+        self.present.iter().any(|p| p[w])
+    }
+
+    /// Whether light `i` has a place in the wing shown (in Games, only a game's).
+    pub fn here_now(&self, i: usize) -> bool {
+        self.present[i][crate::halls::wing(self.halls.kind)]
+    }
+
     /// Light `i`'s card's words in the wing shown (its name, place and line in Place).
     pub fn words(&self, i: usize) -> [&'static str; 3] {
-        let w = toy_kit::info::Kind::ALL
-            .iter()
-            .position(|&k| k == self.halls.kind);
-        self.words[i][w.unwrap_or(3)]
+        self.words[i][crate::halls::wing(self.halls.kind)]
     }
 
     /// Where light `i` is on screen (points) and how far it faces the reader.
     pub fn spot(&self, globe: &Globe, i: usize) -> ([f64; 2], f64) {
         let d = self.at(i);
-        globe.project(LonLat::new(d[0], d[1]))
+        let (p, f) = globe.project(LonLat::new(d[0], d[1]));
+        // a light with no place in the wing shown (a toy that is no game, in Games) fades out and can't be touched
+        (p, f * self.seen[i])
     }
 
     /// The light's size, points: grows a little as the reader comes closer, and with the screen (the reading

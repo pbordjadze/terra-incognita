@@ -19,7 +19,7 @@ struct Chrome: Decodable, Equatable {
     struct Credit: Decodable, Equatable {
         let name: String; let maker: String; let place: String; let year: Int; let credit: String
     }
-    /// A museum label (toy-kit info.rs `Exhibit`): "look", "sound" or "real"; the work, who/where/when, how it
+    /// A museum label (toy-kit info.rs `Exhibit`): "look", "sound", "real" or "game"; the work, who/where/when, how it
     /// was made, and where to see the original (opened in Safari, outside the app).
     struct Exhibit: Decodable, Equatable {
         struct Link: Decodable, Equatable { let label: String; let url: String }

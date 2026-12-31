@@ -11,7 +11,7 @@ final class ToySheet: UINavigationController, UIAdaptivePresentationControllerDe
     weak var toy: ToyView?
     static let fit = UISheetPresentationController.Detent.Identifier("fit")
     /// Each museum wing's sign on its door.
-    static let sign = ["look": "film", "sound": "music.note", "real": "atom", "place": "mappin.and.ellipse"]
+    static let sign = ["look": "film", "sound": "music.note", "real": "atom", "game": "checkerboard.rectangle", "place": "mappin.and.ellipse"]
 
     init(toy: ToyView) {
         self.toy = toy

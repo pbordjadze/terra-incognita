@@ -9,7 +9,8 @@ label (`Exhibit::sound(`) is asked of every toy whose sound follows a period voi
 tools/toys/voices_check.py is present, a toy off its REVOICING list needs one too. Every look, sound and real label
 says where on the Earth its work comes from, for that wing's globe in Terra (toys/terra/src/halls): `.at(lon, lat)`
 (where the film was made, the instrument or machine came from, the study was done) or `.here()` (the label names
-nowhere else: the toy's own place). Run by ci/lint.sh.
+nowhere else: the toy's own place). A traditional game's label (`Exhibit::game(`, its light in the Games wing)
+needs `.at(lon, lat)` where the game began and a `.see(` link. Run by ci/lint.sh.
 
     python3 tools/toys/museum_check.py
 """
@@ -42,6 +43,26 @@ def labels(source: str, kind: str) -> list[str]:
     return re.findall(rf'Exhibit::{kind}\((.*?)(?=Exhibit::|\n\s*\]|\n    \}})', source, re.DOTALL)
 
 
+def title_of(found: str) -> str:
+    """The label's title, quoted, for a message ('' if it can't be read)."""
+    title = re.match(r'\s*"((?:[^"\\]|\\.)*)"', found)
+    return f' "{title.group(1)}"' if title else ''
+
+
+def places_said(name: str, source: str) -> list[str]:
+    """Where each label says its work comes from, for its wing's globe in Terra (toys/terra/src/halls)."""
+    out = []
+    for kind in ('look', 'sound', 'real'):
+        for found in labels(source, kind):
+            if not re.search(r'\.at\(|\.here\(\)', found):
+                out.append(f'{name}: its `Exhibit::{kind}(` label{title_of(found)} says nowhere: add `.at(lon, lat)` where it comes from, or `.here()`')
+    # a game's label is the light in the Games wing: it names where the game began, never the toy's own place
+    for found in labels(source, 'game'):
+        if not re.search(r'\.at\(', found) or not re.search(r'\.see\(', found):
+            out.append(f'{name}: its `Exhibit::game(` label{title_of(found)} needs `.at(lon, lat)` where the game began and a `.see(` link')
+    return out
+
+
 def problems() -> list[str]:
     places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
     opened = re.findall(r'rooms::open::<(\w+)::\w+>', places)
@@ -71,12 +92,7 @@ def problems() -> list[str]:
                 out.append(f'{name}: its `Exhibit::{kind}(` label has no `.see(` link to the original')
         if unvoiced is not None and name not in unvoiced and not labels(source, 'sound'):
             out.append(f'{name}: revoiced, but no `Exhibit::sound(` label for its voice')
-        for kind in ('look', 'sound', 'real'):
-            for found in labels(source, kind):
-                if not re.search(r'\.at\(|\.here\(\)', found):
-                    title = re.match(r'\s*"((?:[^"\\]|\\.)*)"', found)
-                    what = f' "{title.group(1)}"' if title else ''
-                    out.append(f'{name}: its `Exhibit::{kind}(` label{what} says nowhere: add `.at(lon, lat)` where it comes from, or `.here()`')
+        out += places_said(name, source)
         for url in SEE.findall(source):
             if not url.startswith('https://'):
                 out.append(f'{name}: a museum link is not https: {url}')

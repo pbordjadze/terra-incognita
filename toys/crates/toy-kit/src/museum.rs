@@ -42,18 +42,21 @@ pub enum Kind {
     Look,
     Sound,
     Real,
+    /// The game a toy plays, where it began (chess's chaturanga in India): only traditional games have one.
+    Game,
     Place,
 }
 
 impl Kind {
     /// The museum's wings, in the order the sheet shows them.
-    pub const ALL: [Kind; 4] = [Kind::Look, Kind::Sound, Kind::Real, Kind::Place];
-    /// The wing's name on its door ("Animation", "Sound", "Science", "Place").
+    pub const ALL: [Kind; 5] = [Kind::Look, Kind::Sound, Kind::Real, Kind::Game, Kind::Place];
+    /// The wing's name on its door ("Animation", "Sound", "Science", "Games", "Place").
     pub fn wing(self) -> &'static str {
         match self {
             Kind::Look => "Animation",
             Kind::Sound => "Sound",
             Kind::Real => "Science",
+            Kind::Game => "Games",
             Kind::Place => "Place",
         }
     }
@@ -94,6 +97,11 @@ impl Exhibit {
     /// The real phenomenon and the science or data behind the toy.
     pub fn real(title: &'static str, by: &'static str, how: &'static str) -> Exhibit {
         Exhibit::new(Kind::Real, title, by, how)
+    }
+    /// The traditional game the toy plays: its name where it began, where and when ("Gupta India, about
+    /// 600"), and how it reached us. Give it `.at` where it was first played; a game made up for the toy has none.
+    pub fn game(title: &'static str, by: &'static str, how: &'static str) -> Exhibit {
+        Exhibit::new(Kind::Game, title, by, how)
     }
     /// Where the real thing is, and when to go and see it for oneself.
     pub fn place(title: &'static str, by: &'static str, how: &'static str) -> Exhibit {
