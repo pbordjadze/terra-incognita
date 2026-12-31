@@ -175,6 +175,12 @@ impl Chant {
         VOICES[self.voice(seat)][n.rem_euclid(PULSES) as usize]
     }
 
+    /// The first pulse of a cycle `seat` calls on: where the touch that starts a passage from that seat
+    /// lands, so it is that seat's first call.
+    pub fn first_call(&self, seat: usize) -> i64 {
+        (0..PULSES).find(|&n| self.calls_on(seat, n)).unwrap_or(0)
+    }
+
     /// The pulse rate `into` seconds into a passage.
     pub fn rate(into: f64) -> f64 {
         let u = (into / crate::game::PASSAGE).clamp(0.0, 1.0);

@@ -98,14 +98,27 @@ impl Game {
         }
     }
 
-    /// The screen changed: the seats laid out again (one more or fewer if it is now a tablet's or a phone's).
-    pub fn resize(&mut self, size_pt: [f64; 2]) {
+    /// The screen changed at `t`: the seats laid out again (one more or fewer if it is now a tablet's or a
+    /// phone's). A seat more joins the night; a seat fewer starts a new night, so no seat left off the screen
+    /// keeps a score.
+    pub fn resize(&mut self, size_pt: [f64; 2], t: f64) {
         let n = seats_for(size_pt);
         self.seats.resize(size_pt);
         if n != self.seats.len() {
             self.seats.set_count(n);
             while self.m.players() < n && self.m.join().is_some() {}
         }
+        if self.m.players() > n {
+            self.m = Match::new(rules(n));
+            self.m.touch(t);
+            self.won_at = None;
+            self.new_night();
+        }
+    }
+
+    /// A new night: only the bottom's row until someone plays.
+    fn new_night(&mut self) {
+        self.sat = [true, false, false, false, false, false];
     }
 
     /// The seats that reach both sides of the pinya: across the whole screen's width.
@@ -124,8 +137,13 @@ impl Game {
         }
     }
 
+    /// A touch: once a won night has stood its pause, it starts the next.
     pub fn touch(&mut self, t: f64) {
+        let won = matches!(self.m.stage(), Stage::Won { .. });
         self.m.touch(t);
+        if won && !matches!(self.m.stage(), Stage::Won { .. }) {
+            self.new_night();
+        }
     }
 
     pub fn update(&mut self, t: f64) {
@@ -135,7 +153,7 @@ impl Game {
             if for_s >= WON {
                 self.m.restart();
                 self.m.touch(t);
-                self.sat = [true, false, false, false, false, false];
+                self.new_night();
             }
         }
     }
@@ -220,5 +238,42 @@ mod tests {
         g.update(t + WON + 0.1);
         assert!(g.playing());
         assert_eq!(g.m.scores(), &[0, 0, 0]);
+    }
+
+    #[test]
+    fn a_touch_that_starts_the_next_night_clears_its_seats() {
+        let mut g = Game::new([400.0, 800.0]);
+        g.m.touch(0.0);
+        let mut t = 0.0;
+        for _ in 0..FIRST_TO {
+            t += 20.0;
+            g.update(t);
+            g.sat(2);
+            g.point(Outcome::Descarregat(7), Some(2), t);
+        }
+        assert_eq!(g.winner(), Some(2));
+        // the winner stands its pause, then a touch (before the night restarts by itself)
+        let at = t + 3.0;
+        assert!(at < t + WON);
+        g.touch(at);
+        assert!(g.playing());
+        assert_eq!(g.sat, [true, false, false, false, false, false]);
+    }
+
+    #[test]
+    fn a_seat_fewer_starts_a_new_night() {
+        let mut g = Game::new([800.0, 1000.0]);
+        g.m.touch(0.0);
+        assert_eq!(g.m.players(), 4);
+        g.sat(3);
+        g.point(Outcome::Descarregat(7), Some(3), 1.0);
+        g.resize([400.0, 800.0], 2.0);
+        assert_eq!(g.seats.len(), 3);
+        assert_eq!(g.m.players(), 3);
+        assert_eq!(g.m.scores(), &[0, 0, 0]);
+        assert!(g.playing());
+        assert!(!g.sat[3]);
+        g.resize([800.0, 1000.0], 3.0);
+        assert_eq!(g.m.players(), 4, "a seat more joins");
     }
 }

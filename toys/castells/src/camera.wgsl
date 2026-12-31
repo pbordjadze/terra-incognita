@@ -193,7 +193,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let ir = u.p1.z;
   if (ir > 0.5) {
     let d = length(px - vec2<f32>(u.center.x, u.p1.w));
-    lum = lum * smoothstep(ir, ir * 0.82, d);
+    lum = lum * (1.0 - smoothstep(ir * 0.82, ir, d));
   }
   // the tint bath: the dye takes in the clear parts of the print, so the lights go amber, the blacks stay;
   // where a stencil's dye was brushed on, it takes the bath's place

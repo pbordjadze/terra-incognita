@@ -238,6 +238,9 @@ impl Kecak {
             if std::env::var_os("KECAK_LOG").is_some() {
                 eprintln!("kecak {ev:?} at {:.3}", self.t);
             }
+            if new_match(&ev) {
+                self.sat = [false; SEATS];
+            }
             match ev {
                 Event::Go => {
                     self.chant.restart();
@@ -411,9 +414,9 @@ impl Toy for Kecak {
         let was = self.game.playing();
         self.game.touch(t);
         if !was && self.game.playing() {
-            // a new passage, from this touch: its first pulse is the touch itself, between two frames
+            // a new passage, from this touch: the touch, between two frames, is this seat's first call
             self.events(ctx);
-            self.chant.pos = -(t - self.t) * chant::RATE[0];
+            self.chant.pos = opening(&self.chant, seat, t - self.t);
         }
         if self.game.playing() {
             let rate = Chant::rate(self.seconds_in());
@@ -521,20 +524,29 @@ impl Toy for Kecak {
         Some(self.sound.synth())
     }
 
+    // the fire and the seats sat at (an older save has only the fire), then the match
     fn save(&self) -> Option<String> {
-        Some(format!("{}\n{}", self.chant.fire, self.game.save()))
+        Some(format!(
+            "{} {}\n{}",
+            self.chant.fire,
+            save_sat(&self.sat),
+            self.game.save()
+        ))
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
         let mut lines = saved.splitn(2, '\n');
-        if let Some(f) = lines.next().and_then(|s| s.trim().parse::<f64>().ok()) {
+        let mut first = lines.next().unwrap_or("").split_whitespace();
+        if let Some(f) = first.next().and_then(|s| s.parse::<f64>().ok()) {
             if f.is_finite() {
                 self.chant.fire = f.clamp(0.0, chant::CHORUS_FIRE + 0.1);
             }
         }
+        let sat = first.next().map(restored_sat);
         if let Some(m) = lines.next().and_then(Match::restored) {
             if m.rules().players == SEATS {
                 self.game = m;
+                self.sat = sat.unwrap_or_default();
             }
         }
     }
@@ -577,6 +589,30 @@ impl Toy for Kecak {
             *o = on;
         }
     }
+}
+
+/// Where the pulse stands as a touch `ahead` s past the last step starts a passage from `seat`: so the
+/// touch lands on that seat's first call (on the beat for polos and sanglot, just after it for sangsih).
+fn opening(chant: &Chant, seat: usize, ahead: f64) -> f64 {
+    chant.first_call(seat) as f64 - ahead * chant::RATE[0]
+}
+
+/// Whether the match's event `ev` begins a new match (its first passage): every seat's strip back to pencil.
+fn new_match(ev: &Event) -> bool {
+    matches!(ev, Event::Started(1))
+}
+
+/// The seats sat at, saved: a 1 or 0 a seat.
+fn save_sat(sat: &[bool; SEATS]) -> String {
+    sat.iter().map(|&s| if s { '1' } else { '0' }).collect()
+}
+
+fn restored_sat(s: &str) -> [bool; SEATS] {
+    let mut sat = [false; SEATS];
+    for (o, c) in sat.iter_mut().zip(s.chars()) {
+        *o = c == '1';
+    }
+    sat
 }
 
 const DEMO: &str = "The kecak at Uluwatu. Tap as the ring lands on your circles.";
@@ -663,3 +699,55 @@ pub fn museum() -> Vec<info::Exhibit> {
 }
 
 toy_kit::ios_shell!(Kecak);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_passage_started_from_any_seat_opens_with_a_true_call() {
+        for seat in 0..SEATS {
+            let mut c = Chant::new();
+            c.restart();
+            c.calls.clear();
+            let ahead = 0.03;
+            c.pos = opening(&c, seat, ahead);
+            let fire = c.fire;
+            c.tap(seat, ahead, chant::RATE[0]);
+            assert!(
+                c.calls.iter().all(|k| !matches!(k, Call::Clash { .. })),
+                "seat {seat}: {:?}",
+                c.calls
+            );
+            assert!(c.fire > fire, "seat {seat}");
+        }
+    }
+
+    #[test]
+    fn a_touch_that_starts_the_next_match_clears_the_seats() {
+        let r = game::rules();
+        let mut m = Match::new(r);
+        m.touch(0.0);
+        let mut t = 0.0;
+        for _ in 0..game::HELD {
+            m.point(Outcome::Table { held: true });
+            t += r.point_pause + 1.0;
+            m.update(t);
+        }
+        assert!(matches!(m.stage(), Stage::Won { .. }));
+        let _ = m.take_events();
+        m.touch(t + r.won_pause + 0.1);
+        assert!(m.playing());
+        assert!(
+            m.take_events().iter().any(new_match),
+            "a touch's new match clears the seats"
+        );
+    }
+
+    #[test]
+    fn the_seats_sat_at_come_back_and_an_old_save_has_none() {
+        let sat = [true, false, true, false, false, true];
+        assert_eq!(restored_sat(&save_sat(&sat)), sat);
+        assert_eq!(restored_sat(""), [false; SEATS]);
+    }
+}

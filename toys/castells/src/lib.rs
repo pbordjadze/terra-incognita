@@ -397,7 +397,7 @@ impl Toy for Castells {
             exposure: 0,
             t: 0.0,
             size,
-            ppp: ctx.ppp,
+            ppp: ctx.ppp.max(0.1),
             still: ctx.reduce_motion,
             zoom: 0.0,
             scored: false,
@@ -410,14 +410,14 @@ impl Toy for Castells {
 
     fn resize(&mut self, ctx: &mut Ctx) {
         self.size = [ctx.width.max(1), ctx.height.max(1)];
-        self.ppp = ctx.ppp;
+        self.ppp = ctx.ppp.max(0.1);
         self.sheet = Layer::new(&ctx.gpu, sheet_size(self.size));
         self.camera = Backdrop::textured(&ctx.gpu, "castells camera", CAMERA, &self.sheet.view);
         self.drawn = None;
         self.zoom = 0.0;
         self.iris = [0.0, 0.0];
         let pt = self.size_pt();
-        self.game.resize(pt);
+        self.game.resize(pt, self.t);
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
@@ -433,7 +433,8 @@ impl Toy for Castells {
         match e.phase {
             Phase::Down => {
                 self.touched = true;
-                // after a fall, a touch starts the next run at once
+                // a touch starts the next night once a won night has stood its pause (a tower's result
+                // stands its own pause whatever the touch)
                 self.game.touch(e.t);
                 self.game.sat(seat);
                 self.tower.down(e.id, x, seat);
