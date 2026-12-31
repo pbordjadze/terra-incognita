@@ -23,7 +23,7 @@ pub mod sound;
 pub mod tape;
 
 use chant::{Call, Chant, Keeper};
-use game::{Event, Match, Outcome, Ring, Seats, Stage, END, MEN, PASSAGE, SEATS};
+use game::{Event, Match, Outcome, Ring, Seats, Stage, END, MEN, PASSAGE, SEATS, WON_END};
 use hand::Hand;
 use std::f64::consts::TAU;
 use toy_kit::backdrop::{Backdrop, BackdropParams};
@@ -87,6 +87,26 @@ impl Kecak {
         ]
     }
 
+    /// Whether the match was held: all three lamps lit.
+    fn won(&self) -> bool {
+        matches!(
+            self.game.stage(),
+            Stage::Won {
+                outcome: Outcome::Table { held: true },
+                ..
+            }
+        )
+    }
+
+    /// How long the end of this passage holds every arm up before the cut-off: longer for the match.
+    fn end_len(&self) -> f64 {
+        if self.won() {
+            WON_END
+        } else {
+            END
+        }
+    }
+
     /// The end of a passage, drawn: everyone's arms (0..1) and lying back (0..1).
     fn ends(&self) -> (f64, f64) {
         let Some((at, _)) = self.ended else {
@@ -95,21 +115,27 @@ impl Kecak {
         };
         let k = self.t - at;
         let up = ease(k / 0.35);
-        let back = ease((k - END) / 0.5);
+        let back = ease((k - self.end_len()) / 0.5);
         (up * (1.0 - back), back)
     }
 
     /// The fire as drawn: at the end of a held passage it flares past the top, and it sinks while the
-    /// circle lies back.
+    /// circle lies back. The match's flare is the greatest of all, far past any call's, and it burns on
+    /// high while the circle lies by its three lamps.
     fn shown_fire(&self) -> f64 {
         match self.ended {
             Some((at, held)) => {
                 let k = self.t - at;
-                let base = if held { 1.12 } else { self.chant.fire };
-                if k < END {
+                let end = self.end_len();
+                let (base, rest) = match (held, self.won()) {
+                    (true, true) => (1.12 + 0.68 * ease(k / 0.8), 0.55),
+                    (true, false) => (1.12, 0.35),
+                    _ => (self.chant.fire, 0.35),
+                };
+                if k < end {
                     base
                 } else {
-                    base * (0.35 + 0.65 * (-(k - END) * 1.5).exp())
+                    base * (rest + (1.0 - rest) * (-(k - end) * 1.5).exp())
                 }
             }
             None => self.chant.fire,
@@ -127,13 +153,11 @@ impl Kecak {
             back,
             held: self.game.held().0,
             fresh: self.fresh,
-            won: matches!(
-                self.game.stage(),
-                Stage::Won {
-                    outcome: Outcome::Table { held: true },
-                    ..
-                }
-            ),
+            won: self.won(),
+            glory: match (self.won(), self.ended) {
+                (true, Some((at, _))) => ease((self.t - at) / 0.8),
+                _ => 0.0,
+            },
             picture: self.picture,
             ..Default::default()
         };
@@ -252,7 +276,7 @@ impl Kecak {
             return;
         };
         let k = self.t - at;
-        if k < END {
+        if k < self.end_len() {
             let rate = 2.0 * chant::RATE[1];
             let (a, b) = (((k - dt) * rate).floor(), (k * rate).floor());
             if b > a {

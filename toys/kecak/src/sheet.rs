@@ -1,10 +1,10 @@
 //! One drawing on the light box: the night round the stage on the cliff at Uluwatu, the floor, the lamp and
-//! its fire at the centre, the table's passages held as three small lamps round it (one tally for the whole
+//! its fire at the centre, the table's passages held as three oil lamps round it (one tally for the whole
 //! table: the kecak is played together), the circle's two rows of men, and for each seat its strip: coloured
-//! plastic once someone sits there, only pencilled till then, with its own three counts drawn as big rings
-//! and one ring sliding along it on the pulse. A count called true fills and bursts in the player's colour;
-//! a count missed stays hollow, smudged. Each drawing is made whole from the chant as it stands (`State`),
-//! as each sheet was drawn whole over the one before.
+//! plastic once someone sits there, only pencilled till then, with its own three counts drawn as rings of one
+//! size and the pulse's disc, filled in the player's colour, sliding along under them. A count called true
+//! fills and bursts in the player's colour; a count missed stays hollow, smudged. Each drawing is made whole
+//! from the chant as it stands (`State`), as each sheet was drawn whole over the one before.
 
 use crate::game::{Ring, HELD, MEN, SEATS};
 use crate::hand::{Figure, Hand, FLAME, HEART, SEAT};
@@ -56,8 +56,9 @@ pub struct State {
     /// passages held in a row, and how new the last flame is (1 just drawn .. 0)
     pub held: u32,
     pub fresh: f64,
-    /// the match's end held (all three): every flame big
+    /// the match's end held (all three): every lamp blazing, and how far into its triumph (0..1)
     pub won: bool,
+    pub glory: f64,
     pub picture: u64,
 }
 
@@ -333,9 +334,9 @@ fn smudge(h: &mut Hand, p: [f64; 2], r: f64, k: f64) {
     }
 }
 
-/// The counts on a seat's strip: its own three, each a big ring, and one ring sliding along the strip on
-/// the pulse. A count called true fills and bursts in the player's colour; one missed stays hollow, smudged;
-/// a tap off its counts smudges where the pulse was.
+/// The counts on a seat's strip: its own three, each a ring of one size, and under them the pulse's disc
+/// sliding along the strip. A count called true fills and bursts in the player's colour; one missed stays
+/// hollow, smudged; a tap off its counts smudges where the pulse was.
 fn counts(h: &mut Hand, ring: &Ring, s: &State, i: usize, size: f64) {
     let part = &s.parts[i];
     let mid = ring.along(i, 0.5);
@@ -348,6 +349,7 @@ fn counts(h: &mut Hand, ring: &Ring, s: &State, i: usize, size: f64) {
         let a = ring.man(i, k);
         ring.at(a, ring.row(a))
     };
+    pulse(h, ring, s, i, big);
     for k in 0..MEN {
         let p = at(k);
         let clash = part.clashes[k];
@@ -383,7 +385,12 @@ fn counts(h: &mut Hand, ring: &Ring, s: &State, i: usize, size: f64) {
             }
         }
     }
-    // the pulse: a ring sliding from count to count, along every strip at once
+}
+
+/// The pulse on seat `i`'s strip: a disc filled in the player's colour (in pencil till someone sits there),
+/// sliding from count to count under the three circles, so it plainly lands on them.
+fn pulse(h: &mut Hand, ring: &Ring, s: &State, i: usize, big: f64) {
+    // a disc sliding from count to count, along every strip at once
     let x = s.pos.rem_euclid(MEN as f64);
     let k = x.floor() as usize % MEN;
     let f = x - x.floor();
@@ -394,7 +401,7 @@ fn counts(h: &mut Hand, ring: &Ring, s: &State, i: usize, size: f64) {
         (((k + 1) % MEN) as f64 + 0.5) / MEN as f64,
     );
     let u = if k + 1 == MEN {
-        // the last count to the first: the ring jumps back to its player's left
+        // the last count to the first: the disc jumps back to its player's left
         if f < 0.5 {
             u0
         } else {
@@ -405,10 +412,15 @@ fn counts(h: &mut Hand, ring: &Ring, s: &State, i: usize, size: f64) {
     };
     let a = ring.along(i, u);
     let p = ring.at(a, ring.row(a));
-    if part.sat {
-        h.ring(p, [big * 1.6, big * 1.6], 1.4, 0.95, 0);
+    let r = big * 1.6;
+    if s.parts[i].sat {
+        let tint = SEAT[i];
+        let deep = [tint[0] * 0.5, tint[1] * 0.5, tint[2] * 0.5];
+        h.paper(p, p, r, deep, 1.0);
+        h.ring(p, [r, r], 1.8, 0.95, 0);
     } else {
-        draw_ring_pencil(h, p, big * 1.6);
+        h.tone(p, p, r, 0.16);
+        draw_ring_pencil(h, p, r);
     }
 }
 
@@ -425,31 +437,89 @@ fn draw_ring_pencil(h: &mut Hand, c: [f64; 2], r: f64) {
     }
 }
 
-/// The table's passages held: three small lamps round the fire, one tally for everyone. A lamp lit when a
-/// passage is held, the newest big for a moment; still to light, only pencilled; all three big at the match.
-fn lamps(h: &mut Hand, ring: &Ring, s: &State) {
+/// A lamp's size (points): its dish, and its flame unlit.
+fn lamp_unit(ring: &Ring) -> f64 {
+    (top(ring) * 0.34).clamp(18.0, 64.0)
+}
+
+/// Lamp `k`'s place, its flame's length (points) and whether it is lit: the newest a moment bigger, all
+/// three huge at the match.
+fn lamp(ring: &Ring, s: &State, k: usize) -> ([f64; 2], f64, bool) {
+    let a = LAMP_AT[k];
     let top = top(ring);
-    let unit = (top * 0.3).clamp(14.0, 56.0);
-    let c = ring.centre;
+    let at = [
+        ring.centre[0] + a.cos() * top * LAMPS,
+        ring.centre[1] + a.sin() * top * LAMPS,
+    ];
+    let lit = (k as u32) < s.held;
+    let newest = lit && k + 1 == s.held as usize;
+    let grow = if s.won {
+        1.25 + 0.95 * s.glory
+    } else if newest {
+        1.25 + 0.6 * s.fresh
+    } else {
+        1.25
+    };
+    (at, lamp_unit(ring) * grow, lit)
+}
+
+/// The warm light each lit lamp throws on the floor, under the men.
+fn lamp_glows(h: &mut Hand, ring: &Ring, s: &State) {
+    for (k, &a) in LAMP_AT.iter().enumerate() {
+        let (at, l, lit) = lamp(ring, s, k);
+        if lit {
+            let mid = [at[0] + a.cos() * l * 0.5, at[1] + a.sin() * l * 0.5];
+            h.glow(mid, l * 1.0, l * 0.6, HEART, 0.35 + 0.25 * s.glory as f32);
+        }
+    }
+}
+
+/// The clay of the lamps' dishes, lit and still to light.
+const CLAY: [f32; 3] = [0.66, 0.4, 0.22];
+const PALE_CLAY: [f32; 3] = [0.52, 0.46, 0.41];
+
+/// The table's passages held: three oil lamps round the fire, one tally for everyone, each a clay dish
+/// with its wick away from the fire. Still to light, a dull grey dish with a dark wick and no flame; lit
+/// when a passage is held, its flame tall and bright with a glow round it, the newest bigger for a moment;
+/// at the match all three blaze, huge.
+fn lamps(h: &mut Hand, ring: &Ring, s: &State) {
+    let unit = lamp_unit(ring);
     for (k, &a) in LAMP_AT.iter().enumerate() {
         let up = [a.cos(), a.sin()];
-        let at = [c[0] + up[0] * top * LAMPS, c[1] + up[1] * top * LAMPS];
-        let lit = (k as u32) < s.held;
-        let newest = lit && k + 1 == s.held as usize;
-        let grow = if s.won {
-            1.35
-        } else if newest {
-            1.0 + 0.7 * s.fresh
-        } else {
-            1.0
+        let side = [-up[1], up[0]];
+        let (at, l, lit) = lamp(ring, s, k);
+        // the dish stays its size; only the flame grows
+        let d = unit * 0.5;
+        let foot = [at[0] - up[0] * d * 0.2, at[1] - up[1] * d * 0.2];
+        let mv = |p: [f64; 2], u: f64, v: f64| {
+            [
+                p[0] + up[0] * u + side[0] * v,
+                p[1] + up[1] * u + side[1] * v,
+            ]
         };
-        let l = unit * grow;
-        // the dish, and its flame standing out from the fire
-        let foot = at;
-        // a tongue of flame: wide at the dish, narrowing to its tip, leaning a little as it burns; still to
-        // light, the same tongue only outlined, uncoloured
+        // the dish: a bowl seen from the side, its rim across, its foot behind; its clay dull and its wick
+        // dark till it is lit
+        let (rim_a, rim_b) = (mv(foot, 0.0, -d), mv(foot, 0.0, d));
+        let (bowl_a, bowl_b) = (
+            mv(foot, -d * 0.45, -d * 0.62),
+            mv(foot, -d * 0.45, d * 0.62),
+        );
+        let wick = mv(foot, d * 0.2, 0.0);
+        let clay = if lit { CLAY } else { PALE_CLAY };
+        h.ink(rim_a, rim_b, d * 0.42 + 1.4, 0.95);
+        h.ink(bowl_a, bowl_b, d * 0.5 + 1.4, 0.95);
+        h.paper(rim_a, rim_b, d * 0.42, clay, 1.0);
+        h.paper(bowl_a, bowl_b, d * 0.5, clay, 1.0);
+        h.ink(
+            mv(foot, -d * 0.95, -d * 0.3),
+            mv(foot, -d * 0.95, d * 0.3),
+            1.6,
+            0.9,
+        );
+        h.ink(mv(foot, -d * 0.05, 0.0), wick, 2.0, 0.95);
+        // a tongue of flame from the wick: wide low, narrowing to its tip, leaning as it burns
         let lean = if lit {
-            0.12 * (s.picture as f64 * 0.3 + k as f64 * 2.1).sin()
+            (0.12 + 0.1 * s.glory) * (s.picture as f64 * 0.3 + k as f64 * 2.1).sin()
         } else {
             0.0
         };
@@ -457,29 +527,26 @@ fn lamps(h: &mut Hand, ring: &Ring, s: &State) {
         let mut pts = [[0.0f64; 2]; 7];
         for (j, q) in pts.iter_mut().enumerate() {
             let u = j as f64 / n as f64;
-            let d = l * 1.15 * u;
-            let side = lean * u * u * l;
-            *q = [
-                foot[0] + up[0] * d - up[1] * side,
-                foot[1] + up[1] * d + up[0] * side,
-            ];
+            *q = mv(wick, l * 1.2 * u, lean * u * u * l);
         }
-        let w = |j: usize| l * 0.3 * (1.0 - j as f64 / n as f64).powf(0.8) + 0.6;
-        let (outline, fill) = if lit {
-            (0.95, FLAME)
-        } else {
-            (0.95, [0.74, 0.71, 0.66])
+        let w = |j: usize| {
+            let u = j as f64 / n as f64;
+            l * 0.36 * (1.0 - u).powf(0.7) * (0.55 + 0.45 * (u * 3.0).min(1.0)) + 0.6
         };
-        for j in 0..n {
-            h.ink(pts[j], pts[j + 1], w(j) + 1.0, outline);
+        if !lit {
+            // waiting to be lit: no flame yet
+            continue;
         }
         for j in 0..n {
-            h.paper(pts[j], pts[j + 1], w(j), fill, 1.0);
+            h.ink(pts[j], pts[j + 1], w(j) + 1.2, 0.95);
         }
-        if lit {
-            h.paper(pts[0], pts[2], l * 0.14, HEART, 1.0);
+        for j in 0..n {
+            h.paper(pts[j], pts[j + 1], w(j), FLAME, 1.0);
         }
-        h.dot(foot, l * 0.1, 0.9);
+        for j in 0..n - 2 {
+            h.paper(pts[j], pts[j + 1], w(j) * 0.55, HEART, 1.0);
+        }
+        h.paper(pts[0], pts[1], w(0) * 0.25, [1.0, 0.98, 0.88], 1.0);
     }
 }
 
@@ -489,6 +556,7 @@ pub fn paint(h: &mut Hand, ring: &Ring, s: &State, size: [f64; 2]) {
     ground(h, ring, size);
     strips(h, ring, s);
     fire(h, ring, s);
+    lamp_glows(h, ring, s);
     h.stray = 0.45;
     for i in 0..SEATS {
         arc_men(h, ring, s, i, man);

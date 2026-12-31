@@ -19,12 +19,15 @@ pub const MEN: usize = 8;
 pub const PASSAGE: f64 = 40.0;
 /// The end of a passage: the whole circle's arms up, then the cut-off (s).
 pub const END: f64 = 2.2;
+/// The end of the match held: the arms stay up longer, the fire at its greatest and every lamp blazing,
+/// before the cut-off (s).
+pub const WON_END: f64 = 3.6;
 /// The men lying back after it (s), before the next passage starts by itself.
 pub const REST: f64 = 2.4;
 /// Passages held in a row for the match.
 pub const HELD: u32 = 3;
 /// How long the match's end stands before the circle sits up and chants on alone (s).
-pub const AFTER: f64 = 7.0;
+pub const AFTER: f64 = 8.5;
 
 /// The match's shape: the whole table together, three held in a row, no count-in (the touch that starts
 /// a passage is its first call).
@@ -35,7 +38,7 @@ pub fn rules() -> Rules {
         first_to: HELD,
         countdown: 0.0,
         point_pause: END + REST,
-        won_pause: END + 1.0,
+        won_pause: WON_END + 1.0,
     }
 }
 

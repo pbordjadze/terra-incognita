@@ -17,10 +17,11 @@ from pathlib import Path
 RATE = (3.6, 4.8)
 PASSAGE = 40.0
 VOICES = [{0, 3, 6}, {1, 4, 7}, {0, 2, 5}]
-# when each passage of the three below begins and when its fire reaches the top (the check's KECAK_LOG=1
-# lines, `Go` and `Point`): they stop tapping there
+# when each passage of the three below begins and a little after its fire reaches the top (the check's
+# KECAK_LOG=1 lines, `Go`, and `Point` plus 0.4 s): they stop tapping there. Stopped right at the top, the last
+# call or two can fall short of it and the passage runs out (round 3's film held nothing so).
 GOS = [1.0, 18.292, 32.042]
-TOPS = [13.667, 27.417, 40.667]
+TOPS = [14.067, 27.817, 41.067]
 PLANS = Path(__file__).resolve().parents[3] / "toys" / "kecak" / "plans"
 
 
@@ -124,18 +125,25 @@ def main() -> None:
             # (newcomers: a little early or late, missing one count in ten)
             three += taps(seat, go, frm, end, random.Random(100 * k + seat), 0.06, miss=0.1)
     three = [e for e in three if e["t"] >= GOS[0]]
+    # (a tap in the moment after the top, as the leader cries, is a hand still moving: it changes nothing,
+    # so the tap check is told)
+    for e in three:
+        if any(top - 0.4 <= e["t"] < top for top in TOPS):
+            e["inert"] = True
     # (copied before the iPad's plan turns the seats into its own points)
     phone = [dict(e) for e in three if e["t"] < TOPS[0]]
     # (half an iPad's size, and filmed only for the third passage's end: the frames are big)
     shots = [{"t": 3.0, "name": "three"}, {"t": GOS[0] + 7.0, "name": "climbing"}, {"t": TOPS[0] - 2.0, "name": "high"},
              {"t": TOPS[0] - 0.4, "name": "top"}, {"t": TOPS[0] + 2.4, "name": "lying"},
-             {"t": GOS[1] + 16.0, "name": "second"}, {"t": TOPS[-1] - 0.2, "name": "match"},
-             {"t": TOPS[-1] + 3.5, "name": "after"}]
+             {"t": GOS[1] + 16.0, "name": "second"}, {"t": TOPS[-1] + 1.2, "name": "match"},
+             {"t": TOPS[-1] + 6.0, "name": "after"}]
     plan("three", "Three people round an iPad on the table, each keeping the arc nearest them on its own counts: "
          "the calls lock together, the fire climbs, and when it reaches the top the leader cries, the whole "
-         "circle's arms go up, the chant stops at once and the men lie back; a small flame is inked on "
-         "every seat's strip. The next passage begins by itself; the third held is the match.",
-         round(TOPS[-1] + 9.0, 1), three, shots, size=(1032, 1376), ppp=1, every=1 / 12,
+         "circle's arms go up, the chant stops at once and the men lie back; one of the three lamps round the "
+         "fire is lit. The next passage begins by itself; the third held is the match: the fire's greatest "
+         "flare and all three lamps blazing, then the men lie back by them. (The film ends before the circle "
+         "sits up again, 8.5 s after the match. A tap just after a top, as the leader cries, changes nothing: inert.)",
+         round(TOPS[-1] + 8.0, 1), three, shots, size=(1032, 1376), ppp=1, every=1 / 12,
          film_from=round(TOPS[-1] - 9.0, 1))
     # the same three round a phone, through the first passage held (the strips at the sides as wide as a thumb)
     plan("phone", "Three people round a phone flat on the table, through the first passage held: the three seats "

@@ -156,6 +156,17 @@ impl<'a> Hand<'a> {
             .disc(pc, pr, ps, [INK[0], INK[1], INK[2], dark.clamp(0.0, 1.0)]);
     }
 
+    /// A soft disc of warm light over what is under it (a lamp's glow on the floor), its edge `soft` points.
+    pub fn glow(&mut self, c: [f64; 2], r: f64, soft: f64, colour: [f32; 3], alpha: f32) {
+        let (pc, pr, ps) = (self.px(c), self.w(r), self.w(soft));
+        self.painter.disc(
+            pc,
+            pr,
+            ps,
+            [colour[0], colour[1], colour[2], alpha.clamp(0.0, 1.0)],
+        );
+    }
+
     /// A fill in paper's own colour over what is under it, so lines under it are hidden: the inside of a
     /// figure drawn over another (on light paper, the paper is what shows).
     pub fn paper(&mut self, a: [f64; 2], b: [f64; 2], w: f64, colour: [f32; 3], alpha: f32) {

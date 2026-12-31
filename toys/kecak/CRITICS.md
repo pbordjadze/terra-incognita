@@ -80,3 +80,41 @@ What changed for round 3:
 Ready for a critic: `r3-*` stills (r3-phone and r3-phone-held on a phone, the rest iPad) and three.mp4 (three
 people, the third passage held and the match, with sound). The round-2 start.mp4 was removed and not remade: the
 shared disk was full.
+
+## Round 3
+
+Verdict (ship: no, but close): still the most beautiful toy of the set; the pencilled empty seats, the loud hits and
+plain misses, the wide side strips and the heavy dashed top landed. Not landed, ranked: (1) the moving ring is a
+hollow black circle like the targets, so there is no ring to follow; make it plainly different (filled, or in the
+player's colour); (2) the ending: the lamps are faint grey teardrops, all three stay grey in r3-match and the film's
+match, and the match ends with the strips vanishing and a small fire, which reads as "it stopped", not "we won";
+make the lamps bigger and brighter, lit in flame as passages are held, reading as the kecak's oil lamps, and at the
+match all three huge with a moment of triumph (the fire's peak outdoing the strike flares) before the circle lies
+back; (3) only the three targets on each strip, all one size. Sound: the film peaked at -1.8 dB; bring it near -4.
+Check whether the match film shows the win at all.
+
+What changed (the final pass):
+- The round-3 film held nothing. Its people stopped tapping at the moment the fire had topped in an earlier build,
+  and with this build's slower fire the last call or two fell just short: every passage ran out and the match was
+  lost, so its lamps stayed grey. They now tap until a little after the top (`tools/toys/kecak/plans.py`: GOS and
+  TOPS from the check's KECAK_LOG=1 lines, the top plus 0.4 s; those last taps are marked inert); the three film
+  holds all three passages and the match (13.7, 27.4 and 40.7 s).
+- (1) The pulse is a disc filled in a deep shade of the player's colour with an ink rim, under the three circles,
+  so it is seen landing on them (a grey pencilled disc on a seat nobody has sat at).
+- (3) The strip carries only its three circles, one size; the pulse is the only other mark, and it is filled.
+- (2) The lamps are oil lamps: a clay dish with its wick, half as big again. Still to light, a dull grey dish and no
+  flame; held, the dish is coloured and a tall flame burns from the wick, white at its root, with a warm glow round
+  it on the floor (under the men), the newest bigger for a moment. At the match the end is longer (3.6 s of arms up,
+  was 2.2): the fire flares to its greatest, far past the top and past any call's flare, all three lamps grow huge,
+  then the cut-off, and the men lie back by the three blazing lamps while the fire burns on high. The circle sits up
+  8.5 s after the match (was 7), and a touch can start another only after 4.6 s. The film ends before it sits up.
+- Sound: the soft limit's ceiling is 0.72 (was 0.89): the final three.mp4 peaks at -4.2 dB, encoded.
+- Checks: chaos (seeds 1,2,3 for 30 s; deep seed 11 for 20 s), listen (48 kHz, 44.1 kHz, the rate moved), flashes on
+  every plan, the toy's tests, `bash ci/lint.sh` all pass; the three plan's tap check runs in under 2 minutes.
+
+Evidence (party-toys folder): `final-*` stills (final-phone and final-phone-held on a phone, the rest iPad;
+final-match is 1.6 s into the match's triumph, final-after the men lying back by the lamps) and three.mp4 (iPad, 17
+s with sound: the third passage held and the match). The `r3-*` stills were removed. One thing seen and left: on a
+phone the two side lamps still to light sit among the inner men and are hard to pick out until lit.
+
+Closed after 3 rounds (the cap).

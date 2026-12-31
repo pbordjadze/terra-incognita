@@ -416,9 +416,9 @@ impl Synth for Voice {
             }
             let mid = pung + sing + cry + self.air(n, sr);
             let (a, b) = self.tape.tick(l + mid, r + mid, sr);
-            // (the soft limit's ceiling brought a decibel under full scale: the loudest ends had pressed
-            // against it)
-            let (gain, ceiling) = (3.4, 0.89);
+            // (the soft limit's ceiling under full scale, so a film with its sound, encoded, peaks near -4 dB:
+            // the loudest ends had pressed against it, and an encoder's overshoot adds a decibel or two)
+            let (gain, ceiling) = (3.4, 0.72);
             put(frame, ceiling * soft(a * gain), ceiling * soft(b * gain));
         }
     }
