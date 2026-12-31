@@ -180,18 +180,27 @@ impl Terra {
     fn growth(&self) -> (f64, f64) {
         let g = match self.state {
             State::Atlas => 0.0,
-            State::Opening { t0 } => ((self.t - t0) / self.grow_time()).clamp(0.0, 1.0),
+            // (each way quick at its start: the motion answers the touch that began it)
+            State::Opening { t0 } => card::ease_out((self.t - t0) / self.grow_time(true)),
             State::Inside => 1.0,
-            State::Closing { t0 } => 1.0 - ((self.t - t0) / self.grow_time()).clamp(0.0, 1.0),
+            State::Closing { t0 } => 1.0 - card::ease_out((self.t - t0) / self.grow_time(false)),
         };
         (g, rise(self.card, self.t, self.reduce_motion))
     }
 
-    fn grow_time(&self) -> f64 {
-        if self.reduce_motion {
-            0.2
-        } else {
-            card::GROW
+    /// The card is up and still on the Earth (risen, not going away).
+    pub(crate) fn card_at_rest(&self, t: f64) -> bool {
+        matches!(self.state, State::Atlas)
+            && self.card.is_some_and(|c| c.gone.is_none())
+            && rise(self.card, t, self.reduce_motion) >= 1.0
+    }
+
+    /// Seconds to grow into the toy (`opening`) or shrink out of it.
+    fn grow_time(&self, opening: bool) -> f64 {
+        match (self.reduce_motion, opening) {
+            (true, _) => 0.2,
+            (false, true) => card::GROW,
+            (false, false) => card::SHRINK,
         }
     }
 
@@ -368,6 +377,13 @@ impl Toy for Terra {
                     self.leave(ctx, e.t);
                 }
             }
+            // a touch while the toy shrinks away is the Earth's at once: the shrink isn't waited for
+            State::Closing { .. } if matches!(e.phase, Phase::Down) => {
+                self.state = State::Atlas;
+                self.tally.closed(toy_kit::wall_clock());
+                self.last_touch = e.t;
+                self.atlas_pointer(ctx, e);
+            }
             State::Opening { .. } | State::Closing { .. } => self.last_touch = e.t,
         }
     }
@@ -401,7 +417,7 @@ impl Toy for Terra {
         match self.state {
             State::Atlas => self.atlas_step(ctx, t, dt),
             State::Opening { t0 } => {
-                if t - t0 >= self.grow_time() {
+                if t - t0 >= self.grow_time(true) {
                     self.settle_inside(ctx);
                 }
             }
@@ -413,8 +429,9 @@ impl Toy for Terra {
                 self.tally.step(clock);
             }
             State::Closing { t0 } => {
-                if t - t0 >= self.grow_time() {
+                if t - t0 >= self.grow_time(false) {
                     self.state = State::Atlas;
+                    self.tally.closed(toy_kit::wall_clock());
                     self.last_touch = t;
                 }
             }
@@ -582,8 +599,10 @@ impl Toy for Terra {
 
     fn press(&mut self, ctx: &mut Ctx, i: usize, t: f64) {
         if self.inside() {
-            if matches!(self.state, State::Inside) {
-                self.leave(ctx, t);
+            match self.state {
+                State::Inside => self.leave(ctx, t),
+                State::Opening { .. } => self.turn_back(t),
+                _ => {}
             }
             return;
         }
@@ -619,7 +638,7 @@ impl Toy for Terra {
 
     fn back(&self, _ctx: &Ctx) -> Option<String> {
         match self.state {
-            State::Inside => Some(BACK.into()),
+            State::Inside | State::Opening { .. } => Some(BACK.into()),
             // a card up on the Earth: back puts it away (Android's back gesture)
             State::Atlas if self.card.is_some_and(|c| c.gone.is_none()) => {
                 Some("Put the card away".into())
@@ -637,8 +656,9 @@ impl Toy for Terra {
     fn go_back(&mut self, ctx: &mut Ctx, t: f64) {
         match self.state {
             State::Inside => self.leave(ctx, t),
+            State::Opening { .. } => self.turn_back(t),
             State::Atlas => self.put_card_away(t),
-            _ => {}
+            State::Closing { .. } => {}
         }
     }
 

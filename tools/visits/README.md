@@ -10,7 +10,7 @@ weighed: which stay, which are mended, which go.
 
 ## What a row holds
 
-- **visits**: as before, plus `left` (back, pinch, away), `wait_ms` (the touch that asked to go in to the toy
+- **visits**: as before, plus `left` (back, pinch, away), `close_ms` (the way back to the Earth answering), `wait_ms` (the touch that asked to go in to the toy
   open), `screen` (small, large), `os`, and toy-kit's `play::Play`: `first_touch_ms`, `touches`, `sheet`,
   `museum`, `show_me`, `demo` (watched, cut), `flips`, `off`, `fps`, `slow` (percent of frames over 50 ms),
   `rounds`, `best`, `players`, `hosted`, `joined`, `failed`. The kit measures all of it at its `Host`

@@ -43,7 +43,7 @@ const KINDS = {
     fields: {
       toy: { re: ID, need: true }, seconds: { ...int(1800), need: true }, returning: { ...BOOL, need: true, as: 'again' },
       feel: one('love', 'meh'), laggy: { ...BOOL, need: true }, left: one('back', 'pinch', 'away'),
-      wait_ms: int(3600000), screen: one('small', 'large'), ...PLAY, ...COMMON,
+      wait_ms: int(3600000), close_ms: int(60000), screen: one('small', 'large'), ...PLAY, ...COMMON,
     },
   },
   card: {

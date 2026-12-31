@@ -112,6 +112,9 @@ pub struct Visit {
     /// Milliseconds from the touch that asked to go in to the toy open (its making, and the card growing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wait_ms: Option<u32>,
+    /// Milliseconds from the way back to the Earth answering again (the toy shrinking into its card).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub close_ms: Option<u32>,
     /// The screen's kind (`play::screen`), and how it was played (`play::Play`): the host fills both in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub screen: Option<String>,
@@ -683,6 +686,7 @@ mod tests {
                 },
                 left: Some(crate::play::Left::Away),
                 wait_ms: None,
+                close_ms: None,
                 screen: Some("small".into()),
                 play: crate::play::Play {
                     touches: 7,

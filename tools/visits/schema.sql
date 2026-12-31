@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS visits (
   -- from Dec 28 2026 (migrations/2026-12-28-play.sql; NULL on rows from before): toy-kit's play.rs
   left TEXT,                  -- 'back', 'pinch' or 'away' (the app put away in the toy)
   wait_ms INTEGER,            -- the touch that asked to go in to the toy open
+  close_ms INTEGER,           -- the way back to the Earth answering again (Dec 31 2026, migrations/2026-12-31-close.sql)
   screen TEXT,                -- 'small' (a phone) or 'large'
   os TEXT,                    -- the system's major version (iOS 18, Android API 35; none on the web)
   first_touch_ms INTEGER,     -- the toy open to the first real finger (NULL: never touched)
