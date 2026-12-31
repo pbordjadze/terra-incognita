@@ -21,7 +21,7 @@ const Y_LO: f64 = -1.5;
 const Y_HI: f64 = 3.5;
 /// How far out from the cairn's middle (m) the hill's walkers' stones are left lying: inside a phone's
 /// picture.
-const FOOT: f64 = 1.22;
+const FOOT: f64 = 1.15;
 
 #[derive(Clone, Debug)]
 pub struct Heap {
@@ -357,6 +357,26 @@ mod tests {
                 "{p:?}"
             );
         }
+    }
+
+    #[test]
+    fn what_it_saves_given_back_saves_the_same() {
+        let mut c = built();
+        let sent = EPOCH_2026 + 361.5 * 86_400.0;
+        let at = [0.1, stones::core_top(0.1) + 0.3];
+        c.put(
+            Meta {
+                seed: 4242,
+                day: crate::weather::day_of(sent) as u16,
+                who: Who::Mine,
+            },
+            at,
+            0.3,
+            0.2,
+        );
+        let bytes = c.encode(sent);
+        let (d, _) = Heap::decode(&bytes, sent).unwrap();
+        assert_eq!(d.encode(sent), bytes);
     }
 
     #[test]

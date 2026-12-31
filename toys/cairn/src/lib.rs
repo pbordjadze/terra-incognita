@@ -338,6 +338,7 @@ impl Cairn {
                 spin as f32,
                 if self.on[words::LICHEN] { 1.0 } else { 0.0 },
             ],
+            puff: self.puff(),
             hand: self.hand.as_ref().map_or([0.0; 4], |h| {
                 // (held in front of the cairn, the sun behind the camera: its shadow falls on the stones
                 // behind it a little to the left and below)
@@ -365,10 +366,22 @@ impl Cairn {
         });
         self.order.extend(loose);
         self.drawn.clear();
+        let arriving = self.arriving();
         for &i in &self.order {
             let (b, m) = (&self.heap.world.bodies[i], &self.heap.metas[i]);
+            let mut b = *b;
+            if let Some((k, p)) = arriving.zip(self.passage.as_ref()) {
+                if k == i {
+                    // (the friend's stone, being set down on its bed: not there until it is)
+                    let Some((up, turn)) = p.set(m.seed, b.shape.r) else {
+                        continue;
+                    };
+                    b.p[1] += up;
+                    b.a += turn;
+                }
+            }
             self.drawn
-                .push(drawn(b, m.seed, (today - m.day as f64) / 365.25, 0.0));
+                .push(drawn(&b, m.seed, (today - m.day as f64) / 365.25, 0.0));
         }
         if let Some(h) = &self.hand {
             // (held up in the full light, out of the cairn's shade)
@@ -377,6 +390,51 @@ impl Cairn {
         } else if self.passage.is_none() {
             let b = stones::body(self.next, WAIT, flat_down(self.next));
             self.drawn.push(drawn(&b, self.next, 0.0, 0.0));
+        }
+    }
+}
+
+impl Cairn {
+    /// The friend's stone a link brought, while the link is opening (its index).
+    fn arriving(&self) -> Option<usize> {
+        self.passage.as_ref()?;
+        self.heap
+            .loose()
+            .filter(|&i| self.heap.metas[i].who == Who::Sender)
+            .last()
+    }
+
+    /// The puff of snow knocked off the friend's stone's bed as it comes down on it: where (m), seconds
+    /// since, the stone's reach (m); seconds below 0 when there is none.
+    fn puff(&self) -> [f32; 4] {
+        let at = self
+            .arriving()
+            .zip(self.passage.as_ref().and_then(|p| p.landed()));
+        at.map_or([0.0, 0.0, -1.0, 0.0], |(i, s)| {
+            let b = &self.heap.world.bodies[i];
+            [
+                b.p[0] as f32,
+                (b.p[1] - 0.45 * b.shape.r) as f32,
+                s as f32,
+                b.shape.r as f32,
+            ]
+        })
+    }
+
+    /// The knock of the friend's stone coming down on its bed, once, as it lands.
+    fn set_knock(&mut self, before: Option<f64>) {
+        let Some(i) = self.arriving() else {
+            return;
+        };
+        let now = self.passage.as_ref().and_then(|p| p.landed());
+        if before.is_none() && now.is_some() {
+            let b = &self.heap.world.bodies[i];
+            self.sound.hit(sound::Hit {
+                vel: 1.0,
+                size: b.shape.r as f32,
+                pan: (b.p[0] / 2.0).clamp(-1.0, 1.0) as f32,
+                grate: false,
+            });
         }
     }
 }
@@ -493,9 +551,11 @@ impl Toy for Cairn {
         let mut days = 0.0;
         if let Some(p) = self.passage.as_mut() {
             let before = p.shown();
+            let landed = p.landed();
             p.run(dt, &mut self.heap);
             days = p.shown() - before;
-            if p.done() {
+            self.set_knock(landed);
+            if self.passage.as_ref().is_some_and(Passage::done) {
                 self.passage = None;
             }
         }
@@ -526,9 +586,10 @@ impl Toy for Cairn {
             0.0
         };
         let gale = self.passage.as_ref().and_then(|p| p.gale.map(|g| g.0));
+        let hush = self.passage.as_ref().map_or(1.0, Passage::hush);
         self.sound
             .wind
-            .set((gale.unwrap_or(wind) / 30.0).clamp(0.0, 1.0) as f32);
+            .set((gale.unwrap_or(wind) / 30.0 * hush).clamp(0.0, 1.0) as f32);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {

@@ -7,11 +7,34 @@
 @group(0) @binding(1) var scene: texture_2d<f32>;
 @group(0) @binding(2) var before: texture_2d<f32>;
 
+// the snow lying on a stone's bed knocked off its edges as the stone comes down on it: a breath of fine
+// powder thrown out both ways along the bed and a little up, carried to leeward and thinning, gone in a
+// second (0..1 how much of it is in front of a point). (No grains of it: in the lens's open moment a grain
+// flying leaves a streak, which reads as a scratch on the print.)
+fn puffed(w: vec2<f32>) -> f32 {
+  let s = u.puff.z;
+  let snow = smoothstep(0.0, 0.004, u.weather.x);
+  if (s < 0.0 || s > 1.4 || snow <= 0.0) { return 0.0; }
+  let r = max(u.puff.w, 0.03);
+  // (thrown out fast, the air taking it within a quarter second, then the wind's drift)
+  let out = 1.0 - exp(-s / 0.22);
+  let o = u.puff.xy + vec2<f32>(0.1 * s, 0.035 * out);
+  let d = w - o;
+  let wide = r * (0.9 + 1.1 * out);
+  let tall = 0.02 + 0.05 * out;
+  // (two lobes, one off each end of the bed, joined under it)
+  let x = abs(d.x) / wide;
+  let lobe = smoothstep(1.0, 0.45, length(vec2<f32>(x - 0.75, d.y / tall)));
+  let under = smoothstep(0.8, 0.0, x) * smoothstep(1.0, 0.0, abs(d.y + 0.01) / (0.6 * tall));
+  let grain = smoothstep(0.25, 0.7, fbm(w * 45.0 + vec2<f32>(-s * 2.0, s)));
+  let fade = exp(-s / 0.4) * smoothstep(0.0, 0.03, s);
+  return clamp(max(lobe, 0.6 * under) * (0.45 + 0.55 * grain) * fade * snow * 0.65, 0.0, 1.0);
+}
+
 @fragment fn fs_expose(i: VO) -> @location(0) vec4<f32> {
   let p = vec2<i32>(i.pos.xy);
   var e = textureLoad(scene, p, 0).r;
   let w = world_of(i.pos.xy);
-  let t = u.t.x;
   let drift = u.more.y;
   // cloud on the summit: torn banks of it blowing through, the far land going first
   let fog = u.weather.z;
@@ -49,15 +72,11 @@
       e = mix(e, 1.3, plume * spin * 0.8);
     }
   }
-  // snow driven on the wind: each flake a short streak across the time the lens was open
+  e = mix(e, 1.28, puffed(w));
+  // snow falling: over the seconds the lens was open the flakes leave no mark of their own, only the air
+  // between the camera and the cairn grown paler, alike over the sky, the stones and the snow
   let fall = u.weather.w;
-  if (fall > 0.0) {
-    let lean = u.print.z;
-    let q = vec2<f32>(w.x - w.y * lean, w.y) * vec2<f32>(26.0, 4.0) + vec2<f32>(-t * 60.0 * lean, t * 9.0);
-    let c = cells(q);
-    let flake = smoothstep(0.16, 0.0, c.x) * step(c.y, 0.5 * fall);
-    e = mix(e, 1.35, flake * 0.8);
-  }
+  e = mix(e, 1.12, 0.14 * fall);
   // (and how near it is, in green, gathered the same way: the print's lens focuses by it)
   let old = textureLoad(before, p, 0).rg;
   let k = u.t.w;

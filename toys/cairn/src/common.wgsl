@@ -19,6 +19,8 @@ struct U {
   more: vec4<f32>,
   // the stone in the hand: where its shadow falls on what is behind it (m), its reach (m), held 0..1
   hand: vec4<f32>,
+  // the snow knocked off a stone's bed as it is set down: where (m), seconds since (below 0: none), its reach
+  puff: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> u: U;
 

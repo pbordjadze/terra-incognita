@@ -129,9 +129,9 @@ fn through_paper(uv: vec2<f32>, px: vec2<f32>, seen: vec2<f32>) -> f32 {
   let bleed = max(wide - diffused, 0.0) * smoothstep(0.55, 1.05, wide);
   // halation: the sky's light scattered back through the negative's paper, a faint glow a few millimetres
   // wide where the bright sky meets a dark mass, lifting the edge of the dark and the sky beside it
-  let glow = max(halo - diffused, 0.0) * smoothstep(0.7, 1.1, halo);
+  let glow = max(halo - diffused, 0.0) * smoothstep(0.6, 1.05, halo);
   let edge = smoothstep(0.02, 0.3, max(halo - min(diffused, wide), 0.0) + max(diffused - halo, 0.0));
-  return diffused + 0.45 * bleed + 0.18 * glow + 0.04 * edge * smoothstep(0.6, 1.0, diffused);
+  return diffused + 0.6 * bleed + 0.55 * glow + 0.04 * edge * smoothstep(0.6, 1.0, diffused);
 }
 
 // the salted paper's browns, from its white to its deepest, as measured from the Met's scans (SOURCES.md):
@@ -184,7 +184,7 @@ fn image_edge(mm: vec2<f32>, size: vec2<f32>, seed: f32) -> f32 {
   let fl = cells(mm * 1.25 + seed * 11.0);
   let fleck = smoothstep(0.24, 0.08, fl.x) * step(fl.y, 0.2 + 0.55 * clouds);
   let thread = smoothstep(0.6, 0.7, fibres(mm * 0.8, seed + 1.0));
-  dn += thin * (0.12 * fleck + 0.14 * thread + 0.25 * (fbm(mm * 0.5 + seed * 4.0) - 0.5) + 0.1 * (fibres(mm * 1.3, seed) - 0.5));
+  dn += thin * (0.05 * fleck + 0.07 * thread + 0.25 * (fbm(mm * 0.5 + seed * 4.0) - 0.5) + 0.1 * (fibres(mm * 1.3, seed) - 0.5));
   // where it is dense, its thin spots let light through: clouds of fine dark specks in the sky and snow
   let sp = cells(mm * 1.6 + seed * 7.0);
   let speck = smoothstep(0.22, 0.06, sp.x) * step(sp.y, 0.55 * clouds);

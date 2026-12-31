@@ -9,7 +9,7 @@ use toy_kit::Gpu;
 /// The most stones drawn (the hill's and the loose ones).
 pub const MOST: usize = 192;
 const STONE_FLOATS: usize = 28;
-const UNIFORM_FLOATS: usize = 36;
+const UNIFORM_FLOATS: usize = 40;
 const LIGHT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 const COMMON: &str = include_str!("common.wgsl");
@@ -41,6 +41,9 @@ pub struct Frame {
     pub more: [f32; 4],
     /// the stone in the hand: where its shadow falls (m), its reach (m), held 0..1
     pub hand: [f32; 4],
+    /// the snow knocked off a stone's bed as it is set down: where (m), seconds since (below 0: none), the
+    /// stone's reach (m)
+    pub puff: [f32; 4],
 }
 
 /// A stone as the shader takes it.
@@ -453,6 +456,10 @@ impl Gfx {
             f.hand[1],
             f.hand[2],
             f.hand[3],
+            f.puff[0],
+            f.puff[1],
+            f.puff[2],
+            f.puff[3],
         ];
         gpu.queue
             .write_buffer(&self.uniform, 0, bytemuck::cast_slice(&u));

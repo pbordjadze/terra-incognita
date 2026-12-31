@@ -68,6 +68,49 @@ fn cairn_shadow(X: f32, Z: f32) -> f32 {
   return s;
 }
 
+// the walkers' track to the cairn: the line their feet took up from the plateau, past where the next stone
+// was put down for whoever comes, to the cairn's foot (X across, Z away, m)
+fn track(z: f32) -> f32 {
+  return -0.12 - 0.42 * smoothstep(1.0, 3.0, z) + 0.3 * smoothstep(3.0, 4.3, z);
+}
+
+// footprints in the snow, trodden up the track to the cairn by the walkers who built it, each walker's its
+// own stride and drifted over more the longer ago: each print a hollow a boot long, its near wall (facing away
+// from the low sun behind the camera) in shade, its far wall lit, its rim a little heaped (the snow's light,
+// as a factor)
+fn trodden(g: vec2<f32>, snow: f32) -> f32 {
+  if (g.y > 4.15 || g.y < 0.5) { return 1.0; }
+  var f = 1.0;
+  for (var k = 0; k < 4; k++) {
+    let kf = f32(k);
+    let half = 0.33 + 0.04 * hash2(vec2<f32>(kf, 1.7));
+    let phase = hash2(vec2<f32>(kf, 4.3)) * half;
+    let lane = (hash2(vec2<f32>(kf, 9.1)) - 0.5) * 0.22;
+    // (the older walkers' prints drifted in: shallower and softer; the fresh snow fills them all a little)
+    let held = (1.0 - 0.22 * kf) * smoothstep(0.08, 0.0, snow - 0.02 * kf);
+    let n0 = floor((g.y - phase) / half);
+    for (var j = -1; j <= 1; j++) {
+      let n = n0 + f32(j);
+      let z = phase + (n + 0.5) * half;
+      let side = select(-1.0, 1.0, (i32(n) & 1) == 0);
+      let jit = vec2<f32>(hash2(vec2<f32>(n, kf * 3.0 + 1.0)), hash2(vec2<f32>(n, kf * 3.0 + 2.0))) - 0.5;
+      let x = track(z) + lane + side * 0.1 + 0.03 * jit.x;
+      let turn = 0.12 * side + 0.2 * jit.y;
+      let d = g - vec2<f32>(x, z + 0.04 * jit.y);
+      let q = vec2<f32>(cos(turn) * d.x - sin(turn) * d.y, sin(turn) * d.x + cos(turn) * d.y);
+      let soft = 0.25 + 0.2 * kf;
+      let e = length(q / vec2<f32>(0.055, 0.135)) + 0.18 * (noise(g * 70.0 + kf * 5.0) - 0.5);
+      let hollow = smoothstep(1.0, 1.0 - soft, e);
+      // the near wall's shade, the far wall's light, and the heaped rim round it
+      let wall = mix(0.5, 1.04, smoothstep(-0.1, 0.12, q.y));
+      let rim = smoothstep(1.0 + 0.5 * soft, 1.05, e) * (1.0 - hollow);
+      let v = mix(1.0 + 0.06 * rim, wall, hollow);
+      f = min(f, mix(1.0, v, held));
+    }
+  }
+  return f;
+}
+
 // the summit's own ground, a plane going away from the camera: granite slabs and blocks, nearer ones
 // larger, snow lying between them, drifted deeper in the cairn's lee and wind-carved into ridges
 fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
@@ -97,7 +140,7 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
     let sg = vec2<f32>(g.x * 2.2 + 0.4 * fbm(g * 0.8), g.y * 7.0);
     let ridge = noise(vec2<f32>(sg.x * 0.6 + sg.y * 0.15, sg.y)) - 0.5;
     let snowlit = 0.9 + 0.24 * ridge + 0.06 * noise(p * 3.0);
-    tone = mix(tone, snowlit * (0.82 + 0.25 * cloud(w)), white);
+    tone = mix(tone, snowlit * (0.82 + 0.25 * cloud(w)) * trodden(g, s), white);
   }
   // far off, the blocks too small to tell: their mean
   tone = mix(tone, mix(0.3, 0.95, smoothstep(0.0, 0.01, s)), smoothstep(12.0, 26.0, dist) * 0.7);
@@ -273,6 +316,9 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
       let white = (0.98 + 0.12 * up - 0.08 * o.fr.x * sign(u.sun.x) + 0.04 * noise(i.w * 90.0)) * (1.0 - 0.45 * shade(i.pos.xy, own));
       return vec4<f32>(white * k, 0.0, near * k, k);
     }
+    // (out into the open air only: a feather never grows over the face of the stone beside it)
+    let other = mask_at(i.pos.xy, vec2<f32>(0.0));
+    if (other > 0.5 && abs(other - own) > 0.5) { discard; }
     let fe = feathers(s, o, i.w, d) * vec2<f32>(1.0 - 0.8 * fresh, 1.0);
     if (fe.x < 0.01) { discard; }
     let ice = fe.y * (1.0 - 0.35 * shade(i.pos.xy, own));
