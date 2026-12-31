@@ -34,6 +34,7 @@ pub mod render;
 mod scene;
 pub mod sound;
 mod words;
+pub use words::museum;
 
 use card::{Card, Imp};
 use designs::{IN_BOX, KINDS};

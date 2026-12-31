@@ -14,10 +14,16 @@ pub mod card;
 mod card_words;
 mod clock;
 pub mod doors;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod dozen_tests;
 mod earth;
+mod find;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod find_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod finger_tests;
 mod flight;
+mod halls;
 mod keep;
 mod mixer;
 pub mod notes;
@@ -155,6 +161,8 @@ pub struct Terra {
     tagline: words::Taglines,
     /// A friend's gift from a link, for its toy once that is open and ready (passage.rs).
     gift: Option<toy_kit::gift::Gift>,
+    /// A spin being stopped by a finger, to pick a toy (`find.rs`).
+    catch: find::Catch,
 }
 
 impl Terra {
@@ -208,8 +216,13 @@ impl Terra {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            self.globe.draw(&mut rp);
+            // a wing's Earth covers the kit's whole screen once it has dissolved in: no need to draw beneath it
+            if !self.life.halls.covers(self.t) {
+                self.globe.draw(&mut rp);
+            }
         }
+        let (g, t, rm) = (&self.globe, self.t, self.reduce_motion);
+        self.life.halls.draw(&ctx.gpu, &mut enc, g, t, rm, target);
         let chosen = self.card.map(|_| self.door);
         self.life.paint(
             &mut self.painter,
@@ -255,31 +268,6 @@ impl Terra {
         );
         self.veil.lay(ctx, target, &l);
     }
-
-    /// The lights facing the reader now, each toy's alone, with where they are (points).
-    fn visible_doors(&self) -> Vec<(usize, [f64; 2])> {
-        self.life
-            .shown(&self.globe)
-            .into_iter()
-            .filter(|s| s.facing > 0.35 && s.doors.len() == 1)
-            .map(|s| (s.doors[0], s.at))
-            .collect()
-    }
-
-    /// Terra's buttons for VoiceOver now: the card (to open it), then the lights shown alone.
-    fn button_list(&self, ctx: &Ctx) -> Vec<(String, [f64; 2], Option<usize>)> {
-        let mut out = Vec::new();
-        if self.card.is_some_and(|c| c.gone.is_none()) {
-            let s = card::shape(ctx.points(), self.text).pic;
-            let mid = [(s[0] + s[2]) / 2.0, (s[1] + s[3]) / 2.0];
-            let d = &self.life.doors[self.door];
-            out.push((format!("Open {}", d.name), mid, None));
-        }
-        for (i, p) in self.visible_doors() {
-            out.push((self.life.doors[i].name.to_string(), p, Some(i)));
-        }
-        out
-    }
 }
 
 impl Toy for Terra {
@@ -308,6 +296,8 @@ impl Toy for Terra {
         // (an opening under the whole-screen Earth stays there: the hand's coast would ease it up to 1)
         globe.hand.rest_zoom = globe.camera.zoom.min(1.0);
         globe.set_home();
+        // a hard fling spins the Earth on, for a finger to stop it (`find.rs`)
+        globe.hand.free_spin = true;
         let mut life = Life::new();
         let [w, h] = ctx.points();
         life.beckon = life.nearest(&globe, [w / 2.0, h / 2.0]);
@@ -346,6 +336,7 @@ impl Toy for Terra {
             tally: Default::default(),
             tagline: Default::default(),
             gift: None,
+            catch: Default::default(),
         })
     }
 
@@ -397,6 +388,7 @@ impl Toy for Terra {
             self.globe.camera = held;
         }
         self.life.update(t, dt);
+        self.halls_step(t);
         self.warm_room(t, false);
         self.raise_held_card(ctx, t);
         if let Some(r) = self.room.as_mut() {
@@ -557,7 +549,6 @@ impl Toy for Terra {
         let (g, rise) = self.growth();
         let s = card::shape(ctx.points(), self.text);
         let dy = (1.0 - ease(rise)) * (ctx.points()[1] - s.card[1] + 24.0);
-        let d = &self.life.doors[self.door];
         Some(Label {
             at: [
                 s.words[0],
@@ -568,7 +559,7 @@ impl Toy for Terra {
             alpha: (1.0 - ease(g / 0.25)) * ease((rise - 0.5) / 0.5),
             // (white on the card's dark glass)
             dark: false,
-            lines: vec![d.name.into(), d.place.into(), d.line.into()],
+            lines: self.life.words(self.door).map(String::from).to_vec(),
         })
     }
 
@@ -653,9 +644,18 @@ impl Toy for Terra {
             .then(|| self.tally.reaction(self.life.doors[self.door].id))
     }
 
+    fn halls(&self) -> Option<toy_kit::chrome::Halls> {
+        self.halls_offer()
+    }
+
+    fn hall(&mut self, kind: toy_kit::info::Kind) {
+        self.go_hall(kind);
+    }
+
     fn react(&mut self, r: toy_kit::Reaction) {
         if matches!(self.state, State::Inside) {
             self.tally.react(self.life.doors[self.door].id, r);
+            self.life.keep(&self.tally);
         }
     }
 
@@ -728,7 +728,7 @@ impl Toy for Terra {
     fn title(&self) -> Option<String> {
         // the open toy's quiet line (The Quake's quake, Screw's song); on the Earth left alone, a tagline
         if matches!(self.state, State::Atlas) {
-            return self.tagline.now().map(str::to_owned);
+            return self.earth_line().map(str::to_owned);
         }
         self.inside()
             .then(|| self.room.as_ref().and_then(|r| r.title()))

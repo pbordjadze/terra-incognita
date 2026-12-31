@@ -4,7 +4,8 @@ use super::Door;
 use crate::rooms;
 
 /// Every toy Terra holds, one entry each. A new toy: its crate in Cargo.toml, its entry here (its name, where
-/// it is and one line for its postcard, where it opens, its colour, its note), and its name in
+/// it is and one line for its postcard, where it opens, its colour, its note, its museum card: `<toy>::museum`,
+/// every label of which says where it comes from), and its name in
 /// tools/toys/terra/manifest.py. That is all: every light is the same plain light of its colour.
 pub fn doors() -> Vec<Door> {
     let mut all = globes();
@@ -24,6 +25,9 @@ pub fn doors() -> Vec<Door> {
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
     all.extend(gifts());
+    // (a study of the Earth crowded, for the headless check only: `crowd.rs`)
+    let study = super::crowd::doors(&all[1]);
+    all.extend(study);
     all
 }
 
@@ -38,6 +42,7 @@ fn globes() -> Vec<Door> {
         tint: [0.62, 0.92, 0.36],
         degree: 6,
         open: rooms::open::<elkmont::Elkmont>,
+        museum: elkmont::museum,
     }]
 }
 
@@ -53,6 +58,7 @@ fn scenes() -> Vec<Door> {
             tint: [0.93, 0.58, 0.42],
             degree: 4,
             open: rooms::open::<murmuration::Murmuration>,
+            museum: murmuration::museum::labels,
         },
         Door {
             id: "meander",
@@ -63,6 +69,7 @@ fn scenes() -> Vec<Door> {
             tint: [0.30, 0.52, 0.62],
             degree: 7,
             open: rooms::open::<meander::Meander>,
+            museum: meander::museum::labels,
         },
         Door {
             id: "throats",
@@ -73,6 +80,7 @@ fn scenes() -> Vec<Door> {
             tint: [0.93, 0.62, 0.30],
             degree: 5,
             open: rooms::open::<throats::Throats>,
+            museum: throats::museum,
         },
         Door {
             id: "bats",
@@ -83,6 +91,7 @@ fn scenes() -> Vec<Door> {
             tint: [0.94, 0.56, 0.36],
             degree: 1,
             open: rooms::open::<bats::Bats>,
+            museum: bats::museum,
         },
         Door {
             id: "huddle",
@@ -93,6 +102,7 @@ fn scenes() -> Vec<Door> {
             tint: [0.72, 0.78, 0.98],
             degree: 8,
             open: rooms::open::<huddle::Huddle>,
+            museum: huddle::museum,
         },
         Door {
             id: "wave",
@@ -103,6 +113,7 @@ fn scenes() -> Vec<Door> {
             tint: [1.0, 0.86, 0.62],
             degree: -1,
             open: rooms::open::<wave::Wave>,
+            museum: wave::museum,
         },
         Door {
             id: "frost",
@@ -113,6 +124,7 @@ fn scenes() -> Vec<Door> {
             tint: [0.22, 0.42, 0.78],
             degree: 9,
             open: rooms::open::<frost::Frost>,
+            museum: frost::museum::labels,
         },
     ]
 }
@@ -129,6 +141,7 @@ fn ground_scenes() -> Vec<Door> {
             tint: [0.70, 0.62, 1.0],
             degree: 1,
             open: rooms::open::<catatumbo::Catatumbo>,
+            museum: catatumbo::museum,
         },
         Door {
             id: "bubblers",
@@ -139,6 +152,7 @@ fn ground_scenes() -> Vec<Door> {
             tint: [0.90, 0.80, 0.62],
             degree: 8,
             open: rooms::open::<bubblers::Bubblers>,
+            museum: bubblers::museum,
         },
         Door {
             id: "bore",
@@ -149,6 +163,7 @@ fn ground_scenes() -> Vec<Door> {
             tint: [0.82, 0.86, 0.90],
             degree: -1,
             open: rooms::open::<bore::Bore>,
+            museum: bore::museum,
         },
         Door {
             id: "pando",
@@ -159,6 +174,7 @@ fn ground_scenes() -> Vec<Door> {
             tint: [0.96, 0.70, 0.18],
             degree: 4,
             open: rooms::open::<pando::Pando>,
+            museum: pando::museum,
         },
         Door {
             id: "hoh",
@@ -169,6 +185,7 @@ fn ground_scenes() -> Vec<Door> {
             tint: [0.52, 0.80, 0.40],
             degree: 6,
             open: rooms::open::<hoh::Hoh>,
+            museum: hoh::museum,
         },
         Door {
             id: "scramble",
@@ -179,6 +196,7 @@ fn ground_scenes() -> Vec<Door> {
             tint: [0.88, 0.32, 0.24],
             degree: 3,
             open: rooms::open::<scramble::Scramble>,
+            museum: scramble::museum,
         },
         Door {
             id: "monarchs",
@@ -189,6 +207,7 @@ fn ground_scenes() -> Vec<Door> {
             tint: [0.98, 0.55, 0.12],
             degree: 3,
             open: rooms::open::<monarchs::Monarchs>,
+            museum: monarchs::museum,
         },
     ]
 }
@@ -205,6 +224,7 @@ fn homages() -> Vec<Door> {
         tint: [0.42, 0.78, 1.0],
         degree: 10,
         open: rooms::open::<biobay::MosquitoBay>,
+        museum: biobay::museum,
     }]
 }
 
@@ -220,6 +240,7 @@ fn far_places() -> Vec<Door> {
             tint: [0.95, 0.70, 0.25],
             degree: 7,
             open: rooms::open::<shimmering::Shimmering>,
+            museum: shimmering::museum,
         },
         Door {
             id: "sardines",
@@ -230,6 +251,7 @@ fn far_places() -> Vec<Door> {
             tint: [0.98, 0.76, 0.42],
             degree: 3,
             open: rooms::open::<sardines::Sardines>,
+            museum: sardines::museum,
         },
     ]
 }
@@ -246,6 +268,7 @@ fn senses() -> Vec<Door> {
             tint: [0.62, 0.82, 1.0],
             degree: 5,
             open: rooms::open::<marsh::MagnetMarsh>,
+            museum: marsh::museum,
         },
         Door {
             id: "delta",
@@ -256,6 +279,7 @@ fn senses() -> Vec<Door> {
             tint: [0.36, 0.62, 0.30],
             degree: 1,
             open: rooms::open::<delta::Delta>,
+            museum: delta::museum,
         },
         Door {
             id: "quake",
@@ -266,6 +290,7 @@ fn senses() -> Vec<Door> {
             tint: [0.25, 0.88, 0.60],
             degree: 2,
             open: rooms::open::<quake::Quake>,
+            museum: quake::museum,
         },
     ]
 }
@@ -282,6 +307,7 @@ fn night_homages() -> Vec<Door> {
             tint: [0.86, 0.84, 0.96],
             degree: 3,
             open: rooms::open::<moonbow::Moonbow>,
+            museum: moonbow::museum,
         },
         Door {
             id: "victoria",
@@ -292,6 +318,7 @@ fn night_homages() -> Vec<Door> {
             tint: [0.96, 0.78, 0.86],
             degree: 4,
             open: rooms::open::<victoria::Victoria>,
+            museum: victoria::museum,
         },
         Door {
             id: "grunion",
@@ -302,6 +329,7 @@ fn night_homages() -> Vec<Door> {
             tint: [0.78, 0.82, 0.90],
             degree: 0,
             open: rooms::open::<grunion::Grunion>,
+            museum: grunion::museum,
         },
         Door {
             id: "hatchlings",
@@ -312,6 +340,7 @@ fn night_homages() -> Vec<Door> {
             tint: [0.79, 0.64, 0.29],
             degree: 1,
             open: rooms::open::<hatchlings::Hatchlings>,
+            museum: hatchlings::museum,
         },
     ]
 }
@@ -328,6 +357,7 @@ fn earth_and_people() -> Vec<Door> {
             tint: [0.36, 0.78, 0.86],
             degree: 4,
             open: rooms::open::<strokkur::Strokkur>,
+            museum: strokkur::museum,
         },
         Door {
             id: "flytrap",
@@ -338,6 +368,7 @@ fn earth_and_people() -> Vec<Door> {
             tint: [0.80, 0.22, 0.24],
             degree: 7,
             open: rooms::open::<flytrap::Flytrap>,
+            museum: flytrap::museum::labels,
         },
         Door {
             id: "lanterns",
@@ -348,6 +379,7 @@ fn earth_and_people() -> Vec<Door> {
             tint: [0.98, 0.70, 0.30],
             degree: 9,
             open: rooms::open::<lanterns::Lanterns>,
+            museum: lanterns::museum,
         },
         Door {
             id: "acquaalta",
@@ -358,6 +390,7 @@ fn earth_and_people() -> Vec<Door> {
             tint: [0.30, 0.42, 0.85],
             degree: 1,
             open: rooms::open::<acquaalta::Acqua>,
+            museum: acquaalta::museum,
         },
     ]
 }
@@ -374,6 +407,7 @@ fn sky_and_water() -> Vec<Door> {
             tint: [0.36, 1.0, 0.63],
             degree: 9,
             open: rooms::open::<aurora::Aurora>,
+            museum: aurora::museum,
         },
         Door {
             id: "maelstrom",
@@ -384,6 +418,7 @@ fn sky_and_water() -> Vec<Door> {
             tint: [0.55, 0.78, 0.74],
             degree: 3,
             open: rooms::open::<maelstrom::Maelstrom>,
+            museum: maelstrom::museum,
         },
         Door {
             id: "mayflies",
@@ -394,6 +429,7 @@ fn sky_and_water() -> Vec<Door> {
             tint: [0.95, 0.93, 0.88],
             degree: 6,
             open: rooms::open::<mayflies::Mayflies>,
+            museum: mayflies::museum,
         },
         Door {
             id: "rollcloud",
@@ -404,6 +440,7 @@ fn sky_and_water() -> Vec<Door> {
             tint: [0.95, 0.71, 0.55],
             degree: 0,
             open: rooms::open::<rollcloud::RollCloud>,
+            museum: rollcloud::museum,
         },
     ]
 }
@@ -420,6 +457,7 @@ fn small_and_night() -> Vec<Door> {
             tint: [0.88, 0.86, 0.78],
             degree: 4,
             open: rooms::open::<waterbears::WaterBears>,
+            museum: waterbears::museum,
         },
         Door {
             id: "glowworms",
@@ -430,6 +468,7 @@ fn small_and_night() -> Vec<Door> {
             tint: [0.30, 0.85, 0.85],
             degree: 6,
             open: rooms::open::<glowworms::Waitomo>,
+            museum: glowworms::museum,
         },
         Door {
             id: "pillars",
@@ -440,6 +479,7 @@ fn small_and_night() -> Vec<Door> {
             tint: [0.80, 0.84, 0.95],
             degree: 1,
             open: rooms::open::<pillars::LightPillars>,
+            museum: pillars::museum,
         },
         Door {
             id: "skyglow",
@@ -450,6 +490,7 @@ fn small_and_night() -> Vec<Door> {
             tint: [0.95, 0.66, 0.30],
             degree: 3,
             open: rooms::open::<skyglow::Skyglow>,
+            museum: skyglow::museum,
         },
     ]
 }
@@ -466,6 +507,7 @@ fn cold_places() -> Vec<Door> {
             tint: [0.78, 0.86, 0.95],
             degree: 4,
             open: rooms::open::<singingice::SingingIce>,
+            museum: singingice::museum,
         },
         Door {
             id: "brocken",
@@ -476,6 +518,7 @@ fn cold_places() -> Vec<Door> {
             tint: [0.95, 0.80, 0.55],
             degree: 3,
             open: rooms::open::<brocken::Brocken>,
+            museum: brocken::museum,
         },
         Door {
             id: "uyuni",
@@ -486,6 +529,7 @@ fn cold_places() -> Vec<Door> {
             tint: [0.55, 0.72, 1.0],
             degree: 7,
             open: rooms::open::<uyuni::Uyuni>,
+            museum: uyuni::museum,
         },
         Door {
             id: "calving",
@@ -496,6 +540,7 @@ fn cold_places() -> Vec<Door> {
             tint: [0.85, 0.93, 1.0],
             degree: 0,
             open: rooms::open::<calving::Calving>,
+            museum: calving::museum,
         },
     ]
 }
@@ -512,6 +557,7 @@ fn caucasus_and_iran() -> Vec<Door> {
             tint: [0.86, 0.86, 0.84],
             degree: 5,
             open: rooms::open::<batumi::Batumi>,
+            museum: batumi::museum::labels,
         },
         Door {
             id: "ararat",
@@ -522,6 +568,7 @@ fn caucasus_and_iran() -> Vec<Door> {
             tint: [0.98, 0.86, 0.72],
             degree: 3,
             open: rooms::open::<ararat::Ararat>,
+            museum: ararat::museum,
         },
         Door {
             id: "lokbatan",
@@ -532,6 +579,7 @@ fn caucasus_and_iran() -> Vec<Door> {
             tint: [0.78, 0.74, 0.66],
             degree: 0,
             open: rooms::open::<lokbatan::Lokbatan>,
+            museum: lokbatan::museum,
         },
         Door {
             id: "minarets",
@@ -542,6 +590,7 @@ fn caucasus_and_iran() -> Vec<Door> {
             tint: [0.40, 0.78, 0.86],
             degree: 8,
             open: rooms::open::<minarets::Minarets>,
+            museum: minarets::museum,
         },
     ]
 }
@@ -558,6 +607,7 @@ fn tropics() -> Vec<Door> {
             tint: [1.0, 0.42, 0.12],
             degree: 3,
             open: rooms::open::<pahoehoe::Pahoehoe>,
+            museum: pahoehoe::museum,
         },
         Door {
             id: "jellylake",
@@ -568,6 +618,7 @@ fn tropics() -> Vec<Door> {
             tint: [0.98, 0.78, 0.30],
             degree: 8,
             open: rooms::open::<jellylake::JellyfishLake>,
+            museum: jellylake::museum,
         },
         Door {
             id: "naneghat",
@@ -578,6 +629,7 @@ fn tropics() -> Vec<Door> {
             tint: [0.80, 0.88, 0.92],
             degree: 6,
             open: rooms::open::<naneghat::Naneghat>,
+            museum: naneghat::museum,
         },
         Door {
             id: "leafcutters",
@@ -588,6 +640,7 @@ fn tropics() -> Vec<Door> {
             tint: [0.45, 0.80, 0.30],
             degree: 4,
             open: rooms::open::<leafcutters::Leafcutters>,
+            museum: leafcutters::museum,
         },
     ]
 }
@@ -603,6 +656,7 @@ fn africa_and_the_hum() -> Vec<Door> {
         tint: [0.98, 0.42, 0.86],
         degree: 2,
         open: rooms::open::<schumann::Schumann>,
+        museum: schumann::museum,
     }]
 }
 
@@ -617,6 +671,7 @@ fn deserts_and_rain() -> Vec<Door> {
             at: [gates::PLACE.0, gates::PLACE.1],
             tint: [0.96, 0.72, 0.34],
             degree: 0,
+            museum: gates::museum,
             open: rooms::open::<gates::Gates>,
         },
         Door {
@@ -627,6 +682,7 @@ fn deserts_and_rain() -> Vec<Door> {
             at: [atacama::PLACE.0, atacama::PLACE.1],
             tint: [0.92, 0.46, 0.70],
             degree: 3,
+            museum: atacama::museum,
             open: rooms::open::<atacama::Atacama>,
         },
         Door {
@@ -637,6 +693,7 @@ fn deserts_and_rain() -> Vec<Door> {
             at: [aral::PLACE.0, aral::PLACE.1],
             tint: [0.44, 0.74, 0.80],
             degree: 5,
+            museum: aral::museum,
             open: rooms::open::<aral::Aral>,
         },
         Door {
@@ -647,6 +704,7 @@ fn deserts_and_rain() -> Vec<Door> {
             at: [uluru::PLACE.0, uluru::PLACE.1],
             tint: [0.86, 0.40, 0.24],
             degree: 7,
+            museum: uluru::museum,
             open: rooms::open::<uluru::Uluru>,
         },
     ]
@@ -663,6 +721,7 @@ fn fire_and_reef() -> Vec<Door> {
             at: [floods::PLACE.0, floods::PLACE.1],
             tint: [0.40, 0.62, 0.92],
             degree: 2,
+            museum: floods::museum,
             open: rooms::open::<floods::Floods>,
         },
         Door {
@@ -673,6 +732,7 @@ fn fire_and_reef() -> Vec<Door> {
             at: [ijen::PLACE.0, ijen::PLACE.1],
             tint: [0.36, 0.56, 1.00],
             degree: 4,
+            museum: ijen::museum,
             open: rooms::open::<ijen::Ijen>,
         },
         Door {
@@ -683,6 +743,7 @@ fn fire_and_reef() -> Vec<Door> {
             at: [paradise::PLACE.0, paradise::PLACE.1],
             tint: [0.74, 0.90, 0.30],
             degree: 6,
+            museum: paradise::museum,
             open: rooms::open::<paradise::Paradise>,
         },
         Door {
@@ -693,6 +754,7 @@ fn fire_and_reef() -> Vec<Door> {
             at: [fakarava::PLACE.0, fakarava::PLACE.1],
             tint: [0.30, 0.86, 0.78],
             degree: 8,
+            museum: fakarava::museum,
             open: rooms::open::<fakarava::Fakarava>,
         },
     ]
@@ -709,6 +771,7 @@ fn gifts() -> Vec<Door> {
             at: [bottle::PLACE.0, bottle::PLACE.1],
             tint: [0.80, 0.86, 0.92],
             degree: 3,
+            museum: bottle::museum,
             open: rooms::open::<bottle::Bottle>,
         },
         Door {
@@ -719,6 +782,7 @@ fn gifts() -> Vec<Door> {
             at: [barrel::PLACE.0, barrel::PLACE.1],
             tint: [0.88, 0.64, 0.40],
             degree: 3,
+            museum: barrel::museum,
             open: rooms::open::<barrel::Barrel>,
         },
     ]

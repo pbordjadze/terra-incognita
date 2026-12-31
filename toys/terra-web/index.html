@@ -90,6 +90,14 @@
     border-radius: 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; }
   #reacts button[aria-checked="true"] { background: rgba(255,255,255,.14); }
   #reacts hr { border: 0; border-top: 1px solid rgba(255,255,255,.16); margin: 3px 6px; }
+  /* the museum's wings as Earths of their own: a radio group at the foot of the bare Earth (toy-kit chrome.rs Halls) */
+  #halls { left: 50%; bottom: calc(env(safe-area-inset-bottom) + 16px); transform: translateX(-50%); border-radius: 20px;
+    padding: 3px; display: flex; gap: 2px; pointer-events: none; }
+  #halls.on { pointer-events: auto; }
+  #halls button { background: none; border: 0; color: rgba(255,255,255,.85); font: .875rem var(--font); padding: 8px 14px;
+    border-radius: 17px; cursor: pointer; white-space: nowrap; min-height: 34px; }
+  #halls button[aria-checked="true"] { background: rgba(255,255,255,.2); color: #fff; }
+  #halls button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 </style>
 </head>
 <body>
@@ -103,6 +111,7 @@
 <div id="label" aria-live="polite"></div>
 <button id="react" hidden class="glass" aria-label="Your reaction" aria-haspopup="menu" aria-expanded="false">♡</button>
 <div id="reacts" class="glass" role="menu" aria-label="Your reaction"></div>
+<div id="halls" class="glass" role="radiogroup" aria-label="Museum" inert></div>
 <div id="loading"><div></div></div>
 <div id="status" role="alert"></div>
 <script type="module">
@@ -474,6 +483,7 @@ function frame() {
   showLabel(chrome.label ?? null);
   marks();
   showReaction(chrome.reaction ?? null);
+  showHalls(chrome.halls ?? null);
   history_(chrome.back !== null && chrome.back !== undefined && chrome.back_shown);
 }
 
@@ -543,6 +553,27 @@ function note(text) {
   el.classList.add('on');
   clearTimeout(noteTimer);
   noteTimer = setTimeout(() => el.classList.remove('on'), 3500);
+}
+// ---- the museum's wings as Earths of their own (toy-kit chrome.rs Halls; Terra's halls.rs): a tab for each wing,
+// the one showing selected; a pick dissolves the Earth into that wing's and moves each light to where its film, its
+// instrument or its study came from. Shown only on the bare Earth.
+let hallsKey = '';
+function showHalls(h) {
+  const el = $('halls');
+  el.classList.toggle('on', h !== null);
+  el.inert = h === null; // faded out, it is out of reach of the keyboard and the screen reader too
+  if (h === null) return;
+  const key = JSON.stringify(h);
+  if (key === hallsKey) return;
+  hallsKey = key;
+  el.replaceChildren(...h.wings.map(w => {
+    const b = document.createElement('button');
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(w.kind === h.shown));
+    b.textContent = w.name;
+    b.addEventListener('click', () => { if (w.kind !== h.shown) send({ hall: { kind: w.kind } }); });
+    return b;
+  }));
 }
 
 // ---- the reader's reaction to the open toy (toy-kit's chrome.rs Reaction; Nov 30 2026: the signal for deciding

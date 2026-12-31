@@ -38,6 +38,8 @@ pub const TAGLINE_AFTER: f64 = 6.0;
 pub struct Taglines {
     next: Option<usize>,
     up: Option<usize>,
+    /// How many times a line has come up since launch.
+    pub shown: u32,
 }
 
 impl Taglines {
@@ -50,6 +52,7 @@ impl Taglines {
         match (alone, self.up) {
             (true, None) => {
                 self.up = Some(next);
+                self.shown += 1;
                 self.next = Some((next + 1) % TAGLINES.len());
             }
             (false, Some(_)) => self.up = None,

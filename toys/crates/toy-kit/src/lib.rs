@@ -58,6 +58,8 @@ pub use above::{Above, Sheet};
 pub use assets::{not_yet, Arriving, Assets, DirAssets, MemoryAssets, NotYet};
 pub use audio_file::AudioFile;
 pub use chrome::{About, Feel, Haptic, Reaction, Senses};
+#[cfg(not(target_arch = "wasm32"))]
+pub use clock::is_check;
 #[cfg(target_arch = "wasm32")]
 pub use clock::{set_wall_clock, set_work_clock};
 pub use clock::{wall_clock, work_clock};
@@ -367,6 +369,12 @@ pub trait Toy: 'static {
     }
     /// The reader changed it in the frame's control.
     fn react(&mut self, _r: Reaction) {}
+    /// The museum's wings as Earths of their own, while the frame should offer its switch between them (Terra's).
+    fn halls(&self) -> Option<chrome::Halls> {
+        None
+    }
+    /// The reader picked wing `kind`'s Earth in the frame's switch.
+    fn hall(&mut self, _kind: info::Kind) {}
     /// The times in a toy that ended since the last call (`chrome::Visit`), forgetting them.
     fn take_visits(&mut self) -> Vec<chrome::Visit> {
         Vec::new()

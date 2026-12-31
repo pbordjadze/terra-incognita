@@ -324,17 +324,7 @@ impl Toy for Brocken {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look("A phantasmagoria slide: a skull", "Étienne-Gaspard Robertson, Paris, early 1800s", "Painted on glass, the ground blacked out. The lantern rolled on rails, so the ghost it threw on a screen or smoke grew and shrank.")
-                .see("See it at the Musée des arts et métiers", "https://artsandculture.google.com/asset/translucent-mask-for-phantasmagoria-skull-%C3%89tienne-gaspard-robert-known-as-robertson/XgF3PzZkVxz_Bw"),
-            Exhibit::sound("The glass armonica", "Benjamin Franklin, London, 1761", "Nested glass bowls turned on a spindle, played with wet fingers. Robertson's shows used its eerie tone.")
-                .see("See Franklin's own at the Franklin Institute", "https://fi.edu/en/science-and-education/collection/benjamin-franklins-glass-armonica"),
-            Exhibit::real("The Brocken spectre and glory", "Low sun behind you, mist below", "Your shadow falls deep into the mist and looks giant. Droplets bend the light back into rings round its head.")
-                .see("Read how at Atmospheric Optics", "https://atoptics.co.uk/blog/brocken-glory/"),
-            Exhibit::place("The Brocken", "Harz, Germany; fog about 300 days a year", "Walk or take the steam railway up. Look for your spectre in the morning or evening, with mist below.")
-                .see("Visit the Brockenhaus, Harz National Park", "https://www.nationalpark-harz.de/de/besucherzentren/brockenhaus/"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -357,3 +347,18 @@ impl Toy for Brocken {
 }
 
 toy_kit::ios_shell!(Brocken);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look("A phantasmagoria slide: a skull", "Étienne-Gaspard Robertson, Paris, early 1800s", "Painted on glass, the ground blacked out. The lantern rolled on rails, so the ghost it threw on a screen or smoke grew and shrank.").at(2.35, 48.86)
+            .see("See it at the Musée des arts et métiers", "https://artsandculture.google.com/asset/translucent-mask-for-phantasmagoria-skull-%C3%89tienne-gaspard-robert-known-as-robertson/XgF3PzZkVxz_Bw"),
+        Exhibit::sound("The glass armonica", "Benjamin Franklin, London, 1761", "Nested glass bowls turned on a spindle, played with wet fingers. Robertson's shows used its eerie tone.").at(-0.13, 51.51)
+            .see("See Franklin's own at the Franklin Institute", "https://fi.edu/en/science-and-education/collection/benjamin-franklins-glass-armonica"),
+        Exhibit::real("The Brocken spectre and glory", "Low sun behind you, mist below", "Your shadow falls deep into the mist and looks giant. Droplets bend the light back into rings round its head.").at(10.62, 51.80)
+            .see("Read how at Atmospheric Optics", "https://atoptics.co.uk/blog/brocken-glory/"),
+        Exhibit::place("The Brocken", "Harz, Germany; fog about 300 days a year", "Walk or take the steam railway up. Look for your spectre in the morning or evening, with mist below.")
+            .see("Visit the Brockenhaus, Harz National Park", "https://www.nationalpark-harz.de/de/besucherzentren/brockenhaus/"),
+    ]
+}

@@ -68,6 +68,7 @@ pub fn museum() -> Vec<Exhibit> {
             "Winsor McCay, New York, 1918",
             "Ink on cels over a held background. The moving sea was a cycle of sixteen drawings.",
         )
+        .at(-74.0, 40.71)
         .see(
             "Watch it at the Internet Archive",
             "https://archive.org/details/silent-the-sinking-of-the-lusitania",
@@ -77,18 +78,21 @@ pub fn museum() -> Vec<Exhibit> {
             "American picture palaces, 1910 to 1928",
             "A piano and pipes that played from paper rolls under silent films, the drums and bells pulled by chains.",
         )
+        .at(-74.0, 40.71)
         .see("Read about the photoplayer", "https://en.wikipedia.org/wiki/Photoplayer"),
         Exhibit::real(
             "Albert I's floats",
             "The yacht Hirondelle, North Atlantic, 1885 to 1887",
             "He threw casks, copper globes and bottles. 227 came back, from Norway to the Antilles, and charted the currents.",
         )
+        .here()
         .see("Read his 1892 paper", "https://zenodo.org/records/2180009"),
         Exhibit::place(
             "Cape Hatteras, North Carolina",
             "Cape Hatteras National Seashore",
             "Climb the lighthouse, the tallest in the United States, and look out over the Graveyard of the Atlantic.",
         )
+        .at(-75.53, 35.25)
         .see("Plan a visit", "https://www.nps.gov/caha/index.htm"),
     ]
 }

@@ -28,7 +28,7 @@
 //!     { "t": 6.5, "gravity": [0.3, 0, -0.95], "for": 2.0 }, { "t": 6.5, "field": [0, 20, -40] }, { "t": 7, "heading": 90 },
 //!     { "t": 0.2, "open": "build/screw/song.wav" },
 //!     { "t": 7.0, "tap": "switches" }, { "t": 7.5, "switch": [1, false] },
-//!     { "t": 9.0, "show": "demo" }
+//!     { "t": 9.0, "show": "demo" }, { "t": 9.5, "show": "hall animation" }
 //!   ],
 //!   "shots": [0.5, { "t": 3.5, "name": "pinched" }],
 //!   "film": { "from": 0, "to": 8, "every": 0.1, "fingers": true },
@@ -536,9 +536,17 @@ impl<T: Toy> Run<T> {
         Ok(())
     }
 
-    /// One of the sheet's buttons pressed (`show`: "demo", "origins" or a museum wing).
+    /// One of the sheet's buttons pressed (`show`: "demo", "origins" or a museum wing), or a wing's Earth picked in
+    /// the frame's switch (`"hall sound"`: `Chrome::halls`).
     fn show(&mut self, e: &Event, t: f64) -> anyhow::Result<()> {
         let show = e.show.as_deref();
+        if let Some(kind) = show
+            .and_then(|s| s.strip_prefix("hall "))
+            .and_then(crate::info::Kind::by_wing)
+        {
+            self.host.send(crate::chrome::In::Hall { kind });
+            return Ok(());
+        }
         if self.strict && show != Some("demo") && !self.host.info.sheet_open() {
             anyhow::bail!("event at t={}: show {show:?}: tap \"info\" first", e.t);
         }

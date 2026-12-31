@@ -397,33 +397,7 @@ impl Toy for Acqua {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Pantomimes lumineuses",
-                "Émile Reynaud, Théâtre Optique, Musée Grévin, Paris, 1892",
-                "Figures painted on gelatine squares along a band, thrown by a mirror drum onto a painted background.",
-            )
-            .see("See Chéret's poster for the show", "https://collection.sciencemuseumgroup.org.uk/objects/co18589/poster-for-pantomimes-lumineuses"),
-            Exhibit::sound(
-                "Gaston Paulin at the piano",
-                "Musée Grévin, Paris, 1892 to 1900",
-                "Paulin wrote each show's music and played it live. Tabs on the band set off its effects.",
-            )
-            .see("Read about the Théâtre Optique", "https://en.wikipedia.org/wiki/Th%C3%A9%C3%A2tre_Optique"),
-            Exhibit::real(
-                "The high water of 12 November 2019",
-                "Venice, 12 November 2019",
-                "A spring tide, the sirocco and a storm's winds together brought the sea to 1.87 metres.",
-            )
-            .see("See the night in pictures", "https://www.aljazeera.com/gallery/2019/11/13/in-pictures-venice-flooded-by-record-high-tide"),
-            Exhibit::place(
-                "Piazza San Marco, Venice",
-                "Mostly in autumn and winter",
-                "The city's lowest ground. The sea comes up here first, through the drains.",
-            )
-            .see("Read about the Piazza", "https://en.wikipedia.org/wiki/Piazza_San_Marco"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -463,3 +437,34 @@ impl Toy for Acqua {
 }
 
 toy_kit::ios_shell!(Acqua);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Pantomimes lumineuses",
+            "Émile Reynaud, Théâtre Optique, Musée Grévin, Paris, 1892",
+            "Figures painted on gelatine squares along a band, thrown by a mirror drum onto a painted background.",
+        ).at(2.35, 48.86)
+        .see("See Chéret's poster for the show", "https://collection.sciencemuseumgroup.org.uk/objects/co18589/poster-for-pantomimes-lumineuses"),
+        Exhibit::sound(
+            "Gaston Paulin at the piano",
+            "Musée Grévin, Paris, 1892 to 1900",
+            "Paulin wrote each show's music and played it live. Tabs on the band set off its effects.",
+        ).at(2.35, 48.86)
+        .see("Read about the Théâtre Optique", "https://en.wikipedia.org/wiki/Th%C3%A9%C3%A2tre_Optique"),
+        Exhibit::real(
+            "The high water of 12 November 2019",
+            "Venice, 12 November 2019",
+            "A spring tide, the sirocco and a storm's winds together brought the sea to 1.87 metres.",
+        ).at(12.34, 45.44)
+        .see("See the night in pictures", "https://www.aljazeera.com/gallery/2019/11/13/in-pictures-venice-flooded-by-record-high-tide"),
+        Exhibit::place(
+            "Piazza San Marco, Venice",
+            "Mostly in autumn and winter",
+            "The city's lowest ground. The sea comes up here first, through the drains.",
+        )
+        .see("Read about the Piazza", "https://en.wikipedia.org/wiki/Piazza_San_Marco"),
+    ]
+}

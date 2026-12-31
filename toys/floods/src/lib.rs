@@ -201,42 +201,7 @@ impl Toy for Floods {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "La Mort de Gandji",
-                "Moustapha Alassane, Niger, 1965",
-                "Africa's first animated film. The frogs sit still on paper; their legs were drawn in pen straight onto the film.",
-            )
-            .see(
-                "Watch it on the Criterion Channel",
-                "https://www.criterionchannel.com/directed-by-moustapha-alassane",
-            ),
-            Exhibit::sound(
-                "The goje and the calabash",
-                "Zarma and Songhai music, on a 1965 optical track",
-                "One horsehair string over a gourd, and an upturned calabash struck in two rhythms.",
-            )
-            .see("Read about the goje", "https://en.wikipedia.org/wiki/Goje"),
-            Exhibit::real(
-                "The Niger's red floods at Niamey",
-                "Casse, Gosset, Vischel, Quantin and Tanimoun, Hydrology and Earth System Sciences, 2016",
-                "Rain nearby makes the red flood in August and September. The flood from Guinea comes slowly, around January.",
-            )
-            .see(
-                "Read the study",
-                "https://hess.copernicus.org/articles/20/2841/2016/",
-            ),
-            Exhibit::place(
-                "The Niger at Niamey",
-                "Red in August and September, dark in winter",
-                "Stand by the Kennedy bridge, the town's crossing since 1970, and watch the pirogues.",
-            )
-            .see(
-                "Read about the bridge",
-                "https://en.wikipedia.org/wiki/Kennedy_Bridge_(Niamey)",
-            ),
-        ]
+        crate::museum()
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
@@ -420,3 +385,43 @@ impl Toy for Floods {
 }
 
 toy_kit::ios_shell!(Floods);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "La Mort de Gandji",
+            "Moustapha Alassane, Niger, 1965",
+            "Africa's first animated film. The frogs sit still on paper; their legs were drawn in pen straight onto the film.",
+        ).here()
+        .see(
+            "Watch it on the Criterion Channel",
+            "https://www.criterionchannel.com/directed-by-moustapha-alassane",
+        ),
+        Exhibit::sound(
+            "The goje and the calabash",
+            "Zarma and Songhai music, on a 1965 optical track",
+            "One horsehair string over a gourd, and an upturned calabash struck in two rhythms.",
+        ).here()
+        .see("Read about the goje", "https://en.wikipedia.org/wiki/Goje"),
+        Exhibit::real(
+            "The Niger's red floods at Niamey",
+            "Casse, Gosset, Vischel, Quantin and Tanimoun, Hydrology and Earth System Sciences, 2016",
+            "Rain nearby makes the red flood in August and September. The flood from Guinea comes slowly, around January.",
+        ).here()
+        .see(
+            "Read the study",
+            "https://hess.copernicus.org/articles/20/2841/2016/",
+        ),
+        Exhibit::place(
+            "The Niger at Niamey",
+            "Red in August and September, dark in winter",
+            "Stand by the Kennedy bridge, the town's crossing since 1970, and watch the pirogues.",
+        )
+        .see(
+            "Read about the bridge",
+            "https://en.wikipedia.org/wiki/Kennedy_Bridge_(Niamey)",
+        ),
+    ]
+}

@@ -51,6 +51,7 @@ impl Toy for Bench {
             by: "Someone, somewhere, 1952",
             how: "By hand.",
             see: None,
+            at: None,
         }]
     }
     fn buttons(&self, _: &Ctx) -> Vec<(String, [f64; 2])> {

@@ -28,6 +28,7 @@ pub mod sound;
 pub mod stage;
 pub mod view;
 mod words;
+pub use words::museum;
 
 use drift::Sea;
 use fleet::{Fleet, Kind};
