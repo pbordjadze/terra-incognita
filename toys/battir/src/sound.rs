@@ -346,21 +346,8 @@ impl Voice {
         }
         let tau = std::f32::consts::TAU;
         match s.kind {
-            Kind::Chirp => {
-                // two quick falling chirps
-                let f = s.pitch * (1.0 - 0.35 * (age / 0.06).fract());
-                (tau * phase_step(&mut s.phase, f, sr)).sin() * e * 0.25
-            }
-            Kind::Flush => {
-                // the whirr of short wings, chopped, then the covey's "chuk" calls
-                let chop = 0.5 + 0.5 * (tau * phase_step(&mut s.phase, s.pitch, sr)).sin();
-                let whirr = s.f.tick(w, 900.0, 0.8, sr).band * chop * 1.6;
-                let call = if (age * 6.0).fract() < 0.18 && age > 0.2 {
-                    (tau * phase_step(&mut s.phase2, 1150.0, sr)).sin() * 0.25
-                } else {
-                    0.0
-                };
-                (whirr + call) * e
+            Kind::Chirp | Kind::Flush | Kind::Bleat | Kind::Call | Kind::Whistle => {
+                voiced(s, w, age, e, sr)
             }
             Kind::Rustle => s.f.tick(w, s.pitch, 0.5, sr).high * e * 0.35 * (0.6 + 0.4 * w.abs()),
             Kind::Olive => s.f.tick(w, s.pitch, 3.0, sr).band * e * 0.9,
@@ -368,11 +355,6 @@ impl Voice {
                 let k = s.f.tick(w * 0.3, s.pitch, 14.0, sr).band
                     + s.g.tick(w * 0.2, s.pitch * 1.45, 10.0, sr).band;
                 k * e * 2.2
-            }
-            Kind::Bleat => {
-                let vib = 1.0 + 0.04 * (tau * age * 7.0).sin();
-                let saw = phase_step(&mut s.phase, s.pitch * vib, sr) * 2.0 - 1.0;
-                s.f.tick(saw, 850.0, 2.5, sr).band * e * 0.4
             }
             Kind::Plunk => {
                 let f = s.pitch * (1.0 - 0.45 * (age / 0.2).min(1.0));
@@ -388,12 +370,6 @@ impl Voice {
                     s.f.tick(0.0, s.pitch, 6.0, sr).band * 0.9
                 }
             }
-            Kind::Call => {
-                // a shepherd's flute call from the tower: a held note with breath, falling at its end
-                let f = s.pitch * if age > 0.8 { 0.89 } else { 1.0 };
-                let tone = (tau * phase_step(&mut s.phase, f, sr)).sin();
-                (tone * 0.6 + s.f.tick(w, f, 4.0, sr).band * 0.6) * e * 0.3
-            }
             Kind::Grind => {
                 // the outlet's stone lifted: a grind, then the gush
                 let grind = s.f.tick(w, s.pitch, 1.2, sr).band * if age < 0.3 { 1.0 } else { 0.2 };
@@ -404,14 +380,6 @@ impl Voice {
             Kind::Scrape => {
                 let rough = 0.4 + 0.6 * (tau * phase_step(&mut s.phase, 37.0, sr)).sin().abs();
                 s.f.tick(w, s.pitch, 1.5, sr).band * rough * e * 0.6
-            }
-            Kind::Whistle => {
-                // two pipes together, a little breath; held, then let go
-                let held: f32 = if age < 1.3 { 1.0 } else { 0.0 };
-                let a = (tau * phase_step(&mut s.phase, s.pitch, sr)).sin();
-                let b = (tau * phase_step(&mut s.phase2, s.pitch * 1.19, sr)).sin();
-                let breath = s.f.tick(w, s.pitch * 2.0, 2.0, sr).band;
-                (a * 0.5 + b * 0.4 + breath * 0.3) * held.max(e * 0.3) * 0.22
             }
         }
     }
@@ -562,5 +530,48 @@ impl Synth for Voice {
             let [a, b] = self.disc([l, r], sr);
             put(frame, a, b);
         }
+    }
+}
+
+/// The shots with a voice: birds, the covey, goats, the tower's call and the train's whistle.
+fn voiced(s: &mut Shot, w: f32, age: f32, e: f32, sr: f32) -> f32 {
+    let tau = std::f32::consts::TAU;
+    match s.kind {
+        Kind::Chirp => {
+            // two quick falling chirps
+            let f = s.pitch * (1.0 - 0.35 * (age / 0.06).fract());
+            (tau * phase_step(&mut s.phase, f, sr)).sin() * e * 0.25
+        }
+        Kind::Flush => {
+            // the whirr of short wings, chopped, then the covey's "chuk" calls
+            let chop = 0.5 + 0.5 * (tau * phase_step(&mut s.phase, s.pitch, sr)).sin();
+            let whirr = s.f.tick(w, 900.0, 0.8, sr).band * chop * 1.6;
+            let call = if (age * 6.0).fract() < 0.18 && age > 0.2 {
+                (tau * phase_step(&mut s.phase2, 1150.0, sr)).sin() * 0.25
+            } else {
+                0.0
+            };
+            (whirr + call) * e
+        }
+        Kind::Bleat => {
+            let vib = 1.0 + 0.04 * (tau * age * 7.0).sin();
+            let saw = phase_step(&mut s.phase, s.pitch * vib, sr) * 2.0 - 1.0;
+            s.f.tick(saw, 850.0, 2.5, sr).band * e * 0.4
+        }
+        Kind::Call => {
+            // a shepherd's flute call from the tower: a held note with breath, falling at its end
+            let f = s.pitch * if age > 0.8 { 0.89 } else { 1.0 };
+            let tone = (tau * phase_step(&mut s.phase, f, sr)).sin();
+            (tone * 0.6 + s.f.tick(w, f, 4.0, sr).band * 0.6) * e * 0.3
+        }
+        Kind::Whistle => {
+            // two pipes together, a little breath; held, then let go
+            let held: f32 = if age < 1.3 { 1.0 } else { 0.0 };
+            let a = (tau * phase_step(&mut s.phase, s.pitch, sr)).sin();
+            let b = (tau * phase_step(&mut s.phase2, s.pitch * 1.19, sr)).sin();
+            let breath = s.f.tick(w, s.pitch * 2.0, 2.0, sr).band;
+            (a * 0.5 + b * 0.4 + breath * 0.3) * held.max(e * 0.3) * 0.22
+        }
+        _ => 0.0,
     }
 }

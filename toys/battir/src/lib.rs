@@ -138,25 +138,10 @@ enum Hit {
 
 impl Battir {
     fn hit(&self, q: [f32; 2]) -> Hit {
+        if let Some(h) = self.hit_works(q) {
+            return h;
+        }
         let a = self.view.aspect();
-        let p = scene::POOL;
-        if (q[0] - scene::STICK).abs() < 0.02 && q[1] > p[1] - 0.02 && q[1] < p[3] {
-            return Hit::Stick;
-        }
-        if q[0] > p[0] - 0.02 && q[0] < p[2] + 0.02 && q[1] > p[1] - 0.01 && q[1] < p[3] + 0.012 {
-            return Hit::Pool;
-        }
-        let tb = scene::tower_base();
-        if (q[0] - scene::TOWER.0).abs() < 0.045 && q[1] > tb - 0.075 && q[1] < tb + 0.01 {
-            return Hit::Tower;
-        }
-        for plot in 0..PLOTS {
-            let (u0, u1) = scene::plot_span(plot);
-            let (top, bottom) = scene::plot_rows(plot, q[0]);
-            if q[0] > u0 - 0.01 && q[0] < u1 + 0.01 && q[1] > top - 0.012 && q[1] < bottom {
-                return Hit::Plot(plot);
-            }
-        }
         if let Some(h) = self.life.house_at(q) {
             return Hit::House(h);
         }
@@ -178,6 +163,29 @@ impl Battir {
             return Hit::Sky;
         }
         Hit::Ground
+    }
+
+    /// The water's works under q, first: the stick, the pool, the tower, a plot.
+    fn hit_works(&self, q: [f32; 2]) -> Option<Hit> {
+        let p = scene::POOL;
+        if (q[0] - scene::STICK).abs() < 0.02 && q[1] > p[1] - 0.02 && q[1] < p[3] {
+            return Some(Hit::Stick);
+        }
+        if q[0] > p[0] - 0.02 && q[0] < p[2] + 0.02 && q[1] > p[1] - 0.01 && q[1] < p[3] + 0.012 {
+            return Some(Hit::Pool);
+        }
+        let tb = scene::tower_base();
+        if (q[0] - scene::TOWER.0).abs() < 0.045 && q[1] > tb - 0.075 && q[1] < tb + 0.01 {
+            return Some(Hit::Tower);
+        }
+        for plot in 0..PLOTS {
+            let (u0, u1) = scene::plot_span(plot);
+            let (top, bottom) = scene::plot_rows(plot, q[0]);
+            if q[0] > u0 - 0.01 && q[0] < u1 + 0.01 && q[1] > top - 0.012 && q[1] < bottom {
+                return Some(Hit::Plot(plot));
+            }
+        }
+        None
     }
 
     fn touch(&mut self, ctx: &mut Ctx, q: [f32; 2]) {
