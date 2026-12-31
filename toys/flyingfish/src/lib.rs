@@ -23,6 +23,7 @@ pub mod sea;
 pub mod sound;
 pub mod town;
 mod words;
+pub use words::museum;
 
 use figures::{FishPose, Hold};
 use game::{By, Event, Game, State, Wing};

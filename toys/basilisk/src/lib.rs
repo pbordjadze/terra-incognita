@@ -456,14 +456,15 @@ impl Toy for Basilisk {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+/// The museum card (Terra's card reads it before the toy opens).
+pub fn museum() -> Vec<info::Exhibit> {
     use toy_kit::info::Exhibit;
     vec![
         Exhibit::look(
             "Pepitas Rojas",
             "Fernando Laverde, Bogotá, 1979",
             "Puppets he made himself, moved a frame at a time at home, his son on the camera. Colours on white paper, few things on the set.",
-        )
+        ).at(-74.07, 4.71)
         .see(
             "Read the Cinemateca issue on him",
             "https://idartesencasa.gov.co/sites/default/files/libros_pdf/No.%2015%20-%20Febrero%20-%201985%20-%20Fernado%20Laverde.pdf",
@@ -472,13 +473,13 @@ fn museum() -> Vec<info::Exhibit> {
             "The marimba",
             "Costa Rica's national instrument, by decree, 1996",
             "Wooden bars over resonators, each with a hole covered in pig's intestine that buzzes when the bar is struck.",
-        )
+        ).at(-85.44, 10.63)
         .see("Read about the marimba", "https://en.wikipedia.org/wiki/Marimba"),
         Exhibit::real(
             "Running on water",
             "S. Tonia Hsieh and George Lauder, Harvard, 2004",
             "They filmed young basilisks running across water. Each step is a slap, a stroke and a recovery, the foot out before its air pocket collapses.",
-        )
+        ).at(-71.12, 42.37)
         .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC534722"),
         Exhibit::place(
             "Corcovado National Park, Osa Peninsula, Costa Rica",

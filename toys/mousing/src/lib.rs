@@ -403,36 +403,7 @@ impl Toy for Mousing {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Sněhulák (The Snowman)",
-                "Hermína Týrlová, Filmové studio Gottwaldov, 1966",
-                "Strands of wool laid on glass under a camera looking straight down, moved with tweezers and fingers, a frame at a time.",
-            )
-            .see(
-                "Read about her wool films",
-                "https://animationobsessive.substack.com/p/a-legends-animated-wool",
-            ),
-            Exhibit::sound(
-                "The dudy",
-                "The bagpipe of South Bohemia, played at Strakonice",
-                "Bellows-blown, a single chanter and one long drone two octaves under it, both on single reeds.",
-            )
-            .see("Read about the dudy", "https://en.wikipedia.org/wiki/Bock_(bagpipe)"),
-            Exhibit::real(
-                "Directional preference may enhance hunting accuracy in foraging foxes",
-                "Červený, Begall, Koubek, Nováková and Burda, Biology Letters, 2011",
-                "Of 592 leaps, those aimed a little east of north killed 73% of the time, those aimed the opposite way 60%, and those aimed any other way only 18%.",
-            )
-            .see("Read the paper", "https://doi.org/10.1098/rsbl.2010.1145"),
-            Exhibit::place(
-                "South Bohemia, Czech Republic",
-                "Meadows and fishponds round České Budějovice and Třeboň",
-                "Walk the field edges after fresh snow, early, and keep still. Which way is the fox facing when it jumps?",
-            )
-            .see("Read about the region", "https://en.wikipedia.org/wiki/South_Bohemian_Region"),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -447,6 +418,41 @@ impl Toy for Mousing {
 }
 
 toy_kit::ios_shell!(Mousing);
+
+/// The museum card: the film the toy is drawn after, and the phenomenon's sources (Terra's
+/// card reads it before the toy opens).
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Sněhulák (The Snowman)",
+            "Hermína Týrlová, Filmové studio Gottwaldov, 1966",
+            "Strands of wool laid on glass under a camera looking straight down, moved with tweezers and fingers, a frame at a time.",
+        ).at(17.67, 49.22)
+        .see(
+            "Read about her wool films",
+            "https://animationobsessive.substack.com/p/a-legends-animated-wool",
+        ),
+        Exhibit::sound(
+            "The dudy",
+            "The bagpipe of South Bohemia, played at Strakonice",
+            "Bellows-blown, a single chanter and one long drone two octaves under it, both on single reeds.",
+        ).at(13.90, 49.26)
+        .see("Read about the dudy", "https://en.wikipedia.org/wiki/Bock_(bagpipe)"),
+        Exhibit::real(
+            "Directional preference may enhance hunting accuracy in foraging foxes",
+            "Červený, Begall, Koubek, Nováková and Burda, Biology Letters, 2011",
+            "Of 592 leaps, those aimed a little east of north killed 73% of the time, those aimed the opposite way 60%, and those aimed any other way only 18%.",
+        ).here()
+        .see("Read the paper", "https://doi.org/10.1098/rsbl.2010.1145"),
+        Exhibit::place(
+            "South Bohemia, Czech Republic",
+            "Meadows and fishponds round České Budějovice and Třeboň",
+            "Walk the field edges after fresh snow, early, and keep still. Which way is the fox facing when it jumps?",
+        )
+        .see("Read about the region", "https://en.wikipedia.org/wiki/South_Bohemian_Region"),
+    ]
+}
 
 #[cfg(test)]
 mod tests {

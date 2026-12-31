@@ -271,36 +271,7 @@ impl Toy for Tinikling {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "A girl skipping rope",
-                "Larry Alcala, Manila, 1950s",
-                "Counted as the first Filipino animated short: pencil drawings on paper, shot in black and white on 8 mm.",
-            )
-            .see(
-                "Read about Philippine animation",
-                "https://en.wikipedia.org/wiki/Philippine_animation",
-            ),
-            Exhibit::sound(
-                "The rondalla",
-                "The Philippines' band of plucked strings",
-                "Bandurria, octavina, laúd and guitar, played with a plectrum. It plays for the tinikling.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Rondalla"),
-            Exhibit::real(
-                "The tinikling",
-                "Palo, Leyte, in the Visayas",
-                "Two poles tapped twice on the ground, brought together on the third beat, faster as the dance goes on.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Tinikling"),
-            Exhibit::place(
-                "Palo, Leyte, Philippines",
-                "Eight miles south of Tacloban",
-                "Where it is said to have begun. Its name is for a bird known there as the tikling.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Palo,_Leyte"),
-        ]
+        museum()
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
@@ -492,3 +463,37 @@ impl Toy for Tinikling {
 }
 
 toy_kit::ios_shell!(Tinikling);
+/// The museum card: the film the toy is drawn after, and the phenomenon's sources (Terra's
+/// card reads it before the toy opens).
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "A girl skipping rope",
+            "Larry Alcala, Manila, 1950s",
+            "Counted as the first Filipino animated short: pencil drawings on paper, shot in black and white on 8 mm.",
+        ).at(120.98, 14.60)
+        .see(
+            "Read about Philippine animation",
+            "https://en.wikipedia.org/wiki/Philippine_animation",
+        ),
+        Exhibit::sound(
+            "The rondalla",
+            "The Philippines' band of plucked strings",
+            "Bandurria, octavina, laúd and guitar, played with a plectrum. It plays for the tinikling.",
+        ).at(120.98, 14.60)
+        .see("Read about it", "https://en.wikipedia.org/wiki/Rondalla"),
+        Exhibit::real(
+            "The tinikling",
+            "Palo, Leyte, in the Visayas",
+            "Two poles tapped twice on the ground, brought together on the third beat, faster as the dance goes on.",
+        ).here()
+        .see("Read about it", "https://en.wikipedia.org/wiki/Tinikling"),
+        Exhibit::place(
+            "Palo, Leyte, Philippines",
+            "Eight miles south of Tacloban",
+            "Where it is said to have begun. Its name is for a bird known there as the tikling.",
+        )
+        .see("Read about it", "https://en.wikipedia.org/wiki/Palo,_Leyte"),
+    ]
+}

@@ -40,7 +40,7 @@ pub fn museum() -> Vec<Exhibit> {
             "El Maná",
             "Jesús de Armas, ICAIC, Havana, 1960",
             "ICAIC's animation department, founded in 1959; its first films took their look from Cuban posters and political cartoons.",
-        )
+        ).at(-82.38, 23.13)
         .see(
             "Read about Cuban animation",
             "https://cinemawithoutborders.com/the-history-of-cuban-animation-from-icaic-cartoons-to-a-distinct-national-art/",
@@ -49,13 +49,13 @@ pub fn museum() -> Vec<Exhibit> {
             "Son cubano",
             "Havana, early 20th century",
             "Claves, bongos, a tres, a güiro. Here each ridge of the güiro is one beat of the fish's tail.",
-        )
+        ).at(-82.38, 23.13)
         .see("Read about son", "https://en.wikipedia.org/wiki/Son_cubano"),
         Exhibit::real(
             "Flying fish",
             "Exocoetidae, the warm oceans",
             "Glides of about 50 m, up to 400 m on the lift at the waves' edges. Frigatebirds hunt them in the air.",
-        )
+        ).here()
         .see("Read about them", "https://en.wikipedia.org/wiki/Flying_fish"),
         Exhibit::place(
             "Speightstown, Barbados",
