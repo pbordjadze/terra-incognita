@@ -125,8 +125,9 @@ fn two_fingers_pick_the_nearest_toy_for_company() {
     frames(&mut terra, &mut ctx, 1.0, 1.0);
     let [w, h] = ctx.points();
     let at = [w / 2.0, h / 2.0];
+    // (every light alone to begin, whatever games this build holds; then the farthest light in view one for two)
+    terra.life.company.fill(Company::Alone);
     let alone = terra.pick(at, false).expect("a light in view");
-    // (no game is on the Earth yet in this build: make the farthest light in view one for two)
     let far = (0..terra.life.doors.len())
         .filter(|&i| i != alone && terra.light_at(i).is_some())
         .max_by(|&a, &b| {
@@ -238,8 +239,48 @@ fn a_fanned_crowd_shows_each_light_alone_and_a_bare_touch_closes_it() {
             terra.life.hit(&terra.globe, s.at),
             Some(doors::Hit::Door(d)) if d == i
         ));
+        // a spin stopped on a fanned light picks it where it is drawn, not at its place under the fan (53fd4b6)
+        assert_eq!(terra.pick(s.at, false), Some(i), "a stop on its spoke");
     }
     terra.life.close_fan();
     frames(&mut terra, &mut ctx, t, 0.5);
     assert!(terra.life.fan.is_none(), "closed and gone");
+}
+
+/// The fan closes once its place turns away or the Earth is pinched far nearer or farther, and stays open for a
+/// small pinch (53fd4b6: it hung over the Earth wherever the reader went).
+#[test]
+fn a_fan_closes_when_its_place_turns_away_or_the_earth_is_pinched_far() {
+    let (mut terra, mut ctx) = terra();
+    let mut t = frames(&mut terra, &mut ctx, 1.0, 1.0);
+    let crowd: Vec<usize> = (0..terra.life.doors.len())
+        .filter(|&i| terra.light_at(i).is_some())
+        .take(5)
+        .collect();
+    assert_eq!(crowd.len(), 5, "five lights in view");
+    let start = terra.globe.camera;
+    let open = |terra: &mut Terra, ctx: &mut Ctx, t: f64| {
+        terra.globe.camera = start;
+        terra.life.open_fan(crowd.clone(), terra.globe.camera.zoom);
+        let t = frames(terra, ctx, t, 0.5);
+        assert!(terra.life.fanned(&crowd), "open while it is in view");
+        t
+    };
+    // pinched a little nearer: still open
+    t = open(&mut terra, &mut ctx, t);
+    terra.globe.camera.zoom *= 1.3;
+    t = frames(&mut terra, &mut ctx, t, 0.5);
+    assert!(terra.life.fanned(&crowd), "a small pinch keeps it");
+    // pinched far nearer, then far farther: closed
+    for k in [2.0, 0.45] {
+        t = open(&mut terra, &mut ctx, t);
+        terra.globe.camera.zoom = start.zoom * k;
+        t = frames(&mut terra, &mut ctx, t, 1.0);
+        assert!(terra.life.fan.is_none(), "zoom x{k}: closed and gone");
+    }
+    // its place turned to the Earth's far side: closed
+    t = open(&mut terra, &mut ctx, t);
+    terra.globe.camera.lon = start.lon + 180.0;
+    frames(&mut terra, &mut ctx, t, 1.0);
+    assert!(terra.life.fan.is_none(), "turned away: closed and gone");
 }

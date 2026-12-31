@@ -1,0 +1,7 @@
+{
+  "_": "The files the toy loads, by the names the code uses, and where each is in this repository (tools/toys/assets.py assembles them; the IPA bundles them as data/). The month's surface currents (the NOAA Global Drifter Program's climatology, tools/ocean/build.py) carry the bottles; the coast's distance (tools/globe/build.py) beaches them and is the land the background is painted from.",
+  "files": {
+    "OceanCurrents.png": "Globe/ocean/OceanCurrents.png",
+    "geo.png": "Globe/geo.png"
+  }
+}
