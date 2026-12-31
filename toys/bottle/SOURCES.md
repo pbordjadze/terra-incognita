@@ -45,8 +45,8 @@ copied from it. The Bottle loads nothing of its own: the month's currents and th
 ## Drawn
 
 - The bottles thrown by the toy itself: one every 36 days from January 1, 2026, along Albert I's 1887 line
-  (Hatteras is left to the reader), kept a year (about ten afloat); they are there so the sea is not empty the first time, drawn smaller and
-  greyer than a reader's.
+  (Hatteras is left to the reader), kept a year (about ten afloat); they are there so the sea is not empty the first time, drawn greyer than a
+  reader's, and never smaller than a bottle reads at the horizon, their wakes a faint line.
 - The longest a drift is worked out: three years (1,096 days). A bottle that reaches the chart's edge
   (100° W to 20° E, 5° S to 80° N) stops there.
 - The futures shown when you throw: five other seeds of the same eddies, fifty-six days on.
@@ -81,46 +81,59 @@ https://en.wikipedia.org/wiki/Winsor_McCay):
   intertitles white on black cards with ragged edges; the print grainy, with thin pale scratches that run down
   part of the frame for a few frames each and wander (all through 6:10 to 8:20).
 
-How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, `ink.rs`, `pen.rs`,
+How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, `ink.rs`, `pen.rs`, `dip.rs`,
 `closeup.rs`), the same steps in order:
 
-- **The held background**, painted once on its own sheet: the sky's grey wash and crayon streaks, the sea's
-  pale wash, the land a dark wash with a ragged edge.
+- **The held background**, painted once on its own sheet: the sky's flat grey wash, the sea's pale wash, the
+  land a dark wash with a ragged edge. The sky's clouds are on the cel instead, in pen (`sky.rs`): banks of long
+  level strokes broken where the pen lifted, closer together toward the horizon, inked again each drawing; the
+  horizon is ruled in pen in a few overlapping pulls, in the close view and on the chart alike.
 - **The moving sea, first**: sixteen drawings of the waves made once, before anything else moves: the film's
   net of wandering pen lines in two slanting families over the real sea and its real coast, crowding toward the
   horizon; through the cycle each line rolls along itself and sways, and each drawing has its own small
   unsteadiness of the hand, so the lines boil a little from drawing to drawing; cycled over the background, one
   after the other, for as long as the toy is open.
 - **The cels**: black and white ink on a clear sheet for the bottles (dark glass, a white glint), their tracks
-  and the splashes, and the bottle waiting off Hatteras; a second sheet for the note's ink.
+  and the splashes, and the bottle waiting off Hatteras, riding the swell up and over from the first drawing, rocking out of time
+  with it, rings of the water it stirs going out round it in pen; a second sheet for the note's ink.
 - **The note** is a sheet of paper unrolled over the sea, its edge torn, the two creases of the roll across
-  it, its fibres and a foxed spot, its shadow on the water; its marks inked as a dip pen lays them, swelling
-  where the finger slowed and thinning where it ran, tapering at each end, feathering a little; the bottle at
-  its foot drawn in outline and hatched, the rolled note seen through the glass.
+  it, its fibres and a foxed spot, its shadow on the water; its marks inked as a pointed dip pen lays them
+  (`src/dip.rs`), worked out from the marks' points alone: the nib spreading when the hand pulls it toward
+  itself or goes slowly and closing to a hairline pushed away or run fast, a blot where it lands only when
+  it rests there wet (a fresh dip, set down still, pulled toward the hand; a nib already moving comes in on a
+  hairline), a flick or a blunt pooled end where it lifts; a load of ink the line drinks, so a long stroke greys, goes
+  scratchy and splits into the tines' two rails before the penman dips again; the ink pooled darker where the
+  hand slowed or turned, soaking a little into the paper's fibres where it was wet; the bottle at its foot
+  drawn in outline and hatched, the rolled note seen through the glass. The friend's bottle in the close view
+  carries the same marks, by the same pen, wrapped round its rolled note.
 - **The find** is staged in the world, with no panel: an iris opens on the sea itself, close and filling the
-  frame (its own held sky, and the same net of pen lines as the chart's sea seen from just above the water),
-  and on the cel the friend's bottle drawn by hand: the dark glass in a wash, modelled with hatching that runs
-  round the body and a second layer down the shadow, the light left in a few ruled white strokes, the rolled
-  note seen through the glass with its string, the cork stippled; it rides the crest of rows of swells drawn
-  again for each of sixteen drawings (the faces in shade in short pen strokes, white ink where the crests break
-  and where the water closes over the glass). The iris closes on it and opens on the chart, the stand's camera
+  frame (its own held sky, a flat wash with banks of cloud in long level pen strokes, and the same net of pen lines as the chart's sea seen from just above the water),
+  and on the cel the friend's bottle drawn by hand, nothing in it a fill but the paper: the dark glass in
+  line and solid black (the shadow and the rim laid in black with ragged inner edges, broken hatching that
+  follows the glass round, a second layer crossing it), the light left as bare paper where the hatching
+  stops, the rolled note seen through the glass with the friend's marks on it and its string, the cork
+  stippled; it rides the crest of rows of swells drawn again for each of sixteen drawings (the faces in shade
+  in short pen strokes, white ink where the crests break), the water's line inked across the glass and the
+  glass under it drawn on lighter and broken, the sea's lines showing through. The iris closes on it and opens on the chart, the stand's camera
   trucked in on the journey: its track drawn as a pen draws a track on a chart, a line ticked every seventh day
   from a ringed cross where it was thrown, a ring round the bottle where it is today, and beside it the days
-  and the distance lettered by hand; then the camera trucks back out to the whole sea.
+  and the distance lettered by hand with the marks' own dip pen, no two letters alike; then the camera trucks back out to the whole sea.
 - **Every line by hand**: the marks, the tracks, the crests and the lettering are curves through their points
   (centripetal Catmull-Rom), their weight swelling and tapering, and each is inked again for every drawing a
   little off where the last one put it, so the lines boil as lines inked anew on every cel do.
 - **The camera** shoots them in order, on twos at 16 frames a second, onto a black-and-white stock: grain,
-  flicker, the gate's weave, dust, a darker edge, and scratches as the film's own print has them, a few at a
-  time, each living a handful of frames, wandering a little and flickering. Reduce Motion stills the weave,
-  the flicker and the scratches.
+  flicker, the gate's weave and a darker edge. Not the print's scratches or dust: a thin pale line held for
+  frames on the land's black reads as a seam in the picture rather than as wear, and a fleck on the flat sky
+  as a stray pixel, so they are left out. Reduce
+  Motion stills the weave and the flicker.
 
 Invented, not from those pages: shooting on twos (the sources give 16 frames a second, not how many frames a
-drawing held), the net's exact spacing and slant, the swells' shape, the sky drawn as a cloud plane in
-perspective, the close view's length (five and a half seconds), the iris (a silent-film device; the frames of the
+drawing held), the net's exact spacing and slant, the swells' shape, the sky's clouds in pen rather than
+crayon and where their banks lie, the glint cut on the waiting bottle, the close view's length (five and a half seconds), the iris (a silent-film device; the frames of the
 Lusitania studied here show none), the camera's truck in on the chart, the lettering's hand, the hatching of the
-glass, the pen's swell, taper and boil, the strength of the grain,
-weave and scratches, and the note as a sheet the reader draws on.
+glass, the pen's swell, taper and boil (how hard a right hand pulls and pushes, how much a load holds, when
+the penman dips again), the strength of the grain,
+weave, and the note as a sheet the reader draws on.
 
 ## The sound: the photoplayer
 
