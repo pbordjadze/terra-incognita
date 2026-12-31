@@ -34,6 +34,7 @@ pub fn note(
         paper: PAPER,
         alpha: open,
         drawing,
+        bold: 1.0,
     };
     let mut pen = crate::dip::Pen::new();
     for (si, s) in strokes
@@ -132,7 +133,9 @@ pub fn cork(pt: &mut Painter, card: &Card, open: f32, t: f64, drawing: u32) {
             drawing,
             alpha: open,
             ppp: len * 0.006,
+            paper: PAPER,
             marks: &[],
+            water: None,
         },
     );
 }

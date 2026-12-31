@@ -96,22 +96,25 @@ How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, 
 - **The note** is a sheet of paper unrolled over the sea, its edge torn, the two creases of the roll across
   it, its fibres and a foxed spot, its shadow on the water; its marks inked as a pointed dip pen lays them
   (`src/dip.rs`), worked out from the marks' points alone: the nib spreading when the hand pulls it toward
-  itself or goes slowly and closing to a hairline pushed away or run fast, a small blot where it lands, a
-  flick or a blunt pooled end where it lifts; a load of ink the line drinks, so a long stroke greys, goes
+  itself or goes slowly and closing to a hairline pushed away or run fast, a blot where it lands only when
+  it rests there wet (a fresh dip, set down still, pulled toward the hand; a nib already moving comes in on a
+  hairline), a flick or a blunt pooled end where it lifts; a load of ink the line drinks, so a long stroke greys, goes
   scratchy and splits into the tines' two rails before the penman dips again; the ink pooled darker where the
   hand slowed or turned, soaking a little into the paper's fibres where it was wet; the bottle at its foot
   drawn in outline and hatched, the rolled note seen through the glass. The friend's bottle in the close view
   carries the same marks, by the same pen, wrapped round its rolled note.
 - **The find** is staged in the world, with no panel: an iris opens on the sea itself, close and filling the
   frame (its own held sky, and the same net of pen lines as the chart's sea seen from just above the water),
-  and on the cel the friend's bottle drawn by hand: the dark glass in a wash, modelled with hatching that runs
-  round the body and a second layer down the shadow, the light left in a few ruled white strokes, the rolled
-  note seen through the glass with its string, the cork stippled; it rides the crest of rows of swells drawn
-  again for each of sixteen drawings (the faces in shade in short pen strokes, white ink where the crests break
-  and where the water closes over the glass). The iris closes on it and opens on the chart, the stand's camera
+  and on the cel the friend's bottle drawn by hand, nothing in it a fill but the paper: the dark glass in
+  line and solid black (the shadow and the rim laid in black with ragged inner edges, broken hatching that
+  follows the glass round, a second layer crossing it), the light left as bare paper where the hatching
+  stops, the rolled note seen through the glass with the friend's marks on it and its string, the cork
+  stippled; it rides the crest of rows of swells drawn again for each of sixteen drawings (the faces in shade
+  in short pen strokes, white ink where the crests break), the water's line inked across the glass and the
+  glass under it drawn on lighter and broken, the sea's lines showing through. The iris closes on it and opens on the chart, the stand's camera
   trucked in on the journey: its track drawn as a pen draws a track on a chart, a line ticked every seventh day
   from a ringed cross where it was thrown, a ring round the bottle where it is today, and beside it the days
-  and the distance lettered by hand; then the camera trucks back out to the whole sea.
+  and the distance lettered by hand with the marks' own dip pen, no two letters alike; then the camera trucks back out to the whole sea.
 - **Every line by hand**: the marks, the tracks, the crests and the lettering are curves through their points
   (centripetal Catmull-Rom), their weight swelling and tapering, and each is inked again for every drawing a
   little off where the last one put it, so the lines boil as lines inked anew on every cel do.

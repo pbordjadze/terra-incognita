@@ -33,8 +33,10 @@ const REDIP: f32 = 0.42;
 /// The way the hand pulls the pen toward itself (down the paper and a little left).
 const PULL: [f32; 2] = [-0.29, 0.957];
 /// How far the line wanders between drawings, and how much its width (paper units, a share).
-const BOIL: f32 = 0.24;
-const BOIL_W: f32 = 0.11;
+const BOIL: f32 = 0.55;
+const BOIL_W: f32 = 0.2;
+/// How far along a stroke the hand's wander changes its mind (paper units).
+const KNOT: f32 = 3.5;
 
 /// Where the paper lies on the screen (an affine map, so the same pen inks the note held flat and the roll
 /// glimpsed through the glass) and the ink's tones on it.
@@ -49,6 +51,8 @@ pub struct Sheet {
     pub paper: f32,
     pub alpha: f32,
     pub drawing: u32,
+    /// the nib's width against the paper's (1 for the note held flat)
+    pub bold: f32,
 }
 
 impl Sheet {
@@ -60,7 +64,7 @@ impl Sheet {
     }
     /// Pixels to a paper unit.
     fn scale(&self) -> f32 {
-        (self.x[0] * self.y[1] - self.x[1] * self.y[0]).abs().sqrt()
+        (self.x[0] * self.y[1] - self.x[1] * self.y[0]).abs().sqrt() * self.bold
     }
     /// The ink at `density` (1 the darkest, 0 the paper), opaque so lines laid over each other never bead.
     fn ink(&self, density: f32) -> [f32; 4] {
@@ -182,11 +186,15 @@ fn ink(dabs: &mut [Dab], load: &mut f32) {
     let whole = dabs.last().map_or(0.0, |d| d.s);
     let flick = (1.4 + 0.3 * dabs.last().map_or(0.0, |d| d.speed)).clamp(1.4, 6.0);
     let lag = (STEP / 1.4).min(1.0);
+    // a nib set down still presses in over its own width; one already moving as it touches comes in on a
+    // hairline and spreads over a longer way
+    let moving = smooth(4.0, 16.0, dabs[0].speed);
+    let (low, reach) = (0.5 - 0.35 * moving, 2.2 + 3.5 * moving);
     let mut p = press(dabs[0].dir, dabs[0].speed) * 0.7;
     for i in 0..dabs.len() {
         let d = dabs[i];
         p += (press(d.dir, d.speed) - p) * lag;
-        let land = 0.5 + 0.5 * smooth(0.0, 2.2, d.s);
+        let land = low + (1.0 - low) * smooth(0.0, reach, d.s);
         let lift = 0.1 + 0.9 * smooth(0.0, flick, whole - d.s);
         let wet = smooth(0.62, 1.0, *load);
         let dry = smooth(0.30, 0.0, *load) * 0.62;
@@ -232,30 +240,45 @@ impl Pen {
         upto: f32,
         id: u32,
     ) {
-        if points.is_empty() {
-            return;
-        }
-        let dipped = self.leg != Some(leg) || self.load < REDIP;
-        if dipped {
-            self.load = 1.0;
-            self.leg = Some(leg);
-        }
         self.pts.clear();
         self.pts
             .extend(points.iter().map(|p| [p[0] as f32, p[1] as f32]));
-        let fresh = smooth(0.6, 1.0, self.load);
+        self.lay(pt, sheet, leg, fade, upto, id);
+    }
+
+    /// The same for points anywhere on the paper (a letter's, worked out at the hand's pace).
+    #[allow(clippy::too_many_arguments)] // the paper, the points, whose, how faded, how far, which
+    pub fn stroke_at(
+        &mut self,
+        pt: &mut Painter,
+        sheet: &Sheet,
+        points: &[[f32; 2]],
+        leg: u8,
+        fade: f32,
+        upto: f32,
+        id: u32,
+    ) {
+        self.pts.clear();
+        self.pts.extend_from_slice(points);
+        self.lay(pt, sheet, leg, fade, upto, id);
+    }
+
+    /// The stroke in `pts`: dipped again first if the load is low or the hand is new.
+    fn lay(&mut self, pt: &mut Painter, sheet: &Sheet, leg: u8, fade: f32, upto: f32, id: u32) {
+        if self.pts.is_empty() {
+            return;
+        }
+        if self.leg != Some(leg) || self.load < REDIP {
+            self.load = 1.0;
+            self.leg = Some(leg);
+        }
+        let load = self.load;
         if self.pts.len() == 1 {
             self.load -= 0.01;
             if upto > 0.0 {
-                blot(
-                    pt,
-                    sheet,
-                    self.pts[0],
-                    [0.0, 1.0],
-                    1.15 + 0.5 * fresh,
-                    fade,
-                    id,
-                );
+                // a dot: the nib set down and lifted, all blot
+                let r = 1.0 + 0.5 * smooth(0.6, 1.0, load) + 0.2 * wobble(id, 931, 0);
+                blot(pt, sheet, self.pts[0], [0.0, 1.0], r, fade, id);
             }
             return;
         }
@@ -266,24 +289,54 @@ impl Pen {
         }
         let first = self.dabs[0];
         lay(pt, sheet, &self.dabs, upto, fade, id);
-        blot(pt, sheet, first.p, first.dir, 0.68 + 0.45 * fresh, fade, id);
+        let r = landing(&first, load, id);
+        if r > 0.0 {
+            blot(pt, sheet, first.p, first.dir, r, fade, id);
+        }
         pools(pt, sheet, &self.dabs, upto, fade);
     }
 }
 
-/// The blot where the nib lands: a drop pressed out of the slit as the tines touch, a little ahead of the
-/// point, its edge soaking into the fibres.
+/// The blot where the nib lands, if it leaves one (its radius, paper units; 0 for none). The drop pressed out
+/// of the slit is the ink the nib carries: big just after a dip, on a pull toward the hand (which sets the
+/// tines down hard) and when the hand rests before it moves; a nib already moving as it touches, half dry,
+/// or pushed away, leaves none. How long the hand rests is its own, the same each time for the same stroke.
+fn landing(first: &Dab, load: f32, id: u32) -> f32 {
+    let still = smooth(14.0, 3.0, first.speed);
+    let pull = first.dir[0] * PULL[0] + first.dir[1] * PULL[1];
+    let down = smooth(-0.3, 0.9, pull);
+    let fresh = smooth(0.5, 1.0, load);
+    let rest = 0.5 + 0.5 * wobble(id, 930, 0);
+    let wet = (0.45 * fresh + 0.35 * still + 0.2 * down) * (0.35 + 0.65 * rest);
+    if wet < 0.3 {
+        0.0
+    } else {
+        0.5 + 1.5 * (wet - 0.3)
+    }
+}
+
+/// The blot: a drop pressed out of the slit as the tines touch, drawn on a little the way the nib goes off,
+/// its edge soaking into the fibres when it is a big one.
 fn blot(pt: &mut Painter, sheet: &Sheet, q: [f32; 2], dir: [f32; 2], r: f32, fade: f32, id: u32) {
     let d = sheet.drawing;
     let j = [BOIL * wobble(id, 901, d), BOIL * wobble(id, 902, d)];
-    let c = [q[0] + dir[0] * 0.35 + j[0], q[1] + dir[1] * 0.35 + j[1]];
+    let c = [
+        q[0] + dir[0] * 0.3 * r + j[0],
+        q[1] + dir[1] * 0.3 * r + j[1],
+    ];
     let px = sheet.scale();
-    pt.disc(sheet.px(c), r * px, 0.25 * px, sheet.ink(1.0 - fade));
+    let ink = sheet.ink(1.0 - fade);
+    pt.disc(sheet.px(c), r * px, 0.25 * px, ink);
+    let tail = [c[0] + dir[0] * r * 0.9, c[1] + dir[1] * r * 0.9];
+    pt.line(sheet.px(c), sheet.px(tail), r * 0.6 * px, 0.25 * px, ink);
+    if r < 1.0 {
+        return;
+    }
     for k in 0..3u32 {
         let a = wobble(id, 910 + k, 0) * std::f32::consts::PI;
         let (s, co) = a.sin_cos();
         let from = [c[0] + co * r * 0.8, c[1] + s * r * 0.8];
-        let len = r * (0.5 + 0.4 * (wobble(id, 920 + k, 0) + 1.0));
+        let len = r * (0.4 + 0.35 * (wobble(id, 920 + k, 0) + 1.0));
         let to = [from[0] + co * len, from[1] + s * len];
         pt.line(
             sheet.px(from),
@@ -334,11 +387,11 @@ fn lay(pt: &mut Painter, sheet: &Sheet, dabs: &[Dab], upto: f32, fade: f32, id: 
     let mut cell = [i32::MIN; 2];
     for dab in dabs.iter().take_while(|x| x.span <= upto) {
         let off = [
-            BOIL * wander(id, 0, d, dab.s, 5.0),
-            BOIL * wander(id, 1, d, dab.s, 5.0),
+            BOIL * wander(id, 0, d, dab.s, KNOT),
+            BOIL * wander(id, 1, d, dab.s, KNOT),
         ];
         let q = [dab.p[0] + off[0], dab.p[1] + off[1]];
-        let w = dab.w * (1.0 + BOIL_W * wander(id, 2, d, dab.s, 2.5));
+        let w = dab.w * (1.0 + BOIL_W * wander(id, 2, d, dab.s, KNOT * 0.5));
         let n = [-dab.dir[1], dab.dir[0]];
         let ink = sheet.ink(dab.density - fade);
         let soft = (0.22 + 0.14 * dab.wet) * px;
@@ -442,6 +495,36 @@ mod tests {
             "{load}"
         );
         assert!(load < REDIP, "the next stroke starts with a dip");
+    }
+
+    #[test]
+    fn the_nib_lands_with_a_blot_only_when_it_rests_wet() {
+        let at = |dir: [f32; 2], speed: f32| Dab {
+            dir,
+            speed,
+            ..Dab::default()
+        };
+        // set down still on a fresh dip and pulled toward the hand: a blot, and a big one
+        let still = (0..8).map(|id| landing(&at(PULL, 2.0), 1.0, id));
+        assert!(
+            still.clone().all(|r| r > 0.0),
+            "{:?}",
+            still.collect::<Vec<_>>()
+        );
+        // already moving, pushed away, half dry: none
+        let push = [-PULL[0], -PULL[1]];
+        assert!((0..8).all(|id| landing(&at(push, 20.0), 0.5, id) == 0.0));
+        // eight quick rays on a fresh dip, each its own way: some blot, some don't, not all alike
+        let rays: Vec<f32> = (0..8u32)
+            .map(|k| {
+                let a = k as f32 * std::f32::consts::FRAC_PI_4;
+                landing(&at([a.cos(), a.sin()], 20.0), 1.0 - 0.05 * k as f32, k)
+            })
+            .collect();
+        assert!(
+            rays.contains(&0.0) && rays.iter().any(|&r| r > 0.0),
+            "{rays:?}"
+        );
     }
 
     #[test]
