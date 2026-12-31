@@ -87,7 +87,7 @@ How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, 
 - **The held background**, painted once on its own sheet: the sky's flat grey wash, the sea's pale wash, the
   land a dark wash with a ragged edge. The sky's clouds are on the cel instead, in pen (`sky.rs`): banks of long
   level strokes broken where the pen lifted, closer together toward the horizon, inked again each drawing; the
-  close view's horizon is ruled in pen in a few overlapping pulls.
+  horizon is ruled in pen in a few overlapping pulls, in the close view and on the chart alike.
 - **The moving sea, first**: sixteen drawings of the waves made once, before anything else moves: the film's
   net of wandering pen lines in two slanting families over the real sea and its real coast, crowding toward the
   horizon; through the cycle each line rolls along itself and sways, and each drawing has its own small

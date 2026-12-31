@@ -32,10 +32,11 @@ fn close_sea(px: vec2<f32>, horizon: f32, k: f32, ppp: f32) -> f32 {
   let near = clamp(dy / (h - horizon), 0.0, 1.0);
   let pen = mix(0.6, 1.7, near);
   let ph = k / 16.0;
-  let one = family(b, a, 1.0, ph, k, pen);
-  let two = family(b, a, -1.0, ph + 0.37, k, pen);
+  let one = family(b, a, 1.0, ph, k, pen, 1.0);
+  let two = family(b, a, -1.0, ph + 0.37, k, pen, 1.0);
   let line = max(one, two * 0.85);
-  let sea = 0.90 - (fbm(px * 0.003) - 0.5) * 0.04 - 0.05 * (1.0 - near);
+  // the water's paper flat out to the horizon: no haze laid toward it, the distance told by the pen alone
+  let sea = 0.90 - (fbm(px * 0.003) - 0.5) * 0.02;
   return select(mix(sea, 0.22, line * 0.85), s, px.y < horizon);
 }
 
@@ -122,8 +123,10 @@ fn paper(px: vec2<f32>, under: f32, open: f32, ppp: f32) -> f32 {
   // light enough that the land's black and the paper's white stay two things under it
   let grain = (hash2(gp + vec2<f32>(frame * 1.37, frame * 0.71)) - 0.5) * 0.055
             + (noise2(gp * 0.5 + frame) - 0.5) * 0.03;
-  // the close view's flat washes take the stock's grain more quietly than the chart's busy drawing
-  g = g * flick + grain * mix(1.0, 0.6, step(0.5, u.spare1.x));
+  // the close view's flat washes take the stock's grain more quietly than the chart's busy drawing, and the
+  // land's black more quietly still, so it reads as solid ink and not as noise
+  let dark = 1.0 - smoothstep(0.12, 0.4, g);
+  g = g * flick + grain * mix(1.0, 0.6, step(0.5, u.spare1.x)) * mix(1.0, 0.5, dark);
   let c = i.uv - 0.5;
   g = g * (1.0 - dot(c, c) * 0.55);
   // no scratches and no dust: on the land's black a thin pale line held for frames reads as a seam in the

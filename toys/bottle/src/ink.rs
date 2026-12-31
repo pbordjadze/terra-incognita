@@ -234,7 +234,7 @@ pub fn sea(pt: &mut Painter, s: &Sea) {
 /// camera when it trucks in.
 fn sky(pt: &mut Painter, s: &Sea) {
     let v = s.view;
-    let drawing = (s.t * crate::stage::FPS / crate::stage::TWOS as f64).round() as u32;
+    let drawing = (s.t * crate::stage::FPS / crate::stage::TWOS as f64).floor() as u32;
     let lens = |p: [f32; 2]| {
         let q = v.lensed([p[0] as f64, p[1] as f64]);
         [q[0] as f32, q[1] as f32]
@@ -249,6 +249,12 @@ fn sky(pt: &mut Painter, s: &Sea) {
     };
     let mut work = Vec::with_capacity(16);
     crate::sky::clouds(pt, &clouds, drawing, v.ppp as f32, &mut work);
+    // where the wash of the sky stops at the sea, the horizon ruled in pen as in the close view, carried with
+    // the camera: trucked in, it is ruled across the screen at the height the lens puts it
+    let y = lens([0.0, v.horizon() as f32])[1];
+    if y > 0.0 && y < v.size[1] as f32 {
+        crate::sky::horizon(pt, 0.0, v.size[0] as f32, y, drawing, v.ppp as f32);
+    }
 }
 
 /// The swell's period under the waiting bottle (seconds), and how often it sends a ring out.
@@ -261,9 +267,11 @@ const RINGS: f32 = 1.6;
 fn waiting(pt: &mut Painter, s: &Sea, at: [f32; 2]) {
     let ppp = s.view.ppp as f32;
     let len = size_at(s.view, s.near, -74.7, 35.4) * 1.9;
-    let t = s.t as f32;
     let tau = std::f32::consts::TAU;
-    let drawing = (s.t * crate::stage::FPS / crate::stage::TWOS as f64).round() as u32;
+    let drawing = (s.t * crate::stage::FPS / crate::stage::TWOS as f64).floor() as u32;
+    // posed for the drawing, not the moment it happens to be inked: the same drawing is the same pose, its
+    // whites where they were, however often the cel is inked again within it
+    let t = (drawing as f64 * crate::stage::TWOS as f64 / crate::stage::FPS) as f32;
     let swell = (tau * t / SWELL).sin();
     let lift = len * 0.2 * swell;
     let angle = 0.42 * (tau * t / 2.3 + 0.5).sin();
@@ -282,7 +290,8 @@ fn waiting(pt: &mut Painter, s: &Sea, at: [f32; 2]) {
         );
     }
     let p = [at[0], at[1] - len * 0.2 - lift];
-    ripple(pt, p, len, tau * t / SWELL, 0.9);
+    // no white ripple under it: white on the sea's near-white paper only showed as a pale smudge, changing
+    // length from drawing to drawing; the rings in pen carry the stirred water
     bottle(pt, p, len, angle, BLACK, 0.95);
     if swell > 0.55 {
         catch(pt, p, len, angle, drawing, ppp);
@@ -296,7 +305,9 @@ fn catch(pt: &mut Painter, p: [f32; 2], len: f32, angle: f32, drawing: u32, ppp:
     let (s, c) = angle.sin_cos();
     let at = |a: f32, side: f32| [p[0] + s * a + c * side, p[1] - c * a + s * side];
     let o = at(0.12 * len, -0.07 * len);
-    let w = (0.6 * ppp).max(0.6);
+    // cut wide enough that the gate's weave, moving the print a part of a pixel each frame, never thins a white
+    // line to grey and back
+    let w = (1.0 * ppp).max(1.5);
     let wob = |k: u32, j: u32| crate::curve::wobble(k, j, drawing);
     for k in 0..4u32 {
         let dir = angle + std::f32::consts::FRAC_PI_2 * k as f32 + 0.1 * wob(k, 1);
@@ -307,7 +318,7 @@ fn catch(pt: &mut Painter, p: [f32; 2], len: f32, angle: f32, drawing: u32, ppp:
         pt.line(
             mid,
             [o[0] + dc * reach, o[1] + ds * reach],
-            w * 0.45,
+            w * 0.6,
             0.5,
             WHITE,
         );

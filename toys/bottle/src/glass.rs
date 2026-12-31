@@ -404,11 +404,7 @@ fn cross(pt: &mut Painter, g: &Glass, work: &mut Work) {
 /// marks on it, dark, wrapped round the near half of the roll.
 fn note(pt: &mut Painter, g: &Glass, work: &mut Work) {
     let (a0, a1, r) = ROLL;
-    let paper = g.grey((g.paper + 0.05).min(0.97), 1.0);
-    for k in 0..=6 {
-        let s = -r * 0.85 + r * 1.7 * k as f32 / 6.0;
-        pt.line(g.at(a0, s), g.at(a1, s), r * 0.2 * g.len, 0.8, paper);
-    }
+    roll_paper(pt, g);
     if g.marks.is_empty() {
         scribble(pt, g, work);
     } else {
@@ -473,6 +469,35 @@ fn note(pt: &mut Painter, g: &Glass, work: &mut Work) {
         7,
         work,
     );
+}
+
+/// The roll's bare paper, laid as the glass's light is, in strokes along it: above the water whole, each
+/// starting at its own place by the roll's end so the end is cut by the pen and not ruled; under the water
+/// only some of them, broken and greyer, as the rest of the glass is seen through the sea.
+fn roll_paper(pt: &mut Painter, g: &Glass) {
+    let (a0, a1, r) = ROLL;
+    let paper = g.grey((g.paper + 0.05).min(0.97), 1.0);
+    let drowned = g.grey(g.paper - 0.02, 0.55);
+    let parts = 14;
+    let width = r * 0.2 * g.len;
+    for k in 0..=6u32 {
+        let s = -r * 0.85 + r * 1.7 * k as f32 / 6.0;
+        let start = a0 + 0.006 + 0.012 * curve::wobble(k, 40, 0).abs();
+        for j in 0..parts {
+            let (u0, u1) = (j as f32 / parts as f32, (j + 1) as f32 / parts as f32);
+            let (p0, p1) = (
+                g.at(start + (a1 - start) * u0, s),
+                g.at(start + (a1 - start) * u1, s),
+            );
+            if !g.wet(p0) && !g.wet(p1) {
+                pt.line(p0, p1, width, 0.8, paper);
+            } else if curve::wobble(k * 31 + j, 41, 0) > 0.1 {
+                // a dash of it, short of the next, held from drawing to drawing
+                let q = [p0[0] + (p1[0] - p0[0]) * 0.7, p0[1] + (p1[1] - p0[1]) * 0.7];
+                pt.line(p0, q, width * 0.8, 0.8, drowned);
+            }
+        }
+    }
 }
 
 /// The note's marks on the roll: the paper's width along it, its height round the near half of it, the ink
