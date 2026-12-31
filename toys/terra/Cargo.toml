@@ -79,6 +79,8 @@ swarm = { path = "../swarm" }
 pebbles = { path = "../pebbles" }
 kecak = { path = "../kecak" }
 castells = { path = "../castells" }
+ringing = { path = "../ringing" }
+fiddlers = { path = "../fiddlers" }
 
 [[bin]]
 name = "terra-check"

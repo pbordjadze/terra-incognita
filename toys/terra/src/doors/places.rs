@@ -807,5 +807,27 @@ fn party() -> Vec<Door> {
             museum: castells::museum,
             open: rooms::open::<castells::Castells>,
         },
+        Door {
+            id: "ringing",
+            name: "Ringing",
+            place: "Boughton under Blean, Kent",
+            line: "Eight bells change places, row by row.",
+            at: [ringing::PLACE.0, ringing::PLACE.1],
+            tint: [0.86, 0.70, 0.40],
+            degree: 3,
+            museum: ringing::museum,
+            open: rooms::open::<ringing::Ringing>,
+        },
+        Door {
+            id: "fiddlers",
+            name: "Fiddlers",
+            place: "East Point, Darwin",
+            line: "Crabs wave together at low tide.",
+            at: [fiddlers::PLACE.0, fiddlers::PLACE.1],
+            tint: [0.95, 0.45, 0.35],
+            degree: 0,
+            museum: fiddlers::museum,
+            open: rooms::open::<fiddlers::Fiddlers>,
+        },
     ]
 }

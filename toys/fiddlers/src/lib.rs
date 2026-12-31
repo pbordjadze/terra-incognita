@@ -461,36 +461,7 @@ impl Toy for Fiddlers {
     }
 
     fn museum(&self) -> Vec<Exhibit> {
-        vec![
-            Exhibit::look(
-                "Three-colour separation",
-                "Arthur and Corinne Cantrill, Melbourne, from 1976",
-                "One scene shot three times on black-and-white film, through red, green and blue, and printed together. What moved comes out in colour.",
-            )
-            .at(144.96, -37.81)
-            .see("Read about it", "https://s8cinema.com/en/2022/06/02/carte-blanche-arsenal-berlin-the-cantrills-and-three-colour-separation/"),
-            Exhibit::sound(
-                "Arthur Cantrill's soundtracks",
-                "Chromatic Mysteries: soundtracks 1963 to 2009",
-                "Environmental sound, bird calls and bowed glass, made to fit the finished pictures.",
-            )
-            .at(144.96, -37.81)
-            .see("Read a review", "https://www.cyclicdefrost.com/2010/10/arthur-cantrill-%e2%80%93-chromatic-mysteries-soundtracks-1963-2009-shame-file-music/"),
-            Exhibit::real(
-                "Experiments with robots explain synchronized courtship in fiddler crabs",
-                "Reaney, Sims, Sims, Jennions and Backwell, Current Biology, 2008",
-                "Females did not choose the males waving together. They chose the one who waved first.",
-            )
-            .at(130.82, -12.41)
-            .see("Read the paper's record", "https://openresearch-repository.anu.edu.au/items/adc91790-2bfc-42cf-9b4d-93f8f6567c41"),
-            Exhibit::place(
-                "East Point Reserve, Darwin",
-                "On the mudflat at low tide, best at the neap tides",
-                "The studies were done here at low tide, during the neap tides.",
-            )
-            .here()
-            .see("Read a study from the reserve", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4909207"),
-        ]
+        crate::museum()
     }
 
     fn switches(&self) -> Vec<Switch> {
@@ -508,3 +479,37 @@ impl Toy for Fiddlers {
 }
 
 toy_kit::ios_shell!(Fiddlers);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<Exhibit> {
+    vec![
+        Exhibit::look(
+            "Three-colour separation",
+            "Arthur and Corinne Cantrill, Melbourne, from 1976",
+            "One scene shot three times on black-and-white film, through red, green and blue, and printed together. What moved comes out in colour.",
+        )
+        .at(144.96, -37.81)
+        .see("Read about it", "https://s8cinema.com/en/2022/06/02/carte-blanche-arsenal-berlin-the-cantrills-and-three-colour-separation/"),
+        Exhibit::sound(
+            "Arthur Cantrill's soundtracks",
+            "Chromatic Mysteries: soundtracks 1963 to 2009",
+            "Environmental sound, bird calls and bowed glass, made to fit the finished pictures.",
+        )
+        .at(144.96, -37.81)
+        .see("Read a review", "https://www.cyclicdefrost.com/2010/10/arthur-cantrill-%e2%80%93-chromatic-mysteries-soundtracks-1963-2009-shame-file-music/"),
+        Exhibit::real(
+            "Experiments with robots explain synchronized courtship in fiddler crabs",
+            "Reaney, Sims, Sims, Jennions and Backwell, Current Biology, 2008",
+            "Females did not choose the males waving together. They chose the one who waved first.",
+        )
+        .at(130.82, -12.41)
+        .see("Read the paper's record", "https://openresearch-repository.anu.edu.au/items/adc91790-2bfc-42cf-9b4d-93f8f6567c41"),
+        Exhibit::place(
+            "East Point Reserve, Darwin",
+            "On the mudflat at low tide, best at the neap tides",
+            "The studies were done here at low tide, during the neap tides.",
+        )
+        .here()
+        .see("Read a study from the reserve", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4909207"),
+    ]
+}

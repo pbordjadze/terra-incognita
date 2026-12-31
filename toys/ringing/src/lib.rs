@@ -508,32 +508,7 @@ impl Toy for Ringing {
     }
 
     fn museum(&self) -> Vec<Exhibit> {
-        vec![
-            Exhibit::look(
-                "Ivor the Engine",
-                "Smallfilms: Oliver Postgate and Peter Firmin, Blean, Kent, 1959",
-                "Card cut-outs painted in watercolour, held with pins and Blu-Tack, moved by hand a frame at a time under a 16 mm camera, in a cowshed.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Ivor_the_Engine"),
-            Exhibit::sound(
-                "The music of Ivor the Engine",
-                "Vernon Elliott, bassoonist, for Smallfilms, 1959",
-                "His bassoon led the tunes. Here it plays the calls, and the bells sound from their own partials.",
-            )
-            .see("Read about him", "https://en.wikipedia.org/wiki/Vernon_Elliott"),
-            Exhibit::real(
-                "Change ringing",
-                "England, from the seventeenth century",
-                "Each bell strikes once a row and moves at most one place, so a band rings thousands of rows with no music written down.",
-            )
-            .see("Learn to ring", "https://cccbr.org.uk/bellringing/learn/"),
-            Exhibit::place(
-                "St Peter & St Paul, Boughton under Blean, Kent",
-                "Eight bells, the tenor 11 cwt in F sharp; four cast in 1775",
-                "The band practises on Tuesday evenings. Dove's Guide says to check first, then listen from the churchyard.",
-            )
-            .see("See the bells in Dove's Guide", "https://dove.cccbr.org.uk/tower/15182"),
-        ]
+        crate::museum()
     }
 
     fn switches(&self) -> Vec<Switch> {
@@ -548,3 +523,36 @@ impl Toy for Ringing {
 }
 
 toy_kit::ios_shell!(Ringing);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<Exhibit> {
+    vec![
+        Exhibit::look(
+            "Ivor the Engine",
+            "Smallfilms: Oliver Postgate and Peter Firmin, Blean, Kent, 1959",
+            "Card cut-outs painted in watercolour, held with pins and Blu-Tack, moved by hand a frame at a time under a 16 mm camera, in a cowshed.",
+        )
+        .at(1.03, 51.31)
+        .see("Read about it", "https://en.wikipedia.org/wiki/Ivor_the_Engine"),
+        Exhibit::sound(
+            "The music of Ivor the Engine",
+            "Vernon Elliott, bassoonist, for Smallfilms, 1959",
+            "His bassoon led the tunes. Here it plays the calls, and the bells sound from their own partials.",
+        )
+        .at(1.03, 51.31)
+        .see("Read about him", "https://en.wikipedia.org/wiki/Vernon_Elliott"),
+        Exhibit::real(
+            "Change ringing",
+            "England, from the seventeenth century",
+            "Each bell strikes once a row and moves at most one place, so a band rings thousands of rows with no music written down.",
+        )
+        .here()
+        .see("Learn to ring", "https://cccbr.org.uk/bellringing/learn/"),
+        Exhibit::place(
+            "St Peter & St Paul, Boughton under Blean, Kent",
+            "Eight bells, the tenor 11 cwt in F sharp; four cast in 1775",
+            "The band practises on Tuesday evenings. Dove's Guide says to check first, then listen from the churchyard.",
+        )
+        .see("See the bells in Dove's Guide", "https://dove.cccbr.org.uk/tower/15182"),
+    ]
+}

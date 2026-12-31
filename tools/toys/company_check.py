@@ -2,7 +2,8 @@
 """Every toy on Terra's globe played with someone else wears its mark, and no toy played alone does: Terra's
 `doors/play.rs` names each toy for two or for a group (its light then wears a hairline orbit with beads), and a
 toy's code says how it is played. A toy whose crate uses the kit's seats (several people on one screen) or
-plays together (`together`, a link, a gift, a room of phones, the world's one shared game) must be named in
+plays together (`together`, a link, a gift, a room of phones, the world's one shared game, or a round held
+by the whole table, `rounds::Play::Together`) must be named in
 play.rs; one named there must use one of them. Fails, naming the toy. Ids in play.rs not yet on the globe are
 games still coming and are left alone. Run by ci/lint.sh.
 
@@ -59,6 +60,9 @@ def plays_with_others(crate: Path) -> bool:
     for f in (crate / "src").rglob("*.rs"):
         src = f.read_text()
         if any(m in LINES for m in PATH.findall(src)):
+            return True
+        # a table's game on the kit's rounds held or lost together (Ringing's band: its seats are its ropes)
+        if "Play::Together" in src:
             return True
         for group in USE.findall(src):
             depth, top = 0, ""

@@ -1,0 +1,55 @@
+{
+ "strict_taps": true,
+ "_": "Ringing, its light at Boughton under Blean, Kent, gathered with Murmuration's: three touches bring the Earth near enough to part them and the fourth raises Ringing's card; the card touched, it opens; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":0.9,\"lat\":51.3,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"scramble\",\"monarchs\",\"biobay\",\"shimmering\",\"sardines\",\"marsh\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"swarm\",\"pebbles\",\"kecak\",\"castells\",\"ringing\",\"fiddlers\"]}",
+ "seconds": 28.0,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "ringing"
+  },
+  {
+   "t": 5.5,
+   "tap": "ringing"
+  },
+  {
+   "t": 8.5,
+   "tap": "ringing"
+  },
+  {
+   "t": 11.5,
+   "tap": "ringing"
+  },
+  {
+   "t": 14.0,
+   "tap": "card"
+  },
+  {
+   "t": 21.0,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 11.4,
+   "name": "parted"
+  },
+  {
+   "t": 13.8,
+   "name": "card"
+  },
+  {
+   "t": 20.0,
+   "name": "open"
+  },
+  {
+   "t": 27.0,
+   "name": "back"
+  }
+ ]
+}
