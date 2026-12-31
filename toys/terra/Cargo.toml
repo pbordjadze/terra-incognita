@@ -75,6 +75,7 @@ floods = { path = "../floods" }
 ijen = { path = "../ijen" }
 paradise = { path = "../paradise" }
 fakarava = { path = "../fakarava" }
+carrom = { path = "../carrom" }
 bottle = { path = "../bottle" }
 barrel = { path = "../barrel" }
 quebrada = { path = "../quebrada" }

@@ -1,0 +1,1 @@
+{"_": "The toy's strength: three stars in each margin it plays; a tap on them lights one more (or back to one).", "size": [1179, 2556], "ppp": 3, "seconds": 4, "fps": 20, "events": [{"t": 1.0, "tap": "stars"}, {"t": 2.0, "tap": "stars"}], "shots": [{"t": 0.9, "name": "two"}, {"t": 1.5, "name": "three"}, {"t": 2.5, "name": "one"}]}

@@ -319,6 +319,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "carrom"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "catatumbo"
 version = "0.1.0"
 dependencies = [
@@ -1764,6 +1776,7 @@ dependencies = [
  "bubblers",
  "bytemuck",
  "calving",
+ "carrom",
  "catatumbo",
  "delta",
  "elkmont",
