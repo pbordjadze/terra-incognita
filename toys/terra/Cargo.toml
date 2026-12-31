@@ -77,6 +77,10 @@ paradise = { path = "../paradise" }
 fakarava = { path = "../fakarava" }
 dominoes = { path = "../dominoes" }
 terni = { path = "../terni" }
+bottle = { path = "../bottle" }
+barrel = { path = "../barrel" }
+quebrada = { path = "../quebrada" }
+tigerfish = { path = "../tigerfish" }
 
 [[bin]]
 name = "terra-check"

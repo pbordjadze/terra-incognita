@@ -15,8 +15,8 @@
 //!   where it reads it (`kotlin.rs` places each read): a key of the same name elsewhere doesn't answer for it.
 
 use crate::chrome::{
-    About, Button, Chrome, Credit, Feel, In, Mark, MarkKind, Out, Page, Reaction, Senses, Sheet,
-    Visit, Wing,
+    About, Button, Chrome, Credit, Feel, Halls, In, Mark, MarkKind, Out, Page, Reaction, Senses,
+    Sheet, Visit, Wing,
 };
 use crate::info::Exhibit;
 use crate::museum::Kind;
@@ -25,7 +25,7 @@ use crate::{Haptic, Label};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-const SWIFT: [(&str, &str); 5] = [
+const SWIFT: [(&str, &str); 6] = [
     (
         "Chrome.swift",
         include_str!("../../../../ios/Sources/Chrome.swift"),
@@ -46,6 +46,10 @@ const SWIFT: [(&str, &str); 5] = [
         "Reactions.swift",
         include_str!("../../../../ios/Sources/Reactions.swift"),
     ),
+    (
+        "Halls.swift",
+        include_str!("../../../../ios/Sources/Halls.swift"),
+    ),
 ];
 const KOTLIN: &str =
     include_str!("../../../../android/app/src/main/java/com/pbordjadze/terraincognita/Chrome.kt");
@@ -62,6 +66,7 @@ fn value_for(key: &str) -> Value {
         "feel" => json!("love"),
         "kind" => json!("look"),
         "scale" => json!(1.25),
+        "link" => json!("bottle/~AQID"),
         _ => panic!("a frame sends `{key}`, which this test has no value for: add it to value_for"),
     }
 }
@@ -324,6 +329,7 @@ fn full_chrome() -> Chrome {
             feel: Some(Feel::Meh),
             laggy: true,
         }),
+        halls: Some(Halls::all(Kind::Sound)),
     }
 }
 
@@ -333,6 +339,14 @@ fn events() -> Vec<Out> {
         seconds: 42,
         returning: true,
         reaction: Reaction { feel, laggy: false },
+        left: Some(crate::play::Left::Back),
+        wait_ms: Some(400),
+        screen: Some("large".into()),
+        play: crate::play::Play {
+            touches: 3,
+            rounds: 2,
+            ..Default::default()
+        },
     };
     let mut out: Vec<Out> = [Haptic::Tick, Haptic::Soft, Haptic::Firm, Haptic::Thud]
         .into_iter()
@@ -340,7 +354,11 @@ fn events() -> Vec<Out> {
         .collect();
     // (each kind of event: a new one must be added here, or this stops compiling)
     let _every = |o: &Out| match o {
-        Out::Haptic { .. } | Out::File | Out::Visit { .. } => (),
+        Out::Haptic { .. }
+        | Out::File
+        | Out::Visit { .. }
+        | Out::Note { .. }
+        | Out::Share { .. } => (),
     };
     out.extend([
         Out::File,
@@ -348,6 +366,17 @@ fn events() -> Vec<Out> {
             visit: visit(Some(Feel::Love)),
         },
         Out::Visit { visit: visit(None) },
+        Out::Share {
+            url: "https://paulbordjadze.com/terraforma/#bottle/~AQID".into(),
+            link: "bottle/~AQID".into(),
+            words: "A bottle, thrown for you".into(),
+        },
+        Out::Note {
+            note: crate::play::Note::Trouble {
+                toy: "monarchs".into(),
+                what: "gpu".into(),
+            },
+        },
     ]);
     out
 }
@@ -512,9 +541,7 @@ fn every_decodable_struct_of_the_iphone_is_in_a_file_this_test_reads() {
 #[test]
 fn every_chrome_the_kit_writes_decodes_on_the_iphone() {
     let structs = swift_structs();
-    for needed in [
-        "Chrome", "Mark", "Sheet", "Exhibit", "Label", "ToyEvent", "Visit",
-    ] {
+    for needed in ["Chrome", "Mark", "Sheet", "Exhibit", "Label", "ToyEvent"] {
         assert!(
             structs.contains_key(needed),
             "no Decodable struct {needed} in ios/Sources"

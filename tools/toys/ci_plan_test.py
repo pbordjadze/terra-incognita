@@ -194,6 +194,8 @@ def main():
         root = Path(tmp)
         repo_at(root)
         for paths, ref, message, check, ipa, kit, apk in CASES:
+            # (each from main: a branch is judged on all it changed since it left main)
+            git(root, 'checkout', '-q', '-B', 'case', 'origin/main')
             got = decide(root, paths, ref, message)[:4]
             if got != (check, ipa, kit, apk):
                 bad.append(f'{paths} on {ref} ({message!r}): got check={got[0]} ipa={got[1]} kit={got[2]} apk={got[3]}, '
@@ -214,9 +216,26 @@ def main():
         if sorted(p for j in terra for p in j['plans'].split()) != ALL:
             bad.append('a branch that changed Terra in an earlier push played only some of its plans')
         bad += joins(root)
+        # a branch that changed Frost merges in a main that changed the kit (already checked on main): Frost and
+        # Terra are checked, against the merged kit, not every toy
+        git(root, 'checkout', '-q', '-B', 'case', 'origin/main')
+        decide(root, ['toys/frost/src/lib.rs'], 'claude/x', 'Frost')
+        git(root, 'checkout', '-q', '-B', 'kit-main', 'origin/main')
+        decide(root, ['toys/crates/toy-kit/src/lib.rs'], 'main', 'Kit')
+        git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+        git(root, 'checkout', '-q', 'case')
+        before = git(root, 'rev-parse', 'HEAD')
+        git(root, '-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-edit', 'kit-main')
+        sha = git(root, 'rev-parse', 'HEAD')
+        out = subprocess.run([sys.executable, str(root / 'tools' / 'toys' / 'ci_plan.py'), 'push', 'claude/x', before, sha, 'Merge main'],
+                             cwd=root, check=True, capture_output=True, text=True).stdout
+        got = json.loads(dict(line.split('=', 1) for line in out.splitlines())['check'])
+        if got != ['frost', 'terra']:
+            bad.append(f'a branch merging in a main that changed the kit: checked {got}, want [frost, terra]')
+        git(root, 'update-ref', 'refs/remotes/origin/main', git(root, 'rev-parse', 'main'))
     for line in bad:
         print(line)
-    n = len(CASES) + len(SHARD_CASES) + 1 + len(JOIN_CASES) + 1
+    n = len(CASES) + len(SHARD_CASES) + 1 + len(JOIN_CASES) + 2
     print(f'ci_plan: {n - len(bad)} of {n} decisions right')
     return 1 if bad else 0
 

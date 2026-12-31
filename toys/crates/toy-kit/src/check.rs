@@ -28,7 +28,7 @@
 //!     { "t": 6.5, "gravity": [0.3, 0, -0.95], "for": 2.0 }, { "t": 6.5, "field": [0, 20, -40] }, { "t": 7, "heading": 90 },
 //!     { "t": 0.2, "open": "build/screw/song.wav" },
 //!     { "t": 7.0, "tap": "switches" }, { "t": 7.5, "switch": [1, false] },
-//!     { "t": 9.0, "show": "demo" }
+//!     { "t": 9.0, "show": "demo" }, { "t": 9.5, "show": "hall animation" }
 //!   ],
 //!   "shots": [0.5, { "t": 3.5, "name": "pinched" }],
 //!   "film": { "from": 0, "to": 8, "every": 0.1, "fingers": true },
@@ -51,7 +51,7 @@
 //! must be open). `gravity`, `field` and `heading` are what the phone feels from then on (`Ctx::sensors`:
 //! gravity in g and the magnetic field in µT in the device's frame, the heading in degrees from magnetic
 //! north), with `for` eased there over that long from what it felt; until a plan gives one, the toy has
-//! no such sense, as in a desktop browser.
+//! no such sense, as in a desktop browser. `days_later` and `gift`: a friend's gift (gift.rs).
 //!
 //! **Places.** Wherever a plan gives a point (`tap`, `hold`, `drag`'s ends, `pinch`'s fingers,
 //! `down`/`move`/`up`) it may instead name a place, resolved at the moment the event starts: a name
@@ -93,60 +93,9 @@ use std::path::{Path, PathBuf};
 #[path = "check_plan.rs"]
 mod plan;
 pub use plan::*;
-
-/// Where each finger is down at `t` (points), from a plan's point events: a finger is down from its
-/// `down` (or a tap, hold or drag's start) to its `up`.
-pub fn fingers_at(pointers: &[(f64, Option<PointerEvent>)], t: f64) -> Vec<[f64; 2]> {
-    let mut down: BTreeMap<u64, [f64; 2]> = BTreeMap::new();
-    for (at, e) in pointers {
-        if *at > t + 1e-9 {
-            break;
-        }
-        let Some(e) = e else { continue };
-        match e.phase {
-            Phase::Down | Phase::Move => {
-                down.insert(e.id, [e.x, e.y]);
-            }
-            Phase::Up | Phase::Cancel => {
-                down.remove(&e.id);
-            }
-        }
-    }
-    down.into_values().collect()
-}
-
-/// A soft white ring a fingertip wide (44 pt) at each place, drawn over an RGBA frame.
-pub fn draw_fingers(px: &mut [u8], w: u32, h: u32, ppp: f64, at: &[[f64; 2]]) {
-    let r = 22.0 * ppp;
-    let lw = 2.5 * ppp;
-    for p in at {
-        let (cx, cy) = (p[0] * ppp, p[1] * ppp);
-        let (x0, x1) = (
-            ((cx - r - lw).floor().max(0.0)) as u32,
-            ((cx + r + lw).ceil().min(w as f64 - 1.0)) as u32,
-        );
-        let (y0, y1) = (
-            ((cy - r - lw).floor().max(0.0)) as u32,
-            ((cy + r + lw).ceil().min(h as f64 - 1.0)) as u32,
-        );
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                let d = ((x as f64 + 0.5 - cx).powi(2) + (y as f64 + 0.5 - cy).powi(2)).sqrt();
-                // the ring, and a faint fill inside it
-                let ring = (1.0 - ((d - r).abs() / lw)).clamp(0.0, 1.0) * 0.85;
-                let fill = if d < r { 0.12 } else { 0.0 };
-                let a = ring.max(fill);
-                if a <= 0.0 {
-                    continue;
-                }
-                let i = ((y * w + x) * 4) as usize;
-                for c in 0..3 {
-                    px[i + c] = (px[i + c] as f64 * (1.0 - a) + 255.0 * a).round() as u8;
-                }
-            }
-        }
-    }
-}
+#[path = "check_fingers.rs"]
+mod fingers;
+pub use fingers::{draw_fingers, fingers_at};
 
 /// A plan's fingers as pointer events, in time order (the events whose places are all points; a
 /// named place needs the toy, which the player asks as it plays).
@@ -282,6 +231,8 @@ enum What {
     Switch(usize, bool),
     /// The event's `show`: one of the sheet's buttons.
     Show,
+    /// The event's `days_later` and `gift`: the day moved on, a friend's link opened (gift.rs).
+    Gift,
     /// The event's senses (`gravity`, `field`, `heading`), `k` of the way there from what the phone felt.
     Sense(f64),
 }
@@ -373,6 +324,7 @@ fn schedule(events: &[Event]) -> Vec<Item> {
             e.open.as_ref().map(|_| What::Open),
             e.switch.map(|(i, on)| What::Switch(i, on)),
             e.show.as_ref().map(|_| What::Show),
+            (e.gift.is_some() || e.days_later.is_some()).then_some(What::Gift),
         ];
         out.extend(
             others
@@ -488,6 +440,7 @@ impl<T: Toy> Run<T> {
         ppp: f64,
         items: Vec<Item>,
     ) -> anyhow::Result<Run<T>> {
+        crate::gift::forget_shares(); // (each plan starts on the check's day, having shared nothing)
         let mut ctx = Ctx::new(gpu, Box::new(DirAssets(assets_dir(name))), w, h, ppp);
         ctx.night = plan.night;
         ctx.reduce_motion = plan.reduce_motion;
@@ -562,26 +515,38 @@ impl<T: Toy> Run<T> {
                     })?;
                     self.host.opened(f);
                 }
-                What::Switch(i, on) => {
-                    let n = self.host.toy.switches().len();
-                    if (self.strict && self.host.info.rules().is_none()) || i >= n {
-                        anyhow::bail!(
-                            "event at t={}: switch {i}: the sheet must be open (tap \"switches\" first) and the toy has {n} rules",
-                            events[it.ev].t
-                        );
-                    }
-                    self.host.set_switch(i, on);
-                }
+                What::Switch(i, on) => self.switch(i, on, events[it.ev].t)?,
                 What::Show => self.show(&events[it.ev], it.t)?,
+                What::Gift => crate::gift::play(&mut self.host, &events[it.ev])?,
             }
             self.next += 1;
         }
         Ok(())
     }
 
-    /// One of the sheet's buttons pressed (`show`: "demo", "origins" or a museum wing).
+    /// A rule on the sheet's switches turned (`switch`; the sheet must be open).
+    fn switch(&mut self, i: usize, on: bool, t: f64) -> anyhow::Result<()> {
+        let n = self.host.toy.switches().len();
+        if (self.strict && self.host.info.rules().is_none()) || i >= n {
+            anyhow::bail!(
+                "event at t={t}: switch {i}: the sheet must be open (tap \"switches\" first) and the toy has {n} rules"
+            );
+        }
+        self.host.set_switch(i, on);
+        Ok(())
+    }
+
+    /// One of the sheet's buttons pressed (`show`: "demo", "origins" or a museum wing), or a wing's Earth picked in
+    /// the frame's switch (`"hall sound"`: `Chrome::halls`).
     fn show(&mut self, e: &Event, t: f64) -> anyhow::Result<()> {
         let show = e.show.as_deref();
+        if let Some(kind) = show
+            .and_then(|s| s.strip_prefix("hall "))
+            .and_then(crate::info::Kind::by_wing)
+        {
+            self.host.send(crate::chrome::In::Hall { kind });
+            return Ok(());
+        }
         if self.strict && show != Some("demo") && !self.host.info.sheet_open() {
             anyhow::bail!("event at t={}: show {show:?}: tap \"info\" first", e.t);
         }
@@ -849,6 +814,7 @@ pub fn play_with<T: Toy>(
             }
         }
     }
+    crate::gift::write_shares(out, log);
     if plan.audio {
         let p = out.join("audio.wav");
         write_wav(&p, &sound, 2, rate as u32)?;
@@ -868,8 +834,7 @@ pub fn play_with<T: Toy>(
     if film_i > 0 {
         writeln!(
             log,
-            "film {} frames in {}",
-            film_i,
+            "film {film_i} frames in {}",
             out.join("film").display()
         )?;
     }

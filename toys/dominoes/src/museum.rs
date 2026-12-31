@@ -21,7 +21,8 @@ pub fn exhibits() -> Vec<Exhibit> {
         .see(
             "Read the study",
             "https://repository.uantwerpen.be/docman/irua/e196a5/133315.pdf",
-        ),
+        )
+        .at(-82.38, 23.13),
         Exhibit::sound(
             "Son",
             "Havana's sextets and septets, 1920s and 30s",
@@ -30,13 +31,15 @@ pub fn exhibits() -> Vec<Exhibit> {
         .see(
             "Read about it",
             "https://www.pbs.org/buenavista/music/a_son.html",
-        ),
+        )
+        .at(-82.38, 23.13),
         Exhibit::real(
             "Cuban dominoes",
             "Dominó de parejas, as pagat.com sets it out",
             "Double-nine, ten tiles each and fifteen left sleeping. The winners score every pip left in their opponents' hands; first pair to 100.",
         )
-        .see("Read the rules", "https://www.pagat.com/tile/wdom/cuban.html"),
+        .see("Read the rules", "https://www.pagat.com/tile/wdom/cuban.html")
+        .here(),
         Exhibit::place(
             "Centro Habana, Havana, Cuba",
             "The street tables, any afternoon",

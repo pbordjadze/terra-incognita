@@ -258,7 +258,8 @@ pub fn museum() -> Vec<toy_kit::info::Exhibit> {
         .see(
             "Read about it",
             "https://www.animata.beniculturali.unipd.it/wp-content/uploads/2015/04/Cabiria-178-Scrimitore.pdf",
-        ),
+        )
+        .at(7.686, 45.070),
         Exhibit::sound(
             "Hearing the Forum",
             "Susanne Muth, Stefan Weinzierl and team, Berlin",
@@ -267,13 +268,15 @@ pub fn museum() -> Vec<toy_kit::info::Exhibit> {
         .see(
             "Read about it",
             "https://www.berlin-university-alliance.de/en/impressions/20180711-forum-romanum/index.html",
-        ),
+        )
+        .here(),
         Exhibit::real(
             "Encore sur la « marelle ronde »",
             "Ulrich Schädler, Kentron 34, 2018",
             "Ovid wrote of three stones each, a line to win. The wheel as a three-stone board is a guess of about 1900.",
         )
-        .see("Read the article", "https://journals.openedition.org/kentron/2666"),
+        .see("Read the article", "https://journals.openedition.org/kentron/2666")
+        .here(),
         Exhibit::place(
             "The Basilica Julia, Roman Forum",
             "On the Forum's south side, by the Temple of Castor and Pollux",

@@ -35,3 +35,35 @@ inside Terra they are the same toys, unchanged.
   toys' simulations.
 - The flights, the night falling, the crossfades, the Earth mark, the bells; a scene's window onto the toy in its
   light, growing with the zoom, and the Earth falling into that scene's dusk or night as it grows.
+
+## The wings' globes
+
+Each wing of the museum shows the Earth made the way its wing's works were made, and moves each toy's light to
+where its label says the work was made: the film, the instrument or machine, the study (`.at` on each
+`Exhibit`; `.here()` when the label names nowhere else, and the light stays at the toy's own place). Place is
+the Earth above, unchanged. City precision; the places are the labels' own words, not research of ours.
+
+- **Animation: an ink-and-paint cel** (`src/halls/animation.wgsl`). Ron Barbagallo, "A Quantitative Look at
+  the 'Cel' Art Created for Walt Disney's Animated Films", *Topics in Photographic Preservation* 6 (1995),
+  <https://resources.culturalheritage.org/pmgtopics/1995-volume-six/06_06_Barbagallo.html>: "Drawings are
+  traced onto registered sheets of acetate with the use of a 'crow quill' pen"; "Colored 'ink' lines are made
+  with the same paint used to make 'opaquing'"; "The 'opaqued' areas, most of which are applied on the reverse
+  side, are painted in a heavy coat with a watercolor brush"; the studio's paint "was based on a watercolor
+  gouache recipe" of "pigment for color, precipitated chalk and a gum arabic based gum solution";
+  "Backgrounds are conceived as pencil layouts and later realized as detailed watercolor paintings."
+  Liberties: the pots are our own night palette, not any film's; the line boils because the Earth turns and
+  each frame is traced anew on twos; the gate weave, grain and dust are the camera's, drawn.
+- **Sound: a 78 rpm record** (`src/halls/sound.wgsl`). One lateral-cut groove spiralling from the north
+  pole's label to the south's, swinging where the Earth is land. George Brock-Nannestad on ARSCLIST (2003),
+  <https://cool.culturalheritage.org/byform/mailing-lists/arsclist/2003/07/msg00090.html>: "a lateral groove
+  of a 78 shellac has varying radii, in later years becoming the straight lines having an included angle of
+  ca. 90 degrees between flanks and only a radius at the bottom". Liberties: 190 turns pole to pole, far
+  coarser than a real disc so a phone can show them, doubling as you zoom; the strobe dots and the lamp's
+  rainbow are the turntable's, drawn.
+- **Science: a cyanotype** (`src/halls/science.wgsl`). The Royal Society, "Something old, something blue"
+  (2021), <https://royalsociety.org/blog/2021/03/something-old-something-blue/>: "the cyanotype technique
+  discovered by Sir John Herschel FRS in 1842; such images are better-known as blueprints"; "he mixed ferric
+  ammonium citrate and potassium ferricyanide", "sensitised by the light, created an amazing Prussian blue when
+  developed"; Anna Atkins, "born in Tonbridge on 16 March 1799", made her book of British algae the same way.
+  Liberties: the Earth is laid on the paper as Atkins laid her algae, land as a frond and the sea a thinner
+  film; the brush marks, tide lines and bronzing are a print's, drawn.

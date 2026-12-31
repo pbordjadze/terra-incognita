@@ -320,26 +320,27 @@ impl Toy for Atacama {
 }
 
 /// The museum card's labels (every link fetched first: SOURCES.md).
-fn museum() -> Vec<toy_kit::info::Exhibit> {
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
     use toy_kit::info::Exhibit;
     vec![
         Exhibit::look(
             "El Apóstol and Peludópolis",
             "Quirino Cristiani, Buenos Aires, 1917 and 1931",
             "Figures drawn on card, cut out, their joints sewn with thread, shot a frame at a time. Fire took both films.",
-        )
+        ).at(-58.38, -34.60)
         .see("Read about Peludópolis", "https://en.wikipedia.org/wiki/Pelud%C3%B3polis"),
         Exhibit::sound(
             "Baile chino",
             "The drums and flutes of Chile's Norte Chico, on a 1931 sound-on-disc",
             "Each flower that opens blows a flute, two rows answering. The rain is a roll on the drum.",
-        )
+        ).here()
         .see("Read about it at UNESCO", "https://ich.unesco.org/en/RL/baile-chino-00988"),
         Exhibit::real(
             "Flower colouring in the Atacama's massive blooms",
             "Martínez-Harms and others, Frontiers in Ecology and Evolution, 2022",
             "One flower, the pata de guanaco, in great purple patches and yellow ones. Where they meet, pink and white.",
-        )
+        ).here()
         .see(
             "Read the paper",
             "https://www.frontiersin.org/articles/10.3389/fevo.2022.957318/full",

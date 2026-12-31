@@ -3,8 +3,31 @@
 use super::*;
 use std::collections::HashSet;
 
+#[path = "check_chaos_saves.rs"]
+mod saves; // (what the monkey holds a save and the chrome to: no NaN, no null where a number was)
+pub(super) use saves::not_a_number;
+use saves::{chrome_nulls, walk};
+
 /// splitmix64: small, seeded, the same everywhere.
 pub(super) struct Rng(pub(super) u64);
+
+/// The named place a draw of `which` lands on: the one whose name, mixed with the draw, scores highest
+/// (rendezvous hashing). A place joining or leaving the list moves only the draws it wins or held, so
+/// adding a toy to Terra's Earth leaves almost every seed opening the toys it opened before (picking by
+/// index into the list shifted every draw after the new one).
+pub(super) fn pick_named(named: &[(String, [f64; 2])], which: u64) -> &(String, [f64; 2]) {
+    let score = |name: &str| {
+        let mut h: u64 = 0xCBF2_9CE4_8422_2325; // FNV-1a, then splitmix's finish with the draw
+        for b in name.bytes() {
+            h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+        }
+        Rng(h ^ which).next()
+    };
+    named
+        .iter()
+        .max_by_key(|(n, _)| score(n))
+        .expect("pick_named takes a list with a place in it")
+}
 
 impl Rng {
     pub(super) fn next(&mut self) -> u64 {
@@ -76,6 +99,8 @@ pub(super) struct Monkey<T: Toy> {
     numbers: HashSet<String>,
     /// The frame's side (`listen`, `chrome`): its own stream, so the stream above plays as it always did.
     frame_rng: Rng,
+    /// Friends' links (`gifts`): their own stream too.
+    gift_rng: Rng,
     /// The sound as the audio thread pulls it, and the loudest sample heard.
     sound: Vec<f32>,
     pub(super) loudest: f32,
@@ -90,6 +115,7 @@ impl<T: Toy> Monkey<T> {
         size: ([u32; 2], f64),
         seed: u64,
     ) -> Monkey<T> {
+        crate::gift::forget_shares();
         Monkey {
             host,
             target,
@@ -103,6 +129,7 @@ impl<T: Toy> Monkey<T> {
             failures: Vec::new(),
             numbers: HashSet::new(),
             frame_rng: Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xF4A3E),
+            gift_rng: Rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03) ^ 0x61F7),
             sound: Vec::new(),
             loudest: 0.0,
             deep: None,
@@ -132,7 +159,7 @@ impl<T: Toy> Monkey<T> {
         let (pick, which, u, v) = (self.rng.f(), self.rng.next(), self.rng.f(), self.rng.f());
         let named = self.host.anchors();
         if !named.is_empty() && pick < 0.5 {
-            let (n, p) = named[(which % named.len() as u64) as usize].clone();
+            let (n, p) = pick_named(&named, which).clone();
             return (p, n);
         }
         let [w, h] = self.points();
@@ -290,6 +317,51 @@ impl<T: Toy> Monkey<T> {
             self.host.sense(s);
             self.act(format!("senses {s:?}"));
         }
+    }
+
+    /// Friends' links (`gift.rs`), now and then: the last gift the toy shared, whole, with its bytes changed or cut
+    /// (packed again, so the toy itself must refuse them), cut on the way, or junk; and the day moving on.
+    pub(super) fn gifts(&mut self, dt: f64) {
+        if crate::gift::last_share().is_none() {
+            return;
+        }
+        if self.gift_rng.every(0.02, dt) {
+            let days = self.gift_rng.range(0.0, 400.0);
+            crate::gift::set_days_later(days);
+            self.act(format!("{days:.0} days later"));
+        }
+        if !self.gift_rng.every(0.06, dt) {
+            return;
+        }
+        // (only a toy that has shared a gift: the others take none, and play as they always did)
+        let Some(last) = crate::gift::last_share().and_then(|l| crate::gift::open(&l)) else {
+            return;
+        };
+        let toy = last.toy;
+        let mut bytes = last.bytes;
+        let how = self.gift_rng.below(5);
+        match how {
+            0 => {}
+            1 if !bytes.is_empty() => {
+                for _ in 0..1 + self.gift_rng.below(4) {
+                    let i = self.gift_rng.below(bytes.len());
+                    bytes[i] = self.gift_rng.next() as u8;
+                }
+            }
+            2 => bytes.truncate(self.gift_rng.below(bytes.len() + 1)),
+            _ => {
+                bytes = (0..self.gift_rng.below(300))
+                    .map(|_| self.gift_rng.next() as u8)
+                    .collect()
+            }
+        }
+        let mut link = format!("{toy}/~{}", crate::gift::pack(&bytes));
+        if how == 4 {
+            // (cut on the way: the kit refuses it before the toy sees it)
+            link.truncate(self.gift_rng.below(link.len() + 1));
+        }
+        self.host.gift(&link);
+        self.act(format!("a friend's link ({} bytes, {how})", bytes.len()));
     }
 
     /// The sheet and its switches, the demo, the origins, the toy's buttons and its way back.
@@ -650,88 +722,33 @@ impl<T: Toy> Monkey<T> {
 /// A save no build wrote: numbers at the ends of a double, a zoom of 0, names that name nothing.
 const JUNK: &str = "{\"camera\":{\"lon\":1e308,\"lat\":-1e308,\"zoom\":0,\"roll\":1e300},\"t\":1e308,\"day\":-1e308,\"minutes\":1e308,\"known\":[\"\",\"x\"]}";
 
-/// The chrome's parts that may be `null` (absent); a `null` anywhere else is a number that wasn't one.
-const NULLABLE: [&str; 11] = [
-    ".about",
-    ".sheet",
-    ".caption",
-    ".label",
-    ".title",
-    ".back",
-    ".mark.at",
-    ".sheet.style",
-    ".sheet.wing",
-    ".reaction",
-    ".reaction.feel",
-];
-
-fn chrome_nulls(v: &serde_json::Value, path: String, out: &mut Vec<String>) {
-    use serde_json::Value as V;
-    match v {
-        V::Null if !NULLABLE.contains(&path.as_str()) => out.push(path),
-        V::Array(a) => a
-            .iter()
-            .for_each(|x| chrome_nulls(x, format!("{path}[]"), out)),
-        V::Object(o) => o
-            .iter()
-            .for_each(|(k, x)| chrome_nulls(x, format!("{path}.{k}"), out)),
-        _ => {}
-    }
-}
-
-/// "NaN" or "inf" as a word in what a toy saves (a float printed by Rust's `{}`), or None.
-pub(super) fn not_a_number(s: &str) -> Option<&'static str> {
-    let b = s.as_bytes();
-    let word = |w: &str| {
-        s.match_indices(w).any(|(i, _)| {
-            let before = i == 0 || !b[i - 1].is_ascii_alphanumeric();
-            let j = i + w.len();
-            let after = j >= b.len() || !b[j].is_ascii_alphanumeric();
-            before && after
-        })
-    };
-    ["NaN", "inf"].into_iter().find(|w| word(w))
-}
-
-/// The numbers' paths in a saved JSON value (into `numbers`), and the paths that are null now but held a
-/// number before (into `nulls`).
-fn walk(
-    v: &serde_json::Value,
-    path: String,
-    numbers: &mut HashSet<String>,
-    nulls: &mut Vec<String>,
-) {
-    use serde_json::Value as V;
-    match v {
-        V::Number(_) => {
-            numbers.insert(path);
-        }
-        V::Null if numbers.contains(&path) => nulls.push(path),
-        V::Array(a) => a
-            .iter()
-            .for_each(|x| walk(x, format!("{path}[]"), numbers, nulls)),
-        V::Object(o) => o
-            .iter()
-            .for_each(|(k, x)| walk(x, format!("{path}.{k}"), numbers, nulls)),
-        _ => {}
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
-    fn a_null_where_a_number_was() {
-        let mut seen = HashSet::new();
-        let (a, b) = (
-            serde_json::json!({"day": 3.5, "flock": [[1.0, 2.0]], "pick": null}),
-            serde_json::json!({"day": null, "flock": [[1.0, null]], "pick": null}),
-        );
-        let mut nulls = Vec::new();
-        walk(&a, String::new(), &mut seen, &mut nulls);
-        assert!(nulls.is_empty());
-        walk(&b, String::new(), &mut seen, &mut nulls);
-        assert_eq!(nulls, vec![".day".to_string(), ".flock[][]".to_string()]);
+    fn a_new_place_moves_few_draws() {
+        let at = |n: usize| {
+            (0..n)
+                .map(|i| (format!("toy{i}"), [0.0, 0.0]))
+                .collect::<Vec<_>>()
+        };
+        let (before, mut after) = (at(60), at(60));
+        after.insert(17, ("newcomer".into(), [0.0, 0.0]));
+        let mut rng = Rng(7);
+        let moved = (0..10_000)
+            .filter(|_| {
+                let w = rng.next();
+                pick_named(&before, w).0 != pick_named(&after, w).0
+            })
+            .count();
+        // about 1 in 61 draws goes to the newcomer; none moves between the others
+        assert!(moved < 400, "{moved} of 10000 draws moved");
+        let mut rng = Rng(7);
+        for _ in 0..10_000 {
+            let w = rng.next();
+            let (b, a) = (&pick_named(&before, w).0, &pick_named(&after, w).0);
+            assert!(a == b || a == "newcomer", "{b} became {a}");
+        }
     }
+
+    use super::*;
 }

@@ -39,6 +39,8 @@ pub trait Room {
     fn set_switch(&mut self, i: usize, on: bool);
     fn synth(&mut self) -> Option<Box<dyn Synth>>;
     fn take_haptics(&mut self) -> Vec<toy_kit::Haptic>;
+    /// What a game said (a round over, a friend's link: `toy_kit::play::Moment`), for Terra's host to measure.
+    fn take_moments(&mut self) -> Vec<toy_kit::play::Moment>;
     /// The senses the toy reads (`Toy::senses`): Terra asks the frame for them while it is open.
     fn senses(&self) -> toy_kit::Senses;
     /// The device was shaken (Frost sweeps its window clear).
@@ -55,6 +57,10 @@ pub trait Room {
     fn anchors(&self) -> Vec<(String, [f64; 2])>;
     /// Where the toy lies, when its picture is the ground seen from above (`Toy::seen_from_above`).
     fn seen_from_above(&self) -> Option<toy_kit::Above>;
+    /// A gift the toy asks to share (`Toy::take_share`).
+    fn take_share(&mut self) -> Option<toy_kit::gift::Share>;
+    /// A friend's gift for the toy (`Toy::received`), once it is ready.
+    fn received(&mut self, gift: toy_kit::gift::Gift) -> bool;
 }
 
 pub struct Inside<T: Toy> {
@@ -202,6 +208,15 @@ impl<T: Toy> Room for Inside<T> {
     fn take_haptics(&mut self) -> Vec<toy_kit::Haptic> {
         self.ctx.take_haptics()
     }
+    fn take_share(&mut self) -> Option<toy_kit::gift::Share> {
+        self.toy.take_share()
+    }
+    fn received(&mut self, gift: toy_kit::gift::Gift) -> bool {
+        self.ready && self.toy.received(&mut self.ctx, gift)
+    }
+    fn take_moments(&mut self) -> Vec<toy_kit::play::Moment> {
+        self.ctx.take_moments()
+    }
     fn senses(&self) -> toy_kit::Senses {
         self.toy.senses()
     }
@@ -230,8 +245,9 @@ impl<T: Toy> Room for Inside<T> {
 }
 
 /// Seconds of a frame the held toy's warming may take (`Toy::warm`): the Earth keeps turning, its card rising,
-/// at about the screen's rate.
-const WARM_BUDGET: f64 = 0.010;
+/// at the screen's rate, 120 a second included (10 ms here made the card's rise stutter while a toy that runs
+/// ahead, Sardines or Victoria, got ready; the toy is ready a few frames later instead).
+const WARM_BUDGET: f64 = 0.004;
 /// Seconds a toy that came ready after its card rose takes to fade into the card's picture.
 const FADE: f64 = 0.35;
 
@@ -268,13 +284,15 @@ impl crate::Terra {
             return;
         }
         let start = toy_kit::work_clock();
-        let mut ready = false;
+        let (mut ready, mut last) = (false, start);
         while !ready {
             ready = r.warm();
-            if let (Some(a), Some(b)) = (start, toy_kit::work_clock()) {
-                if b - a >= WARM_BUDGET {
+            // another slice only if one as long as the last still fits
+            if let (Some(a), Some(l), Some(b)) = (start, last, toy_kit::work_clock()) {
+                if b - a + (b - l) >= WARM_BUDGET {
                     break;
                 }
+                last = Some(b);
             }
         }
         if let Some(e) = self.warming.late_error.take() {
@@ -284,6 +302,7 @@ impl crate::Terra {
         if !ready {
             return;
         }
+        self.tally.notes.ready(toy_kit::wall_clock());
         if !first {
             self.warming.late = Some(t);
         }
@@ -302,6 +321,7 @@ impl crate::Terra {
             door.id
         ));
         self.refused = Some((door.name, t));
+        self.tally.notes.trouble(door.id, "gpu-late");
         self.warming.go_in = false;
         self.card = None;
         self.room = None;

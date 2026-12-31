@@ -1,0 +1,26 @@
+[package]
+name = "bottle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Bottle (a working title): a message in a bottle thrown off Cape Hatteras for a friend, carried by the real North Atlantic currents for the real days since, drawn in ink on cels over a held background as Winsor McCay made The Sinking of the Lusitania (1918)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "bottle-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+image = { workspace = true }

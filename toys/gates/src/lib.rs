@@ -414,32 +414,7 @@ impl Toy for Gates {
     }
 
     fn museum(&self) -> Vec<Exhibit> {
-        vec![
-            Exhibit::look(
-                "Sophie's Place",
-                "Larry Jordan, San Francisco, 1986",
-                "Engravings cut out, painted by hand and moved under the camera a frame at a time, over a still engraved scene.",
-            )
-            .see("Read about it at Canyon Cinema", "https://canyoncinema.com/catalog/film/?i=1296"),
-            Exhibit::sound(
-                "The begena",
-                "The ten-string lyre of Ethiopia's highlands",
-                "Its heavy gut strings buzz against leather at the bridge. Here each sunrise plucks the note of its stretch of ridge.",
-            )
-            .see("See one at the Horniman Museum", "https://www.horniman.ac.uk/object/M5.5.65/6"),
-            Exhibit::real(
-                "A solar horizon calendar",
-                "The thirteen towers of Chankillo, Peru, about 2,300 years old",
-                "Towers on a ridge mark the sunrise from solstice to solstice: ten days apart in the middle, longer at the ends.",
-            )
-            .see("Read about it in Science News", "https://www.sciencenews.org/article/perus-sunny-view"),
-            Exhibit::place(
-                "The rock-hewn churches of Lalibela",
-                "Ethiopia; best in the dry season, October to March",
-                "Bete Giyorgis is cut down into the rock in the shape of a cross. Stand by it at dawn and look east.",
-            )
-            .see("Plan a visit with Visit Ethiopia", "https://visitethiopia.et/space/lalibela-1"),
-        ]
+        crate::museum()
     }
 
     fn switches(&self) -> Vec<Switch> {
@@ -479,3 +454,33 @@ impl Gates {
 }
 
 toy_kit::ios_shell!(Gates);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<Exhibit> {
+    vec![
+        Exhibit::look(
+            "Sophie's Place",
+            "Larry Jordan, San Francisco, 1986",
+            "Engravings cut out, painted by hand and moved under the camera a frame at a time, over a still engraved scene.",
+        ).at(-122.42, 37.77)
+        .see("Read about it at Canyon Cinema", "https://canyoncinema.com/catalog/film/?i=1296"),
+        Exhibit::sound(
+            "The begena",
+            "The ten-string lyre of Ethiopia's highlands",
+            "Its heavy gut strings buzz against leather at the bridge. Here each sunrise plucks the note of its stretch of ridge.",
+        ).here()
+        .see("See one at the Horniman Museum", "https://www.horniman.ac.uk/object/M5.5.65/6"),
+        Exhibit::real(
+            "A solar horizon calendar",
+            "The thirteen towers of Chankillo, Peru, about 2,300 years old",
+            "Towers on a ridge mark the sunrise from solstice to solstice: ten days apart in the middle, longer at the ends.",
+        ).at(-78.24, -9.56)
+        .see("Read about it in Science News", "https://www.sciencenews.org/article/perus-sunny-view"),
+        Exhibit::place(
+            "The rock-hewn churches of Lalibela",
+            "Ethiopia; best in the dry season, October to March",
+            "Bete Giyorgis is cut down into the rock in the shape of a cross. Stand by it at dawn and look east.",
+        )
+        .see("Plan a visit with Visit Ethiopia", "https://visitethiopia.et/space/lalibela-1"),
+    ]
+}
