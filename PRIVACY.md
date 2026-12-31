@@ -15,7 +15,7 @@ Each time you leave a toy, the app sends one note:
 - how many seconds you spent in it (counted up to 30 minutes);
 - whether you had opened that toy on an earlier day too;
 - your reaction to it, if you chose one from the heart button: Love it, Meh, or Feels laggy;
-- how you left it (the back button, a pinch, or putting the app away) and how long it took to open;
+- how you left it (the back button, a pinch, or putting the app away) and how long it took to open and to close;
 - how it was played, as counts: how long until your first touch, how many touches, whether you opened its
   rules, switches, museum card or demo (and whether you cut the demo short), how many switches you flipped and
   how many you left off, and, in games, how many rounds you played, the best score, how many players, and

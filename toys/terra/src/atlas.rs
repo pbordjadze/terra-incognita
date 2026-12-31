@@ -344,6 +344,16 @@ impl Terra {
         }
     }
 
+    /// Back while the card still grows: it shrinks back from where it got to, the toy never settled in.
+    pub(crate) fn turn_back(&mut self, t: f64) {
+        let (g, _) = self.growth();
+        self.strike(self.life.doors[self.door].degree - 5, 0.18, 0.0);
+        let u = card::ease_out_at(1.0 - g);
+        self.state = State::Closing {
+            t0: t - u * self.grow_time(false),
+        };
+    }
+
     /// Back toward the Earth: the toy shrinks into its card, which stays up over the Earth where the reader was.
     pub(crate) fn leave(&mut self, ctx: &mut Ctx, t: f64) {
         // (a toy come back to on a third day joins the reader's constellation as they come out of it)
@@ -372,6 +382,7 @@ impl Terra {
         });
         self.state = State::Closing { t0: t };
         self.tally.end();
+        self.tally.closing(toy_kit::wall_clock());
     }
 
     /// Each frame on the Earth: a flight under way, the slow turn, and a card going away.
