@@ -667,6 +667,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "honeyguide"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "huddle"
 version = "0.1.0"
 dependencies = [
