@@ -96,6 +96,9 @@ if [ -d "$ICONSET" ]; then
     --app-icon AppIcon --target-device iphone --target-device ipad \
     --output-partial-info-plist "$OUT/icon/icons.plist" --output-format human-readable-text --errors --warnings
   ls -l "$APP/Assets.car"
+  # (what it made, for the log: the layered icon and the flat ones the systems before iOS 26 show)
+  xcrun assetutil --info "$APP/Assets.car" | grep -E '"(Name|RenditionName|AssetType|PixelWidth)"' | sort | uniq -c | head -30 || true
+  cat "$OUT/icon/icons.plist"
   /usr/libexec/PlistBuddy -c "Delete :CFBundleIcons" "$APP/Info.plist"
   /usr/libexec/PlistBuddy -c "Merge $OUT/icon/icons.plist" "$APP/Info.plist"
 fi
