@@ -1,0 +1,10 @@
+{"_": "Left alone the fox hunts by itself: it hears a vole under the snow, crouches, leaps and dives, catches some (the meadow holds still a beat, a vole is hung on the red yarn) and misses some (it backs out of an empty hole shaking off snow). Then a finger joins in: two catches, a hold too short that misses and drops a ball of wool off the yarn, a catch, two more misses and the night; a tap in the dark brings the morning, and the next round's first catch.", "size": [1179, 2556], "ppp": 3, "seconds": 36, "fps": 24, "events": [
+    {"t": 13.8, "hold": "vole", "for": 0.7},
+    {"t": 19.0, "hold": "vole", "for": 0.25},
+    {"t": 21.6, "hold": "vole", "for": 1.35},
+    {"t": 25.6, "hold": "vole", "for": 0.25},
+    {"t": 28.0, "hold": "vole", "for": 0.25},
+    {"t": 32.0, "tap": "vole"},
+    {"t": 33.2, "hold": "vole", "for": 0.4}
+  ],
+  "film": {"from": 0, "to": 36, "every": 0.041666667}, "shots": [3.0, 15.1, 20.2, 30.8], "audio": true}
