@@ -510,6 +510,8 @@ impl Play {
 
     /// The others' figures and the keeper's hunt.
     fn inbox(&mut self, line: &mut Line) {
+        // the keeper is the lowest seat here: only its hunt is laid over ours
+        let keeper_seat = line.here().first().copied();
         for m in line.take() {
             let Some(w) = Wire::read(&m.text) else {
                 continue;
@@ -542,7 +544,7 @@ impl Play {
                     }
                 }
                 Wire::W { c, ld, .. } => {
-                    if line.keeper() {
+                    if Some(m.from) != keeper_seat || line.keeper() {
                         continue;
                     }
                     w.adopt(&mut self.world);
