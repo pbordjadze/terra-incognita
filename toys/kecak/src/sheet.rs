@@ -1,10 +1,12 @@
 //! One drawing on the light box: the night round the stage on the cliff at Uluwatu, the floor, the lamp and
-//! its fire at the centre, the circle's two rows of men, and for each seat its piece of plastic, with the
-//! cycle's eight counts inked on it, its own three of them big, a ring sliding along them on the pulse, and
-//! the table's passages held, as small flames at the player's edge. Each drawing is made whole from the
-//! chant as it stands (`State`), as each sheet was drawn whole over the one before.
+//! its fire at the centre, the table's passages held as three small lamps round it (one tally for the whole
+//! table: the kecak is played together), the circle's two rows of men, and for each seat its strip: coloured
+//! plastic once someone sits there, only pencilled till then, with its own three counts drawn as big rings
+//! and one ring sliding along it on the pulse. A count called true fills and bursts in the player's colour;
+//! a count missed stays hollow, smudged. Each drawing is made whole from the chant as it stands (`State`),
+//! as each sheet was drawn whole over the one before.
 
-use crate::game::{Ring, Seats, HELD, MEN, SEATS};
+use crate::game::{Ring, HELD, MEN, SEATS};
 use crate::hand::{Figure, Hand, FLAME, HEART, SEAT};
 use crate::men::{man, Pose};
 use std::f64::consts::TAU;
@@ -29,6 +31,9 @@ pub struct Part {
     pub men: [f64; MEN],
     pub hits: [f64; MEN],
     pub gaps: [f64; MEN],
+    pub clashes: [f64; MEN],
+    /// someone has sat at this seat this match: its strip is coloured
+    pub sat: bool,
     /// the part's arms (the back row's), and the fire's answer toward it
     pub lift: f64,
     pub answer: f64,
@@ -59,9 +64,9 @@ pub struct State {
 /// The rows: the back row's place (a fraction of the ring) and its men a seat; the counts' row.
 const BACK_ROW: f64 = 0.74;
 const BACK_MEN: usize = 4;
-const COUNTS: f64 = 1.13;
-const FLAMES: f64 = 1.19;
-const STRIP: [f64; 2] = [1.06, 1.32];
+/// The table's three lamps round the fire (a fraction of the fire's top), and their angles.
+const LAMPS: f64 = 1.12;
+const LAMP_AT: [f64; HELD as usize] = [0.25 * TAU, 0.25 * TAU + TAU / 3.0, 0.25 * TAU - TAU / 3.0];
 
 /// The size of a front-row man (points): the shortest gap between two of them, a little more.
 fn man_size(ring: &Ring) -> f64 {
@@ -131,10 +136,20 @@ fn fire(h: &mut Hand, ring: &Ring, s: &State) {
     let base = top * 0.13;
     let reach = base + (top - base) * s.fire.max(0.0);
     h.stray = 0.5;
-    h.ring(c, [top, top], 0.7, 0.9, 18);
+    // the top, boldly dashed; the most it reached this passage, a heavy line with a tone out to the top so
+    // the gap still to climb reads at a glance
+    h.ring(c, [top, top], 1.5, 0.95, 24);
     if s.peak > 0.02 && s.peak < 0.999 {
         let r = base + (top - base) * s.peak;
-        h.ring(c, [r, r], 0.45, 0.75, 0);
+        let n = 36;
+        for j in 0..n {
+            let (a0, a1) = (TAU * j as f64 / n as f64, TAU * (j as f64 + 1.1) / n as f64);
+            let m = 0.5 * (r + top);
+            let p = [c[0] + a0.cos() * m, c[1] + a0.sin() * m];
+            let q = [c[0] + a1.cos() * m, c[1] + a1.sin() * m];
+            h.tone(p, q, 0.5 * (top - r).max(0.5), 0.09);
+        }
+        h.ring(c, [r, r], 1.3, 0.95, 0);
     }
     // each tongue a chain of strokes, wide at the lamp and thinning to its tip, bent a little;
     let mut segs: [([f64; 2], [f64; 2], f64); 96] = [([0.0; 2], [0.0; 2], 0.0); 96];
@@ -191,25 +206,48 @@ fn fire(h: &mut Hand, ring: &Ring, s: &State) {
     h.paper(c, c, base * 0.55, HEART, 1.0);
 }
 
-/// Each seat's piece of plastic: a strip cut along its arc, outside the men, its cut edges showing.
-fn strips(h: &mut Hand, ring: &Ring) {
+/// Each seat's piece of plastic: a strip cut along its arc, outside the men, its cut edges showing. A seat
+/// nobody has sat at is only pencilled: no plastic laid yet.
+fn strips(h: &mut Hand, ring: &Ring, s: &State) {
+    let n = 18;
     for (i, tint) in SEAT.iter().enumerate() {
-        h.lay(0.7);
-        let n = 18;
-        for j in 0..n {
-            let (u0, u1) = (j as f64 / n as f64, (j + 1) as f64 / n as f64);
-            let (a0, a1) = (ring.along(i, u0 + 0.01), ring.along(i, u1 - 0.01));
-            let mid = 0.5 * (STRIP[0] + STRIP[1]);
-            let (p, q) = (ring.at(a0, mid), ring.at(a1, mid));
-            let (inner, outer) = (ring.at(a0, STRIP[0]), ring.at(a0, STRIP[1]));
-            let w = 0.5 * (outer[0] - inner[0]).hypot(outer[1] - inner[1]);
-            h.plastic(p, q, w, *tint, 0.82);
-        }
-        for s in STRIP {
+        let sat = s.parts[i].sat;
+        h.lay(if sat { 0.7 } else { 0.0 });
+        if sat {
             for j in 0..n {
                 let (u0, u1) = (j as f64 / n as f64, (j + 1) as f64 / n as f64);
-                let (p, q) = (ring.at(ring.along(i, u0), s), ring.at(ring.along(i, u1), s));
-                h.on_plastic(p, q, 0.35, 0.35);
+                let (a0, a1) = (ring.along(i, u0 + 0.01), ring.along(i, u1 - 0.01));
+                let [s0, s1] = ring.strip(a0);
+                let mid = 0.5 * (s0 + s1);
+                let (p, q) = (ring.at(a0, mid), ring.at(a1, mid));
+                let (inner, outer) = (ring.at(a0, s0), ring.at(a0, s1));
+                let w = 0.5 * (outer[0] - inner[0]).hypot(outer[1] - inner[1]);
+                h.plastic(p, q, w, *tint, 0.82);
+            }
+        }
+        for edge in 0..2 {
+            for j in 0..n {
+                let (u0, u1) = (j as f64 / n as f64, (j + 1) as f64 / n as f64);
+                let (a0, a1) = (ring.along(i, u0), ring.along(i, u1));
+                let (p, q) = (
+                    ring.at(a0, ring.strip(a0)[edge]),
+                    ring.at(a1, ring.strip(a1)[edge]),
+                );
+                if sat {
+                    h.on_plastic(p, q, 0.35, 0.35);
+                } else {
+                    h.pencil(p, q, 0.5);
+                }
+            }
+        }
+        // the ends of the strip
+        for u in [0.0, 1.0] {
+            let a = ring.along(i, u);
+            let [s0, s1] = ring.strip(a);
+            if sat {
+                h.on_plastic(ring.at(a, s0), ring.at(a, s1), 0.35, 0.35);
+            } else {
+                h.pencil(ring.at(a, s0), ring.at(a, s1), 0.5);
             }
         }
     }
@@ -281,35 +319,71 @@ fn arc_men(h: &mut Hand, ring: &Ring, s: &State, i: usize, size: f64) {
     }
 }
 
-/// The counts on a seat's plastic: a small dot for each pulse, a big one for each of its own, and the
-/// ring that slides along them on the pulse. A count kept true bursts; a count missed is left hollow.
+/// A smudge: a thumb's grey smear over `p`, `k` of it left (0..1).
+fn smudge(h: &mut Hand, p: [f64; 2], r: f64, k: f64) {
+    let k = k as f32;
+    for j in 0..3 {
+        let d = (j as f64 - 1.0) * r * 0.45;
+        h.tone(
+            [p[0] - r * 1.1, p[1] + d - r * 0.25],
+            [p[0] + r * 1.1, p[1] + d + r * 0.25],
+            r * 0.4,
+            0.3 * k,
+        );
+    }
+}
+
+/// The counts on a seat's strip: its own three, each a big ring, and one ring sliding along the strip on
+/// the pulse. A count called true fills and bursts in the player's colour; one missed stays hollow, smudged;
+/// a tap off its counts smudges where the pulse was.
 fn counts(h: &mut Hand, ring: &Ring, s: &State, i: usize, size: f64) {
     let part = &s.parts[i];
-    let big = (size * 0.12).clamp(3.5, 12.0);
+    let mid = ring.along(i, 0.5);
+    let [s0, s1] = ring.strip(mid);
+    let across = (ring.at(mid, s1)[0] - ring.at(mid, s0)[0])
+        .hypot(ring.at(mid, s1)[1] - ring.at(mid, s0)[1]);
+    let big = (size * 0.16).clamp(6.0, 15.0).min(across * 0.24);
     h.stray = 0.3;
+    let at = |k: usize| {
+        let a = ring.man(i, k);
+        ring.at(a, ring.row(a))
+    };
     for k in 0..MEN {
-        let p = ring.at(ring.man(i, k), COUNTS);
+        let p = at(k);
+        let clash = part.clashes[k];
+        if clash > 0.1 {
+            smudge(h, p, big * 0.9, clash);
+        }
         if !part.counts[k] {
-            h.dot(p, big * 0.28, 0.9);
             continue;
         }
-        if part.kept == Kept::Quiet || part.gaps[k] > 0.35 {
-            h.ring(p, [big, big], 0.7, 0.95, 0);
-        } else {
-            h.dot(p, big, 0.95);
+        if !part.sat {
+            h.pencil(p, p, big * 0.14);
+            draw_ring_pencil(h, p, big);
+            continue;
         }
-        let burst = part.hits[k];
-        if burst > 0.1 {
-            for j in 0..8 {
-                let a = TAU * j as f64 / 8.0;
-                let (r0, r1) = (big * 1.5, big * (1.6 + 1.3 * burst));
+        let hit = part.hits[k];
+        let gap = part.gaps[k];
+        if gap > 0.1 {
+            smudge(h, p, big, gap);
+        }
+        h.ring(p, [big, big], 1.1, 0.95, 0);
+        if hit > 0.1 {
+            // filled, and a burst of the player's colour thrown out round it
+            h.dot(p, big * (0.85 + 0.15 * hit), 0.95);
+            let n = 10;
+            for j in 0..n {
+                let a = TAU * (j as f64 + 0.5 * (k % 2) as f64) / n as f64;
+                let (r0, r1) = (big * 1.3, big * (1.7 + 2.8 * hit));
                 let q0 = [p[0] + a.cos() * r0, p[1] + a.sin() * r0];
                 let q1 = [p[0] + a.cos() * r1, p[1] + a.sin() * r1];
-                h.ink(q0, q1, 0.6, 0.9);
+                let w = big * 0.3 * (0.6 + 0.4 * hit);
+                h.ink(q0, q1, w + 1.2, 0.95);
+                h.paper(q0, q1, w, SEAT[i], 1.0);
             }
         }
     }
-    // the pulse: a ring sliding from count to count, along every arc at once
+    // the pulse: a ring sliding from count to count, along every strip at once
     let x = s.pos.rem_euclid(MEN as f64);
     let k = x.floor() as usize % MEN;
     let f = x - x.floor();
@@ -329,65 +403,98 @@ fn counts(h: &mut Hand, ring: &Ring, s: &State, i: usize, size: f64) {
     } else {
         u0 + (u1 - u0) * f
     };
-    let p = ring.at(ring.along(i, u), COUNTS);
-    h.ring(p, [big * 1.75, big * 1.75], 0.9, 0.95, 0);
+    let a = ring.along(i, u);
+    let p = ring.at(a, ring.row(a));
+    if part.sat {
+        h.ring(p, [big * 1.6, big * 1.6], 1.4, 0.95, 0);
+    } else {
+        draw_ring_pencil(h, p, big * 1.6);
+    }
 }
 
-/// The table's passages held, on every seat's plastic, the side nearest its player: a small flame each,
-/// inked when held, pencilled while still to hold; the newest drawn big for a moment, every one at the
-/// match's end.
-fn flames(h: &mut Hand, ring: &Ring, seats: &Seats, s: &State, size: f64) {
-    for i in 0..SEATS {
-        let up = seats.seat(i).edge.up();
-        // as big as the strip's width at its middle allows
-        let mid = ring.along(i, 0.5);
-        let (p0, p1) = (ring.at(mid, STRIP[0]), ring.at(mid, STRIP[1]));
-        let across = (p1[0] - p0[0]).hypot(p1[1] - p0[1]);
-        let unit = (size * 0.62).min(across * 0.78).clamp(9.0, 40.0);
-        for k in 0..HELD as usize {
-            // (between the count dots, an eighth of the arc apart)
-            let u = 0.5 + (k as f64 - (HELD as f64 - 1.0) * 0.5) * 0.125;
-            let at = ring.at(ring.along(i, u), FLAMES);
-            let won = (k as u32) < s.held;
-            let newest = won && k + 1 == s.held as usize;
-            let grow = if s.won {
-                1.3
-            } else if newest {
-                1.0 + 0.7 * s.fresh
-            } else {
-                1.0
-            };
-            let l = unit * grow;
-            let foot = [at[0] - up[0] * l * 0.3, at[1] - up[1] * l * 0.3];
-            let tip = [at[0] + up[0] * l * 0.5, at[1] + up[1] * l * 0.5];
-            if won {
-                h.ink(foot, tip, l * 0.2 + 0.8, 0.95);
-                h.ink(foot, foot, l * 0.27 + 0.8, 0.95);
-                h.paper(foot, tip, l * 0.18, FLAME, 1.0);
-                h.paper(foot, foot, l * 0.24, FLAME, 1.0);
-                h.paper(foot, foot, l * 0.11, HEART, 1.0);
-            } else {
-                h.ink(foot, tip, l * 0.2 + 1.0, 0.7);
-                h.ink(foot, foot, l * 0.27 + 1.0, 0.7);
-                h.paper(foot, tip, l * 0.2, SEAT[i], 1.0);
-                h.paper(foot, foot, l * 0.27, SEAT[i], 1.0);
-            }
+/// A ring in pencil, round in short strokes.
+fn draw_ring_pencil(h: &mut Hand, c: [f64; 2], r: f64) {
+    let n = 20;
+    for j in 0..n {
+        let (a0, a1) = (TAU * j as f64 / n as f64, TAU * (j as f64 + 1.0) / n as f64);
+        h.pencil(
+            [c[0] + a0.cos() * r, c[1] + a0.sin() * r],
+            [c[0] + a1.cos() * r, c[1] + a1.sin() * r],
+            0.6,
+        );
+    }
+}
+
+/// The table's passages held: three small lamps round the fire, one tally for everyone. A lamp lit when a
+/// passage is held, the newest big for a moment; still to light, only pencilled; all three big at the match.
+fn lamps(h: &mut Hand, ring: &Ring, s: &State) {
+    let top = top(ring);
+    let unit = (top * 0.3).clamp(14.0, 56.0);
+    let c = ring.centre;
+    for (k, &a) in LAMP_AT.iter().enumerate() {
+        let up = [a.cos(), a.sin()];
+        let at = [c[0] + up[0] * top * LAMPS, c[1] + up[1] * top * LAMPS];
+        let lit = (k as u32) < s.held;
+        let newest = lit && k + 1 == s.held as usize;
+        let grow = if s.won {
+            1.35
+        } else if newest {
+            1.0 + 0.7 * s.fresh
+        } else {
+            1.0
+        };
+        let l = unit * grow;
+        // the dish, and its flame standing out from the fire
+        let foot = at;
+        // a tongue of flame: wide at the dish, narrowing to its tip, leaning a little as it burns; still to
+        // light, the same tongue only outlined, uncoloured
+        let lean = if lit {
+            0.12 * (s.picture as f64 * 0.3 + k as f64 * 2.1).sin()
+        } else {
+            0.0
+        };
+        let n = 6;
+        let mut pts = [[0.0f64; 2]; 7];
+        for (j, q) in pts.iter_mut().enumerate() {
+            let u = j as f64 / n as f64;
+            let d = l * 1.15 * u;
+            let side = lean * u * u * l;
+            *q = [
+                foot[0] + up[0] * d - up[1] * side,
+                foot[1] + up[1] * d + up[0] * side,
+            ];
         }
+        let w = |j: usize| l * 0.3 * (1.0 - j as f64 / n as f64).powf(0.8) + 0.6;
+        let (outline, fill) = if lit {
+            (0.95, FLAME)
+        } else {
+            (0.95, [0.74, 0.71, 0.66])
+        };
+        for j in 0..n {
+            h.ink(pts[j], pts[j + 1], w(j) + 1.0, outline);
+        }
+        for j in 0..n {
+            h.paper(pts[j], pts[j + 1], w(j), fill, 1.0);
+        }
+        if lit {
+            h.paper(pts[0], pts[2], l * 0.14, HEART, 1.0);
+        }
+        h.dot(foot, l * 0.1, 0.9);
     }
 }
 
 /// Makes the whole drawing.
-pub fn paint(h: &mut Hand, ring: &Ring, seats: &Seats, s: &State, size: [f64; 2]) {
+pub fn paint(h: &mut Hand, ring: &Ring, s: &State, size: [f64; 2]) {
     let man = man_size(ring);
     ground(h, ring, size);
-    strips(h, ring);
+    strips(h, ring, s);
     fire(h, ring, s);
     h.stray = 0.45;
     for i in 0..SEATS {
         arc_men(h, ring, s, i, man);
     }
+    lamps(h, ring, s);
     for i in 0..SEATS {
         counts(h, ring, s, i, man);
     }
-    flames(h, ring, seats, s, man);
 }

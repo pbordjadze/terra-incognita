@@ -3,7 +3,7 @@
     python3 tools/toys/kecak/plans.py
 
 The taps are timed from the chant's own clock (toys/kecak/src/chant.rs): a passage starts at the first
-touch (pulse 0), the pulse rate rises from RATE[0] to RATE[1] over the passage's minute, and each arc
+touch (pulse 0), the pulse rate rises from RATE[0] to RATE[1] over the passage's forty seconds, and each arc
 calls on its voice's three counts of eight (polos 0 3 6, sangsih 1 4 7, sanglot 0 2 5, round the circle
 in turn). A tap goes to the middle of the seat's counts, where its `seat<i>` anchor is. Each person is a little early or late, as people are (a seeded jitter), and may stop for a
 while (a dropped part). Keep RATE, PASSAGE and VOICES here as they are in the crate.
@@ -14,13 +14,13 @@ import math
 import random
 from pathlib import Path
 
-RATE = (4.8, 7.2)
-PASSAGE = 60.0
+RATE = (3.6, 4.8)
+PASSAGE = 40.0
 VOICES = [{0, 3, 6}, {1, 4, 7}, {0, 2, 5}]
 # when each passage of the three below begins and when its fire reaches the top (the check's KECAK_LOG=1
 # lines, `Go` and `Point`): they stop tapping there
-GOS = [1.0, 38.767, 72.683]
-TOPS = [35.0, 69.0, 104.2]
+GOS = [1.0, 18.292, 32.042]
+TOPS = [13.667, 27.417, 40.667]
 PLANS = Path(__file__).resolve().parents[3] / "toys" / "kecak" / "plans"
 
 
@@ -41,9 +41,12 @@ def pulse_times(t0: float, until: float) -> list[tuple[int, float]]:
 # the six seats of an upright screen as toy_kit::seats lays them (edge, x, y, w, h as fractions)
 SEATS6 = [("bottom", 0.0, 0.75, 1.0, 0.25), ("right", 0.5, 0.5, 0.5, 0.25), ("right", 0.5, 0.25, 0.5, 0.25),
           ("top", 0.0, 0.0, 1.0, 0.25), ("left", 0.0, 0.25, 0.5, 0.25), ("left", 0.0, 0.5, 0.5, 0.25)]
-# the ring's half-axes as fractions of the screen, and the counts' row (toys/kecak/src/game.rs, sheet.rs)
+# the ring's half-axes as fractions of the screen, drawn in to leave each strip STRIP_PT across, and the strip's
+# edges (toys/kecak/src/game.rs: Ring::new, Ring::strip)
 FILL = 0.37
-COUNTS = 1.13
+STRIP = (1.06, 1.32)
+STRIP_PT = 62.0
+MARGIN = 3.0
 
 
 def seat_point(seat: int, size: tuple[int, int], ppp: float) -> list[float]:
@@ -51,7 +54,14 @@ def seat_point(seat: int, size: tuple[int, int], ppp: float) -> list[float]:
     arc in that seat's part of the screen, its middle, on the counts' row), written out so the check draws the
     fingers in a film."""
     w, h = size[0] / ppp, size[1] / ppp
-    cx, cy, ax, ay = w / 2, h / 2, w * FILL, h * FILL
+    def fit(side: float) -> float:
+        return max(min(side * FILL, (side * 0.5 - MARGIN - STRIP_PT) / STRIP[0]), side * 0.2)
+
+    cx, cy, ax, ay = w / 2, h / 2, fit(w), fit(h)
+
+    def row(a: float) -> float:
+        r = max(math.hypot(math.cos(a) * ax, math.sin(a) * ay), 1.0)
+        return 0.5 * (STRIP[0] + max(STRIP[1], STRIP[0] + STRIP_PT / r))
 
     def at(a: float, s: float) -> tuple[float, float]:
         return cx + math.cos(a) * ax * s, cy + math.sin(a) * ay * s
@@ -69,18 +79,20 @@ def seat_point(seat: int, size: tuple[int, int], ppp: float) -> list[float]:
     while own[(start + length) % n] == seat:
         length += 1
     mid = math.tau * (start + length / 2) / n
-    x, y = at(mid, COUNTS)
+    x, y = at(mid, row(mid))
     return [round(x, 2), round(y, 2)]
 
 
 def taps(seat: int, t0: float, frm: float, to: float, rng: random.Random, sloppy: float,
-         rests: tuple[tuple[float, float], ...] = ()) -> list[dict]:
+         rests: tuple[tuple[float, float], ...] = (), miss: float = 0.0) -> list[dict]:
     voice = VOICES[seat % 3]
     out = []
     for n, t in pulse_times(t0, to):
         if t < frm or n % 8 not in voice or any(a <= t < b for a, b in rests):
             continue
         t += rng.gauss(0.0, sloppy)
+        if rng.random() < miss or t >= to - 0.05:
+            continue
         out.append({"t": round(max(t, frm), 3), "tap": f"seat{seat}"})
     return out
 
@@ -109,10 +121,13 @@ def main() -> None:
         for seat in (0, 1, 5):
             frm = go + (0.0 if (seat == 0 or k > 0) else 0.5)
             # (each person's own seeded jitter, so moving one passage's end doesn't move another's taps)
-            three += taps(seat, go, frm, end, random.Random(100 * k + seat), 0.025)
+            # (newcomers: a little early or late, missing one count in ten)
+            three += taps(seat, go, frm, end, random.Random(100 * k + seat), 0.06, miss=0.1)
     three = [e for e in three if e["t"] >= GOS[0]]
+    # (copied before the iPad's plan turns the seats into its own points)
+    phone = [dict(e) for e in three if e["t"] < TOPS[0]]
     # (half an iPad's size, and filmed only for the third passage's end: the frames are big)
-    shots = [{"t": 3.0, "name": "three"}, {"t": 15.0, "name": "climbing"}, {"t": TOPS[0] - 2.0, "name": "high"},
+    shots = [{"t": 3.0, "name": "three"}, {"t": GOS[0] + 7.0, "name": "climbing"}, {"t": TOPS[0] - 2.0, "name": "high"},
              {"t": TOPS[0] - 0.4, "name": "top"}, {"t": TOPS[0] + 2.4, "name": "lying"},
              {"t": GOS[1] + 16.0, "name": "second"}, {"t": TOPS[-1] - 0.2, "name": "match"},
              {"t": TOPS[-1] + 3.5, "name": "after"}]
@@ -122,6 +137,12 @@ def main() -> None:
          "every seat's strip. The next passage begins by itself; the third held is the match.",
          round(TOPS[-1] + 9.0, 1), three, shots, size=(1032, 1376), ppp=1, every=1 / 12,
          film_from=round(TOPS[-1] - 9.0, 1))
+    # the same three round a phone, through the first passage held (the strips at the sides as wide as a thumb)
+    plan("phone", "Three people round a phone flat on the table, through the first passage held: the three seats "
+         "sat at are coloured, the rest pencilled; the fire climbs and the first of the three lamps is lit.",
+         round(TOPS[0] + 4.0, 1), phone, [{"t": GOS[0] + 6.0, "name": "phone"},
+                                                              {"t": TOPS[0] + 1.0, "name": "phone-held"}],
+         film=False)
     # the same three, close: each finger held a moment so a still shows all three down together
     rng = random.Random(4)
     held = []

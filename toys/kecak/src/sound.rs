@@ -416,8 +416,10 @@ impl Synth for Voice {
             }
             let mid = pung + sing + cry + self.air(n, sr);
             let (a, b) = self.tape.tick(l + mid, r + mid, sr);
-            let gain = 3.4;
-            put(frame, soft(a * gain), soft(b * gain));
+            // (the soft limit's ceiling brought a decibel under full scale: the loudest ends had pressed
+            // against it)
+            let (gain, ceiling) = (3.4, 0.89);
+            put(frame, ceiling * soft(a * gain), ceiling * soft(b * gain));
         }
     }
 }

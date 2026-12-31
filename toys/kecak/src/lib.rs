@@ -2,11 +2,11 @@
 //! in three interlocking parts, each on its own counts, so together the calls never stop (`chant.rs`).
 //! A party game for three or more round one phone or iPad: the circle is cut into six arcs, one at each
 //! seat round the screen's edges (`game.rs`, on the kit's seats and rounds), each on its own piece of
-//! coloured plastic with the cycle's counts drawn on it. Whoever taps in a seat keeps its part, tapping as
+//! coloured plastic once someone sits there (pencilled till then) with its three counts on it. Whoever taps in a seat keeps its part, tapping as
 //! the ring slides onto their counts; parts kept true together grow the fire; a part dropped goes quiet,
-//! left in pencil; alone, the rest of the circle chants every part for you. A passage lasts a minute at
+//! left in pencil; alone, the rest of the circle chants every part for you. A passage lasts forty seconds at
 //! most, quickening; if the fire reaches the top the leader cries and the circle stops at once, the men
-//! lie back, and a small flame is inked at every seat's edge. Three in a row is the match.
+//! lie back, and one of the table's three lamps round the fire is lit. Three in a row is the match.
 //!
 //! It is drawn as Dwi Koendoro and I Santosa made their first animation (Jakarta, 1974): pen and ink on
 //! kertas buram over a light box made from an old dish rack, a kerosene lamp under it, a little plastic
@@ -57,10 +57,12 @@ pub struct Kecak {
     /// the end of the last passage: when, and whether it was held; when the men last sat up
     ended: Option<(f64, bool)>,
     sat_up: f64,
-    /// the most the fire reached this passage, and how new the last flame at the edges is
+    /// the most the fire reached this passage, and how new the last lamp lit is
     peak: f64,
     fresh: f64,
     cut: bool,
+    /// the seats someone has tapped in this match: their strips are coloured
+    sat: [bool; SEATS],
     sway: f64,
     /// the last update's step (s)
     dt: f64,
@@ -148,6 +150,8 @@ impl Kecak {
             part.men = p.men;
             part.hits = p.hits;
             part.gaps = p.gaps;
+            part.clashes = p.clashes;
+            part.sat = self.sat[i];
             part.lift = p.lift;
             part.answer = p.answer;
         }
@@ -158,7 +162,7 @@ impl Kecak {
         let seed = if self.still { 7 } else { self.picture };
         let size = self.points();
         let mut h = Hand::new(&mut self.painter, self.ppp, seed);
-        sheet::paint(&mut h, &self.ring, &self.seats, &self.state, size);
+        sheet::paint(&mut h, &self.ring, &self.state, size);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
             &ctx.gpu,
@@ -276,7 +280,7 @@ impl Kecak {
         }
     }
 
-    /// The round being played: held when the fire reaches the top, lost when its minute runs out.
+    /// The round being played: held when the fire reaches the top, lost when its time runs out.
     fn judge(&mut self) {
         if !self.game.playing() {
             return;
@@ -291,7 +295,8 @@ impl Kecak {
 
     /// Where a seat's counts are, in points (for the plans and the demo): the middle of its strip.
     fn seat_pt(&self, i: usize) -> [f64; 2] {
-        self.ring.at(self.ring.along(i, 0.5), 1.13)
+        let a = self.ring.along(i, 0.5);
+        self.ring.at(a, self.ring.row(a))
     }
 
     fn lay_out(&mut self) {
@@ -341,6 +346,7 @@ impl Toy for Kecak {
             peak: 0.0,
             fresh: 0.0,
             cut: false,
+            sat: [false; SEATS],
             sway: 0.0,
             dt: 0.0,
             pan: [0.0; SEATS],
@@ -388,6 +394,7 @@ impl Toy for Kecak {
         if self.game.playing() {
             let rate = Chant::rate(self.seconds_in());
             self.chant.tap(seat, t - self.t, rate);
+            self.sat[seat.min(SEATS - 1)] = true;
             self.voice();
             ctx.haptic();
         }
@@ -409,6 +416,7 @@ impl Toy for Kecak {
                 self.game.restart();
                 self.chant.restart();
                 self.ended = None;
+                self.sat = [false; SEATS];
                 self.sat_up = t;
                 self.peak = 0.0;
             }
@@ -547,13 +555,13 @@ impl Toy for Kecak {
     }
 }
 
-const DEMO: &str = "The kecak at Uluwatu. Tap as the ring lands on your big dots.";
+const DEMO: &str = "The kecak at Uluwatu. Tap as the ring lands on your circles.";
 
 const RULES_TEXT: [&str; 4] = [
-    "The kecak at Uluwatu, in Bali: a circle of men round a lamp, chanting cak.",
+    "The kecak at Uluwatu, in Bali: a circle of men round a fire, chanting cak.",
     "Who keeps the sound going? No part alone: three call at different moments, filling each other's gaps.",
     "The rules are above.",
-    "Sit by an arc. Tap each time the ring lands on your big dots, and the fire climbs.",
+    "Sit by an arc and tap as the ring lands on your circles. Together, bring the fire to the top to light a lamp; light all three.",
 ];
 
 /// The demo's ghost fingers: three neighbouring arcs, each tapping its own counts for a few seconds,
@@ -595,6 +603,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Dwi Koendoro and I Santosa, Jakarta, 1974",
             "Newsprint on a light box made from an old dish rack, lit by a kerosene lamp, a little tablecloth plastic for cels, an 8 mm camera.",
         )
+        .at(106.85, -6.21)
         .see(
             "Read Gotot Prakosa's history",
             "https://imaji.ikj.ac.id/index.php/IMAJI/article/download/237/183/949",
@@ -604,6 +613,7 @@ fn museum() -> Vec<info::Exhibit> {
             "David Lewiston, Bali, 1966",
             "A battery tape recorder with five-inch reels and two borrowed microphones. His Golden Rain LP, 1969, carried a kecak far from Bali.",
         )
+        .at(115.19, -8.41)
         .see(
             "Read the interview",
             "https://tapeop.com/interviews/57/david-lewiston",
@@ -613,6 +623,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Kendra Stepputat, Kecak and Cultural Tourism on Bali",
             "Thirty to 150 singers, the pengecak. Their interlocking cak calls are the base of the whole performance.",
         )
+        .here()
         .see(
             "Read the chapter",
             "https://www.cambridge.org/core/books/kecak-and-cultural-tourism-on-bali/kecak-the-music/EDEE184D225FBCCCEAA4FF44A724B858",

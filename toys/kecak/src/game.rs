@@ -1,7 +1,7 @@
 //! Rounds, seats and the circle's shape, on the kit's shared pieces (`toy_kit::rounds`, `toy_kit::seats`).
 //! The kecak is cooperative: the whole table plays one result (`Play::Together`). A round is one passage
-//! of the chant, a minute at most; it is held when the fire reaches the top, and three held in a row is
-//! the match. A passage that runs out its minute is lost, and the match ends there.
+//! of the chant, forty seconds at most; it is held when the fire reaches the top, and three held in a row is
+//! the match. A passage that runs out its time is lost, and the match ends there.
 //!
 //! The six seats are the kit's six round the screen's edges; each seat's arc of the circle is the part of
 //! the ring of men that lies in that seat's part of the screen, so a finger lands in the arc it sees as its
@@ -16,7 +16,7 @@ pub const SEATS: usize = 6;
 /// The men of one arc's front row: one for each pulse of the cycle, from its player's left.
 pub const MEN: usize = 8;
 /// The longest a passage runs (s) before the leader stops it.
-pub const PASSAGE: f64 = 60.0;
+pub const PASSAGE: f64 = 40.0;
 /// The end of a passage: the whole circle's arms up, then the cut-off (s).
 pub const END: f64 = 2.2;
 /// The men lying back after it (s), before the next passage starts by itself.
@@ -52,13 +52,21 @@ pub struct Ring {
 
 /// The ring's size on the screen, a fraction of each side.
 const FILL: f64 = 0.37;
+/// Each seat's strip of plastic, outside the men: its inner edge (a fraction of the ring), its outer edge at
+/// least, and the least it is across in points, so a thumb covers no more than it (the ring is drawn in on
+/// a narrow screen to make the room).
+pub const STRIP: [f64; 2] = [1.06, 1.32];
+const STRIP_PT: f64 = 62.0;
+/// The space kept between a strip and the screen's edge (points).
+const MARGIN: f64 = 3.0;
 
 impl Ring {
     pub fn new(seats: &Seats, size: [f64; 2]) -> Ring {
         let (w, h) = (size[0].max(1.0), size[1].max(1.0));
+        let fit = |side: f64| (side * FILL).min((side * 0.5 - MARGIN - STRIP_PT) / STRIP[0]);
         let mut r = Ring {
             centre: [w * 0.5, h * 0.5],
-            axes: [w * FILL, h * FILL],
+            axes: [fit(w).max(w * 0.2), fit(h).max(h * 0.2)],
             arcs: [[0.0; 2]; SEATS],
         };
         r.arcs = r.find_arcs(seats);
@@ -71,6 +79,20 @@ impl Ring {
             self.centre[0] + a.cos() * self.axes[0] * s,
             self.centre[1] + a.sin() * self.axes[1] * s,
         ]
+    }
+
+    /// The strip's inner and outer edges at angle `a`, as fractions of the ring there.
+    pub fn strip(&self, a: f64) -> [f64; 2] {
+        let r = (a.cos() * self.axes[0])
+            .hypot(a.sin() * self.axes[1])
+            .max(1.0);
+        [STRIP[0], STRIP[1].max(STRIP[0] + STRIP_PT / r)]
+    }
+
+    /// The row the counts are drawn on at angle `a`: the strip's middle.
+    pub fn row(&self, a: f64) -> f64 {
+        let [i, o] = self.strip(a);
+        0.5 * (i + o)
     }
 
     /// The angle along seat `i`'s arc at `u` (0 its player's left end, 1 its right).

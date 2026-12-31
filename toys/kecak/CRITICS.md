@@ -40,3 +40,43 @@ What changed for round 2:
 ## Round 2
 
 Ready for a critic: evidence in the party-toys folder (`r2-*` stills, start.mp4, three.mp4).
+
+Verdict (ship: no): beautiful, and the arms-up wave on the strike is the shot; the phone frame fills the height and
+the seat colours mostly landed. But a group can't tell it is cooperative or whether it is winning: empty seats are
+full colour and get the same three flames at the match, and each strip carries too many kinds of mark (big dots,
+small dots, hollow rings, sunbursts, keyhole ghosts, flame pills). Fixes, ranked: (1) an empty seat in pencil, no
+flames at the match; (2) the strip cut to one moving ring and three big targets; (3) a hit loud (the dot fills, a
+big burst) and a miss plain (hollow, a smudge), in the player's colour; (4) widen the side strips on a phone; (5)
+show how close the fire got more boldly than the faint dashed ring. Sound: the iPad peaked at -0.1 dB. The
+playtest bots: no table ever held a round, idle included; rounds ran a median 60 s.
+
+What changed for round 3:
+- (1) A strip is coloured plastic only once someone has tapped at that seat this match; till then it is only
+  pencilled (its edges, its three circles and the moving ring in pencil). The held passages are no longer marked on
+  the strips at all: one tally for the whole table, three small lamps round the fire, grey while waiting, lit in
+  flame as each passage is held, all three big at the match. That is also what says the game is played together.
+- (2) Each strip carries only its three counts, drawn as big ink circles, and the one ring sliding along it. The
+  small dots, the pencilled flames and the hollow-by-default marks are gone.
+- (3) A count called true fills solid and throws out a big burst of rays in the player's colour, outlined in ink so
+  it reads over the plastic and the men; a count missed stays hollow under a grey thumb smudge; a tap off one's
+  counts leaves a smudge where the pulse was.
+- (4) The strip is at least 62 points across everywhere: on a phone the ring is drawn in at the sides to make the
+  room (`Ring::strip`).
+- (5) The fire's top is a heavy dashed ring; how far it reached this passage is a heavy solid ring, with a grey tone
+  between it and the top, so the gap still to climb reads at a glance.
+- Holding: from the kecak's own way of sounding (a hundred men's call smears a little either side of its moment), a
+  tap now counts for the nearest of its own counts within 0.62 of a pulse; the pulse is slower (3.6 to 4.8 a
+  second, was 4.8 to 7.2); the fire is drawn back toward its low burn steadily, so one person alone can't hold it,
+  and a clash costs more than a call gives, so hammering or tapping at a steady rate never holds. A passage is 40 s
+  (was 60). Tests (`chant.rs`): three newcomers (70 ms early or late, missing one count in seven, a stray tap now
+  and then) hold at least 17 of 20 passages, median under 28 s (seen 11 to 29 s); one person tapping perfectly, two
+  newcomers, an empty table and six bots tapping every 0.125 to 3 s never do. The kit's playtest bots still hold
+  nothing (they don't aim), with rounds now 40 s.
+- Sound: the soft limit's ceiling is a decibel under full scale; the three film peaks at -4.1 dB.
+- The rules' last line: "Sit by an arc and tap as the ring lands on your circles. Together, bring the fire to the
+  top to light a lamp; light all three." The demo: "... Tap as the ring lands on your circles."
+- Museum labels carry their places (`.at`, `.here()`); a phone plan (`phone.json`) shows three people on a phone.
+
+Ready for a critic: `r3-*` stills (r3-phone and r3-phone-held on a phone, the rest iPad) and three.mp4 (three
+people, the third passage held and the match, with sound). The round-2 start.mp4 was removed and not remade: the
+shared disk was full.
