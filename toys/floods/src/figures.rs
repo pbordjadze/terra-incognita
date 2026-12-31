@@ -115,7 +115,8 @@ impl Frog {
                 // the water came up to it, or went far down (or it is back from hiding in it): it hops
                 // to keep its place by the edge
                 let gap = want - f.y;
-                if gap.abs() > 16.0 * at.k {
+                // out of the water it always hops back to the bank, however near the edge has come
+                if gap.abs() > 16.0 * at.k || f.in_water {
                     let to = f.y + gap.signum() * gap.abs().min(46.0 * at.k);
                     f.hop = Some((f.y, to, 0.0));
                     f.in_water = false;
