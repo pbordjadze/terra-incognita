@@ -15,11 +15,13 @@
 pub mod beach;
 pub mod game;
 pub mod picture;
+#[cfg(test)]
+mod round_tests;
 pub mod separation;
 pub mod sound;
 
 use beach::{Beach, Said};
-use game::{Event, Match, Outcome, Seats, Stage, Tide, ROUND_S};
+use game::{Event, Match, Outcome, Seats, Stage, Tide, ROUND_S, WON_PAUSE};
 use picture::{Tally, View};
 use separation::Camera;
 use sound::{Ears, Sound};
@@ -95,8 +97,16 @@ impl Fiddlers {
         self.ppp = ctx.ppp.max(0.1) as f32;
         let n = game::seat_count(size);
         self.seats = Seats::facing(n, [size[0] as f64, size[1] as f64]);
-        self.beach = beach_for(size, &self.seats, self.beach.on);
-        if self.game.players() != n {
+        let fresh = beach_for(size, &self.seats, self.beach.on);
+        let old = std::mem::replace(&mut self.beach, fresh);
+        if self.game.players() == n {
+            // the same seats and score: the beach's own count and its hush go on too, so the margin a seat
+            // must clear stays the beach's (a male past the new beach's count has none to carry)
+            for (v, o) in self.beach.visits.iter_mut().zip(&old.visits) {
+                *v = *o;
+            }
+            self.beach.last_wave = self.beach.t - old.hush();
+        } else {
             // a screen with other seats: a new match, the beach playing itself
             self.game = Match::new(game::rules(n));
             self.score = Tide::new(n);
@@ -259,6 +269,11 @@ impl Fiddlers {
     /// A finger down in `seat`: the round started if it was waiting, the seat claimed, a ring of its colour
     /// in the mud; the claw waves when it lifts, if it was a tap.
     fn touch_down(&mut self, ctx: &mut Ctx, seat: usize, e: &PointerEvent) {
+        if self.since_end().is_some_and(|e| (e as f64) < WON_PAUSE) {
+            // the round's result stands a moment whoever won, the beach's crab too: a finger still down
+            // as the water comes doesn't start the next one
+            return;
+        }
         let was = self.game.stage();
         self.game.touch(self.t);
         // a touch that started the round (or the next) runs its Go at once, so it claims its seat in it

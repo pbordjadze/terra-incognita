@@ -65,6 +65,37 @@ impl Ringers {
     }
 }
 
+/// A saved match as it comes back: its run and best held, its seats from no rope claimed (one, as
+/// `Ringers::claim` counts them: the ringers round the table are whoever touches next). None for a save that
+/// isn't whole, or isn't this toy's.
+pub fn restored(saved: &str) -> Option<Match> {
+    let m = Match::restored(saved)?;
+    if m.rules().play != Play::Together || m.rules().first_to != N as u32 {
+        return None;
+    }
+    Some(seats_again(&m))
+}
+
+/// What the toy saves of its match: the match as it will come back, so a save given back saves the same.
+pub fn to_save(m: &Match) -> String {
+    seats_again(m).save()
+}
+
+/// The match with its seats from no rope claimed, its run, best and stage kept.
+fn seats_again(m: &Match) -> Match {
+    let again = || -> Option<Match> {
+        let mut v: serde_json::Value = serde_json::from_str(&m.save()).ok()?;
+        let fresh = rules().players;
+        v["rules"]["players"] = fresh.into();
+        v["scores"] = serde_json::json!(vec![0; fresh]);
+        v["out"] = serde_json::json!(vec![false; fresh]);
+        v["turn"] = 0.into();
+        Match::restored(&v.to_string())
+    };
+    // (a stage naming a seat past the first isn't the table's: a new match, then)
+    again().unwrap_or_else(|| Match::new(rules()))
+}
+
 /// How a touch came out: too few blows by hand to be the table's (the band rang it), struck well, or not.
 pub fn outcome(hand_blows: u32, well: bool) -> Outcome {
     if hand_blows < crate::tower::MIN_HAND {
@@ -98,5 +129,32 @@ mod tests {
         assert!(matches!(m.stage(), Stage::Won { .. }));
         // a stray tap or two is the band's touch, not the table's
         assert_eq!(outcome(3, false), Outcome::Draw);
+    }
+
+    #[test]
+    fn a_saved_match_comes_back_with_its_run_and_no_ropes_taken() {
+        let mut m = Match::new(rules());
+        let mut r = Ringers::default();
+        m.touch(0.0);
+        m.update(2.1);
+        for b in [0, 2, 4] {
+            r.claim(b, &mut m);
+        }
+        assert_eq!(m.players(), 3);
+        m.point(outcome(10, true));
+        let back = restored(&m.save()).expect("the match");
+        assert_eq!(back.players(), rules().players);
+        assert_eq!(back.held(), m.held());
+        assert_eq!(back.stage(), m.stage());
+        // and the next ringers are seats again as they take ropes
+        let (mut back, mut r) = (back, Ringers::default());
+        r.claim(1, &mut back);
+        r.claim(3, &mut back);
+        assert_eq!(back.players(), 2);
+        // another toy's match isn't this one's
+        assert!(restored(&Match::new(Rules::duel()).save()).is_none());
+        // what is saved comes back the same, and saves the same again
+        let saved = to_save(&m);
+        assert_eq!(to_save(&restored(&saved).expect("the match")), saved);
     }
 }

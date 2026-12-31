@@ -44,13 +44,13 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   col = mix(col, vec3<f32>(0.55, 0.5, 0.42), smoothstep(0.62, 0.8, r0.x) * 0.5);
   col = col * (0.62 + 0.62 * lit);
   // diatoms in the low wet places
-  let low = smoothstep(0.48, 0.3, r0.x);
+  let low = (1.0 - smoothstep(0.3, 0.48, r0.x));
   col = mix(col, vec3<f32>(0.42, 0.4, 0.22), low * 0.45);
   // shell grit
   let gc = world / (0.09 * k);
   let g = hash2(floor(gc));
   let gd = length(fract(gc) - vec2<f32>(0.5));
-  col = mix(col, vec3<f32>(0.74, 0.7, 0.62), step(0.975, g) * smoothstep(0.32, 0.18, gd) * 0.55);
+  col = mix(col, vec3<f32>(0.74, 0.7, 0.62), step(0.975, g) * (1.0 - smoothstep(0.18, 0.32, gd)) * 0.55);
   // wet: the sky caught where the mud faces it
   let wet = pow(clamp(n.z, 0.0, 1.0), 40.0) * 0.12;
   col = col + vec3<f32>(0.75, 0.8, 0.85) * wet;
@@ -74,7 +74,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let water = mix(under, sky, clamp(face, 0.0, 1.0)) + vec3<f32>(glint);
     col = mix(col, water, clear);
     // the edge of the water, a thin bright line
-    col = col + vec3<f32>(0.1) * smoothstep(0.015, 0.0, abs(depth - 0.006)) * (1.0 - tide);
+    col = col + vec3<f32>(0.1) * (1.0 - smoothstep(0.0, 0.015, abs(depth - 0.006))) * (1.0 - tide);
   }
   return vec4<f32>(col, 1.0);
 }

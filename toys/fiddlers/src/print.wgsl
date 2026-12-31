@@ -67,7 +67,7 @@ fn grain_at(px: vec2<f32>, salt: f32) -> f32 {
   // a speck of dust on one strip's print holds back that strip's light: a spot of the other two colours
   if (p.weave_b.w >= 0.0) {
     let d = length(px - p.dust.xy * p.size) / max(p.dust.z * p.ppp, 1.0);
-    let spot = smoothstep(1.0, 0.6, d) * 0.85;
+    let spot = (1.0 - smoothstep(0.6, 1.0, d)) * 0.85;
     if (p.weave_b.w < 0.5) { c.x = c.x * (1.0 - spot); }
     else if (p.weave_b.w < 1.5) { c.y = c.y * (1.0 - spot); }
     else { c.z = c.z * (1.0 - spot); }

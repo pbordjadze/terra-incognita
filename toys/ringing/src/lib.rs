@@ -447,7 +447,7 @@ impl Toy for Ringing {
             .iter()
             .map(|&o| if o { '1' } else { '0' })
             .collect();
-        Some(format!("{on} {}", self.round.save()))
+        Some(format!("{on} {}", game::to_save(&self.round)))
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
@@ -455,11 +455,9 @@ impl Toy for Ringing {
         for (i, c) in on.chars().take(3).enumerate() {
             self.tower.on[i] = c != '0';
         }
-        if let Some(m) = Match::restored(m) {
-            // the ringers round the table are whoever touches next: the match's seats start again
-            if m.rules().play == game::Play::Together && m.rules().first_to == N as u32 {
-                self.round = m;
-            }
+        // the ringers round the table are whoever touches next: the match's seats start again
+        if let Some(m) = game::restored(m) {
+            self.round = m;
         }
     }
 
