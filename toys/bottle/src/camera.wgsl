@@ -4,9 +4,9 @@
 // stock. A close view (`u.spare1.x` on, `.y` its horizon) fills the frame with its own held sky and sea, the cel
 // over it alone; an iris (`u.spare0`) opens and closes on it; the camera can truck in on the chart (`u.spare2`). The note is a sheet of paper laid over all
 // (`u.card`), its own cel of ink over it (t6). The print carries what the film's own surviving prints carry: the
-// gate's weave, the lamp's flicker, grain, dust, and scratches that live a few frames each and wander. `u.film`
+// gate's weave, the lamp's flicker, grain and dust. `u.film`
 // holds seconds, the frame shot, the waves' drawing and points to a pixel; `u.card2.y` is 0 under Reduce Motion
-// (no weave, no flicker, no scratches).
+// (no weave, no flicker).
 
 fn card_sd(p: vec2<f32>, half_size: vec2<f32>, r: f32) -> f32 {
   let q = abs(p) - half_size + vec2<f32>(r);
@@ -14,17 +14,15 @@ fn card_sd(p: vec2<f32>, half_size: vec2<f32>, r: f32) -> f32 {
 }
 
 
-// The close view's held background, filling the frame as the film's close shots do: a grey wash of sky with
-// crayon dragged across it over a level horizon (`horizon`), and below it the same net of long pen lines the
+// The close view's held background, filling the frame as the film's close shots do: a flat grey wash of sky
+// over a level horizon (`horizon`), and below it the same net of long pen lines the
 // chart's sea is drawn with, seen from a few feet above the water, rolling through the cycle's drawing `k`.
 fn close_sea(px: vec2<f32>, horizon: f32, k: f32, ppp: f32) -> f32 {
   let h = u.cam.z;
-  let above = clamp((horizon - px.y) / max(horizon, 1.0), 0.0, 1.0);
-  let streak = fbm(vec2<f32>(px.x * 0.0022 + px.y * 0.0015, px.y * 0.012));
-  var s = mix(0.80, 0.52, pow(above, 0.8));
-  s = s + smoothstep(0.5, 0.75, streak) * 0.2 * smoothstep(0.3, 0.6, noise2(px * 0.9));
-  s = s - smoothstep(0.55, 0.8, fbm(vec2<f32>(px.x * 0.0015, px.y * 0.01 + 3.0))) * 0.08;
-  s = mix(s, 0.84, (1.0 - smoothstep(0.0, 18.0 * ppp, horizon - px.y)) * 0.6);
+  // the sky one flat wash laid with a full brush, a shade darker than the sea, its clouds in pen on the cel
+  // (`closeup.rs`); only the brush's edge along the horizon a little lighter
+  var s = 0.74;
+  s = mix(s, 0.84, (1.0 - smoothstep(0.0, 14.0 * ppp, horizon - px.y)) * 0.5);
   // (the sea worked out everywhere, so its derivatives stay in uniform control flow)
   // the water seen in perspective: depth from the height under the horizon, across from the side
   let dy = max(px.y - horizon, 0.5);
@@ -66,29 +64,6 @@ fn paper(px: vec2<f32>, under: f32, open: f32, ppp: f32) -> f32 {
   // the torn edge a little darker, where the paper is thin and the dirt gets in
   sheet = sheet - 0.12 * (1.0 - smoothstep(-5.0 * ppp, 0.0, sd));
   return mix(g, sheet, fill * fade);
-}
-
-fn scratches(px: vec2<f32>, frame: f32, ppp: f32, g0: f32, motion: f32) -> f32 {
-  var g = g0;
-  for (var k = 0; k < 3; k++) {
-    let kk = f32(k);
-    let life = 3.0 + floor(hash2(vec2<f32>(kk, 41.0)) * 5.0);
-    let cell = floor((frame + kk * 7.0) / life);
-    let age = frame + kk * 7.0 - cell * life;
-    let on = step(0.62, hash2(vec2<f32>(cell, kk + 51.0)));
-    let x0 = hash2(vec2<f32>(cell, kk + 61.0)) * u.cam.y;
-    let drift = (hash2(vec2<f32>(cell, kk + 71.0)) - 0.5) * 6.0 * ppp * age;
-    let x = x0 + drift + sin(px.y * 0.004 + cell) * 2.0 * ppp;
-    let top = hash2(vec2<f32>(cell, kk + 81.0)) * u.cam.z * 0.7;
-    let len = u.cam.z * (0.2 + 0.8 * hash2(vec2<f32>(cell, kk + 91.0)));
-    let span = smoothstep(top, top + 20.0 * ppp, px.y) * (1.0 - smoothstep(top + len - 20.0 * ppp, top + len, px.y));
-    let width = (0.3 + 0.5 * hash2(vec2<f32>(cell, kk + 101.0))) * ppp;
-    let flick = 0.5 + 0.5 * hash2(vec2<f32>(frame, kk + 111.0));
-    let mark = 1.0 - smoothstep(width * 0.5, width * 0.5 + 0.8 * ppp, abs(px.x - x));
-    let pale = 0.12 + 0.2 * hash2(vec2<f32>(cell, kk + 121.0));
-    g = mix(g, 0.95, mark * span * on * flick * pale * motion);
-  }
-  return g;
 }
 
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
@@ -146,12 +121,12 @@ fn scratches(px: vec2<f32>, frame: f32, ppp: f32, g0: f32, motion: f32) -> f32 {
   let gp = floor(i.uv * u.cam.yz / max(1.2 * ppp, 1.0));
   let grain = (hash2(gp + vec2<f32>(frame * 1.37, frame * 0.71)) - 0.5) * 0.11
             + (noise2(gp * 0.5 + frame) - 0.5) * 0.06;
-  g = g * flick + grain;
+  // the close view's flat washes take the stock's grain more quietly than the chart's busy drawing
+  g = g * flick + grain * mix(1.0, 0.6, step(0.5, u.spare1.x));
   let c = i.uv - 0.5;
   g = g * (1.0 - dot(c, c) * 0.55);
-  // scratches, as on the film's own prints: a few at a time, each living a handful of frames, wandering a little
-  // across and flickering, rarely the whole height
-  g = scratches(i.uv * u.cam.yz, frame, ppp, g, motion);
+  // no scratches: on the land's black a thin pale line held for frames reads as a seam in the picture, not as
+  // the print's wear, so the print keeps its grain, flicker, weave and dust only
   let dp = floor(i.uv * u.cam.yz / (3.0 * ppp));
   let dust = step(0.99985, hash2(dp + vec2<f32>(frame * 3.1, frame * 1.9)));
   g = mix(g, select(0.05, 0.95, hash2(dp + frame) > 0.5), dust * motion);

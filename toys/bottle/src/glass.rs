@@ -441,15 +441,15 @@ fn note(pt: &mut Painter, g: &Glass, work: &mut Work) {
         4,
         work,
     );
-    // the note's own shade, a few strokes along its far side
-    for k in 0..5u32 {
-        let s = r * (0.55 + 0.09 * k as f32);
+    // the note's own shade, a few strokes along its far side, in the same black as the glass's hatching
+    for k in 0..4u32 {
+        let s = r * (0.58 + 0.12 * k as f32);
         let from = a0 + 0.03 + 0.04 * curve::wobble(k, 6, 0).abs();
         stroke(
             pt,
             g,
             &[[from, s], [(from + a1) * 0.5, s * 1.01], [a1 - 0.03, s]],
-            g.nib(0.0008, 0.3, 0.8),
+            g.nib(0.0017, INK, 0.95),
             60 + k,
             work,
         );
@@ -476,7 +476,8 @@ fn note(pt: &mut Painter, g: &Glass, work: &mut Work) {
 }
 
 /// The note's marks on the roll: the paper's width along it, its height round the near half of it, the ink
-/// laid by the dip pen (`dip.rs`) from the same points as on the note, a little bolder for the distance.
+/// laid by the dip pen (`dip.rs`) from the same points as on the note, its nib as wide on the screen as the
+/// glass's own hatching, so the mark is as black and crisp as the pen work round it.
 fn marks(pt: &mut Painter, g: &Glass, along: (f32, f32), round: f32) {
     let o = g.at(along.0, -round);
     let ax = g.at(along.1, -round);
@@ -490,7 +491,7 @@ fn marks(pt: &mut Painter, g: &Glass, along: (f32, f32), round: f32) {
         paper: (g.paper + 0.05).min(0.97),
         alpha: g.alpha,
         drawing: g.drawing,
-        bold: 1.7,
+        bold: 3.2,
     };
     let mut pen = crate::dip::Pen::new();
     for (i, s) in g.marks.iter().enumerate() {

@@ -188,9 +188,64 @@ fn row(pt: &mut Painter, f: &Frame, r: usize, d: f32, ppp: f32, work: &mut Vec<[
 
 const WHITE: [f32; 4] = [0.97, 0.97, 0.97, 1.0];
 
+/// The sky's clouds over the wash, in pen as the film's skies are worked: banks of long level strokes, each
+/// bank a few lines laid one under another and broken where the pen lifted, longer and closer toward the
+/// horizon as the clouds go away; a held drawing, inked again each drawing like the rest.
+fn sky(pt: &mut Painter, f: &Frame, d: f32, ppp: f32, work: &mut Vec<[f32; 2]>) {
+    let w = f.half[0] * 2.0;
+    let left = f.center[0] - f.half[0];
+    for bank in 0..8u32 {
+        let b = bank as f32;
+        // how far down toward the horizon (0 at the top of the frame)
+        let down = (0.08 + 0.115 * b + 0.04 * hash(b, 1.0)).min(0.93);
+        let y0 = f.horizon * down;
+        let x0 = left + w * (hash(b, 2.0) * 1.1 - 0.25);
+        let long = w * (0.35 + 0.3 * hash(b, 3.0)) * (0.7 + 0.6 * down);
+        let lines = 2 + (hash(b, 4.0) * 3.0) as u32;
+        let gap = (5.0 - 3.0 * down) * ppp;
+        for j in 0..lines {
+            let jf = j as f32;
+            let from = x0 + long * 0.12 * (hash(b, 5.0 + jf) + jf * 0.6);
+            let to = x0 + long * (1.0 - 0.15 * hash(b, 9.0 + jf));
+            let y = y0 + gap * jf;
+            let pts: Vec<[f32; 2]> = (0..=8)
+                .map(|i| {
+                    let x = from + (to - from) * i as f32 / 8.0;
+                    [x, y + 1.2 * ppp * (x * 0.013 + b).sin()]
+                })
+                .collect();
+            let nib = Nib {
+                weight: ppp * (0.35 + 0.35 * down),
+                ink: [0.22, 0.22, 0.22, 0.9],
+                soft: 0.6,
+                boil: 0.9 * ppp,
+            };
+            let id = 1200 + bank * 8 + j;
+            // where the pen lifted: one gap in most lines
+            let cut = 2 + (hash(b * 3.0 + jf, 13.0) * 5.0) as usize;
+            if hash(b, 17.0 + jf) > 0.3 {
+                curve::ink(pt, &pts[..cut], nib, f32::MAX, id, d as u32, &[], work);
+                curve::ink(
+                    pt,
+                    &pts[cut + 1..],
+                    nib,
+                    f32::MAX,
+                    id + 600,
+                    d as u32,
+                    &[],
+                    work,
+                );
+            } else {
+                curve::ink(pt, &pts, nib, f32::MAX, id, d as u32, &[], work);
+            }
+        }
+    }
+}
+
 /// The close view's cel for drawing `d` (0..CYCLE), the bottle `rise` (0..1, how far it has come up into view).
 pub fn draw(pt: &mut Painter, f: &Frame, d: f32, rise: f32, ppp: f32, marks: &[Stroke]) {
     let mut work = Vec::with_capacity(64);
+    sky(pt, f, d, ppp, &mut work);
     for r in 0..=RIDE {
         row(pt, f, r, d, ppp, &mut work);
     }

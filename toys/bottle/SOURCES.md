@@ -45,8 +45,8 @@ copied from it. The Bottle loads nothing of its own: the month's currents and th
 ## Drawn
 
 - The bottles thrown by the toy itself: one every 36 days from January 1, 2026, along Albert I's 1887 line
-  (Hatteras is left to the reader), kept a year (about ten afloat); they are there so the sea is not empty the first time, drawn smaller and
-  greyer than a reader's.
+  (Hatteras is left to the reader), kept a year (about ten afloat); they are there so the sea is not empty the first time, drawn greyer than a
+  reader's, and never smaller than a bottle reads at the horizon, their wakes a faint line.
 - The longest a drift is worked out: three years (1,096 days). A bottle that reaches the chart's edge
   (100° W to 20° E, 5° S to 80° N) stops there.
 - The futures shown when you throw: five other seeds of the same eddies, fifty-six days on.
@@ -92,7 +92,8 @@ How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, 
   unsteadiness of the hand, so the lines boil a little from drawing to drawing; cycled over the background, one
   after the other, for as long as the toy is open.
 - **The cels**: black and white ink on a clear sheet for the bottles (dark glass, a white glint), their tracks
-  and the splashes, and the bottle waiting off Hatteras; a second sheet for the note's ink.
+  and the splashes, and the bottle waiting off Hatteras, riding the swell up and over from the first drawing, rocking out of time
+  with it, rings of the water it stirs going out round it in pen; a second sheet for the note's ink.
 - **The note** is a sheet of paper unrolled over the sea, its edge torn, the two creases of the roll across
   it, its fibres and a foxed spot, its shadow on the water; its marks inked as a pointed dip pen lays them
   (`src/dip.rs`), worked out from the marks' points alone: the nib spreading when the hand pulls it toward
@@ -104,7 +105,7 @@ How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, 
   drawn in outline and hatched, the rolled note seen through the glass. The friend's bottle in the close view
   carries the same marks, by the same pen, wrapped round its rolled note.
 - **The find** is staged in the world, with no panel: an iris opens on the sea itself, close and filling the
-  frame (its own held sky, and the same net of pen lines as the chart's sea seen from just above the water),
+  frame (its own held sky, a flat wash with banks of cloud in long level pen strokes, and the same net of pen lines as the chart's sea seen from just above the water),
   and on the cel the friend's bottle drawn by hand, nothing in it a fill but the paper: the dark glass in
   line and solid black (the shadow and the rim laid in black with ragged inner edges, broken hatching that
   follows the glass round, a second layer crossing it), the light left as bare paper where the hatching
@@ -119,9 +120,9 @@ How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, 
   (centripetal Catmull-Rom), their weight swelling and tapering, and each is inked again for every drawing a
   little off where the last one put it, so the lines boil as lines inked anew on every cel do.
 - **The camera** shoots them in order, on twos at 16 frames a second, onto a black-and-white stock: grain,
-  flicker, the gate's weave, dust, a darker edge, and scratches as the film's own print has them, a few at a
-  time, each living a handful of frames, wandering a little and flickering. Reduce Motion stills the weave,
-  the flicker and the scratches.
+  flicker, the gate's weave, dust and a darker edge. Not the print's scratches: a thin pale line held for
+  frames on the land's black reads as a seam in the picture rather than as wear, so they are left out. Reduce
+  Motion stills the weave and the flicker.
 
 Invented, not from those pages: shooting on twos (the sources give 16 frames a second, not how many frames a
 drawing held), the net's exact spacing and slant, the swells' shape, the sky drawn as a cloud plane in
@@ -129,7 +130,7 @@ perspective, the close view's length (five and a half seconds), the iris (a sile
 Lusitania studied here show none), the camera's truck in on the chart, the lettering's hand, the hatching of the
 glass, the pen's swell, taper and boil (how hard a right hand pulls and pushes, how much a load holds, when
 the penman dips again), the strength of the grain,
-weave and scratches, and the note as a sheet the reader draws on.
+weave, and the note as a sheet the reader draws on.
 
 ## The sound: the photoplayer
 
