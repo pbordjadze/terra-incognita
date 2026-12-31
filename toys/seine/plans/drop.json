@@ -1,0 +1,73 @@
+{
+ "_": "A friend whose line drops in the middle of the haul: on this phone their hauler lets go, waves and walks off and the crewman takes the rope, the net hauling on; on theirs this phone's hauler goes and theirs hauls on alone; their phone tries the room again and a few seconds later they run back in and take the rope.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 16,
+ "fps": 24,
+ "lag": 0.12,
+ "events": [
+  {
+   "t": 0.5,
+   "together": "start"
+  },
+  {
+   "t": 4.66,
+   "tap": "mine"
+  },
+  {
+   "t": 6.66,
+   "tap": "mine"
+  }
+ ],
+ "shots": [
+  {
+   "t": 4.0,
+   "name": "together"
+  },
+  {
+   "t": 9.6,
+   "name": "dropping"
+  },
+  {
+   "t": 14.0,
+   "name": "gone"
+  }
+ ],
+ "friend": {
+  "events": [
+   {
+    "t": 1.0,
+    "together": "join"
+   },
+   {
+    "t": 4.66,
+    "tap": "mine"
+   },
+   {
+    "t": 6.66,
+    "tap": "mine"
+   },
+   {
+    "t": 8.5,
+    "together": "drop"
+   }
+  ],
+  "shots": [
+   {
+    "t": 4.0,
+    "name": "together"
+   },
+   {
+    "t": 9.6,
+    "name": "dropping"
+   },
+   {
+    "t": 14.0,
+    "name": "gone"
+   }
+  ]
+ }
+}
