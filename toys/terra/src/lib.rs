@@ -596,8 +596,10 @@ impl Toy for Terra {
 
     fn press(&mut self, ctx: &mut Ctx, i: usize, t: f64) {
         if self.inside() {
-            if matches!(self.state, State::Inside) {
-                self.leave(ctx, t);
+            match self.state {
+                State::Inside => self.leave(ctx, t),
+                State::Opening { .. } => self.turn_back(t),
+                _ => {}
             }
             return;
         }

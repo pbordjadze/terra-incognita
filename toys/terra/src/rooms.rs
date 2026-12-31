@@ -287,12 +287,11 @@ impl crate::Terra {
         if self.room.as_ref().is_none_or(|r| r.ready()) {
             return;
         }
-        let budget = if self.warming.go_in {
-            WARM_BUDGET_WAITING
-        } else if self.card_at_rest(t) {
-            WARM_BUDGET_AT_REST
-        } else {
-            WARM_BUDGET
+        // (more only once the card is still: while it rises the Earth's frames stay quick)
+        let budget = match (self.card_at_rest(t), self.warming.go_in) {
+            (true, true) => WARM_BUDGET_WAITING,
+            (true, false) => WARM_BUDGET_AT_REST,
+            (false, _) => WARM_BUDGET,
         };
         let Some(r) = self.room.as_mut() else { return };
         let start = toy_kit::work_clock();

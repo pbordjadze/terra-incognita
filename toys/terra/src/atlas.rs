@@ -349,6 +349,8 @@ impl Terra {
         let (g, _) = self.growth();
         self.strike(self.life.doors[self.door].degree - 5, 0.18, 0.0);
         let u = card::ease_out_at(1.0 - g);
+        // (the touch that asked to go in is over: a later one on the card times its own wait)
+        self.tally.notes.turned_back();
         self.state = State::Closing {
             t0: t - u * self.grow_time(false),
         };

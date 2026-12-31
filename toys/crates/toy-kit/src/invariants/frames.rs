@@ -341,6 +341,7 @@ fn events() -> Vec<Out> {
         reaction: Reaction { feel, laggy: false },
         left: Some(crate::play::Left::Back),
         wait_ms: Some(400),
+        close_ms: None,
         screen: Some("large".into()),
         play: crate::play::Play {
             touches: 3,
