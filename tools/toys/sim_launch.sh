@@ -11,7 +11,8 @@
 # own toy-log.txt (the kit's launch steps, its GPU errors), its stdout and stderr (Metal's validation
 # messages), any crash report, and screenshots: `screen.png` at rest, then the shell's rules card
 # opened (TOY_OPEN, main.swift) at 30 s as `rules.png` and, if the toy has one, its origins card at
-# 60 s as `origins.png`. (A hosted Mac's first `simctl io screenshot` took 140 s and later ones up to
+# 60 s as `origins.png`; an app with an Icon Composer icon, the home screen in the light and dark looks
+# (`home-light.png`, `home-dark.png`). (A hosted Mac's first `simctl io screenshot` took 140 s and later ones up to
 # 22 s, so the Simulator's screen is warmed up first and the cards are 30 s apart.) A toy may keep a
 # `toys/<toy>/sim.env` of KEY=value lines, passed to the app (Terra's TERRA_PASSAGE plays a passage into a
 # held toy and out); SIM_DEVICE=iPad (the environment, or that file) opens it on an iPad instead; SIM_ALSO=iPad there
@@ -101,6 +102,15 @@ DATA="$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data 2> /dev/null || tr
 reports | head -n $(( $(reports | wc -l) - before )) |
   while read -r f; do cp ~/Library/Logs/DiagnosticReports/"$f" "$OUT/"; echo "crash report: $f"; done || true
 xcrun simctl terminate "$UDID" "$BUNDLE" 2> /dev/null || true
+# an app whose icon is an Icon Composer one (build.sh: Terra's AppIcon.icon) on the home screen, in the light
+# look and the dark (`home-light.png`, `home-dark.png`): the Liquid Glass the system draws it in, seen
+if [ -n "$(find "$ROOT/toys/$TOY" -maxdepth 1 -name AppIcon.icon)" ]; then
+  for look in dark light; do
+    xcrun simctl ui "$UDID" appearance "$look" 2>> "$OUT/screenshots.txt" || true
+    sleep 4
+    xcrun simctl io "$UDID" screenshot "$OUT/home-$look.png" > /dev/null 2>> "$OUT/screenshots.txt" || echo "no home-$look.png" >> "$OUT/screenshots.txt"
+  done
+fi
 echo "== toy-log.txt"; cat "$OUT/toy-log.txt" 2> /dev/null || echo "(none)"
 # a GPU error the toy only logged (a pipeline Apple's compiler refused draws nothing on the phone)
 if grep -q "gpu: " "$OUT/toy-log.txt" 2> /dev/null && grep -q -E "gpu: .*(Error|error|lost)" "$OUT/toy-log.txt"; then

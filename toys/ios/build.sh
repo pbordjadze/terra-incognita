@@ -85,8 +85,22 @@ echo "== bundle"
 sed -e "s/TOY_VERSION/$VERSION/" -e "s/TOY_BUILD/$BUILD_NUMBER/" -e "s/TOY_BUNDLE/$BUNDLE/" \
     -e "s/TOY_EXEC/$EXEC/" \
     -e "s/TOY_NAME/$NAME/g" "$ROOT/toys/ios/Info.plist" > "$APP/Info.plist"
-if [ "$STORE" = 1 ]; then
-  echo "== store: asset catalog, toolchain keys"
+ICONSET="$ROOT/toys/$TOY/AppIcon.icon"
+if [ -d "$ICONSET" ]; then
+  # an Icon Composer icon (Terra's: tools/toys/terra_icon.py), layered for Liquid Glass on iOS 26 and later with
+  # its dark, clear and tinted looks, and flattened by actool for the systems before; in every build, so the
+  # Simulator's home screen shows what the phone's will
+  echo "== icon: $(basename "$ICONSET") (Liquid Glass)"
+  mkdir -p "$OUT/icon"
+  xcrun actool "$ICONSET" --compile "$APP" --platform "$SDKNAME" --minimum-deployment-target "$MIN_IOS" \
+    --app-icon AppIcon --target-device iphone --target-device ipad \
+    --output-partial-info-plist "$OUT/icon/icons.plist" --output-format human-readable-text --errors --warnings
+  ls -l "$APP/Assets.car"
+  /usr/libexec/PlistBuddy -c "Delete :CFBundleIcons" "$APP/Info.plist"
+  /usr/libexec/PlistBuddy -c "Merge $OUT/icon/icons.plist" "$APP/Info.plist"
+fi
+if [ "$STORE" = 1 ] && [ ! -d "$ICONSET" ]; then
+  echo "== store: asset catalog"
   CAT="$OUT/store/Assets.xcassets"
   rm -rf "$OUT/store"; mkdir -p "$CAT/AppIcon.appiconset"
   echo '{"info":{"author":"xcode","version":1}}' > "$CAT/Contents.json"
@@ -101,6 +115,9 @@ if [ "$STORE" = 1 ]; then
   # the catalog's own icon keys replace the loose files' (CFBundleIcons, CFBundleIcons~ipad)
   /usr/libexec/PlistBuddy -c "Delete :CFBundleIcons" "$APP/Info.plist"
   /usr/libexec/PlistBuddy -c "Merge $OUT/store/icons.plist" "$APP/Info.plist"
+fi
+if [ "$STORE" = 1 ]; then
+  echo "== store: toolchain keys"
   # what Xcode writes into every app it builds: App Store Connect reads which SDK and Xcode made it
   SDKVER="$(xcrun --sdk $SDKNAME --show-sdk-version)"; SDKBUILD="$(xcrun --sdk $SDKNAME --show-sdk-build-version)"
   XCVER="$(xcodebuild -version | awk '/^Xcode/ {print $2}')"; XCBUILD="$(xcodebuild -version | awk '/^Build version/ {print $3}')"
@@ -116,10 +133,12 @@ plutil -convert binary1 "$APP/Info.plist"
 cp "$ROOT/toys/ios/PrivacyInfo.xcprivacy" "$APP/PrivacyInfo.xcprivacy"
 # the acknowledgements in the Settings app (tools/toys/notices.py writes them)
 cp -R "$ROOT/toys/ios/Settings.bundle" "$APP/Settings.bundle"
-ICON="$ROOT/toys/$TOY/icon.png"     # 1024 px, drawn from code (tools/toys/icon.py, or the toy's own)
-sips -z 120 120 "$ICON" --out "$APP/AppIcon60x60@2x.png" > /dev/null
-sips -z 180 180 "$ICON" --out "$APP/AppIcon60x60@3x.png" > /dev/null
-sips -z 152 152 "$ICON" --out "$APP/AppIcon76x76@2x.png" > /dev/null
+if [ ! -d "$ICONSET" ]; then
+  ICON="$ROOT/toys/$TOY/icon.png"     # 1024 px, drawn from code (tools/toys/icon.py, or the toy's own)
+  sips -z 120 120 "$ICON" --out "$APP/AppIcon60x60@2x.png" > /dev/null
+  sips -z 180 180 "$ICON" --out "$APP/AppIcon60x60@3x.png" > /dev/null
+  sips -z 152 152 "$ICON" --out "$APP/AppIcon76x76@2x.png" > /dev/null
+fi
 python3 "$ROOT/tools/toys/assets.py" "$TOY" "$APP/data" > /dev/null
 echo "APPL????" > "$APP/PkgInfo"
 if [ "$SIM" = 1 ]; then

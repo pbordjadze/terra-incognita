@@ -317,7 +317,9 @@ final class SheetPage: UIViewController {
     func buttons(_ s: Chrome.Sheet) -> UIView {
         var out: [UIButton] = []
         if s.demo {
-            var c = UIButton.Configuration.tinted()
+            // (the sheet's one main action: prominent glass where the system has it)
+            var c: UIButton.Configuration
+            if #available(iOS 26.0, *) { c = .prominentGlass() } else { c = .tinted() }
             c.title = "Show me"
             c.image = UIImage(systemName: "play.fill")
             c.imagePadding = 6

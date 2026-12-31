@@ -2,12 +2,16 @@
 // with native_chrome): a back button and the left edge's swipe for the chrome's way back (Terra: back to the
 // Earth), and an info button for the toy's mark, with an amber dot while a rule is switched off. Liquid Glass
 // where the system has it (iOS 26), a blurred disc before it, always in the dark appearance: Terra is night (the
-// Earth on its night page, the toys mostly dark). The sheet they open is Sheet.swift's.
+// Earth on its night page, the toys mostly dark). The info and reaction buttons are one group, as a navigation
+// bar's trailing pair is: on iOS 26 they sit in one glass container (`UIGlassContainerEffect`), so their glass
+// is drawn together and flows between them as one comes or goes. The sheet they open is Sheet.swift's.
 import UIKit
 
 /// A round glass button with an SF Symbol, 44 points across, and a dot it can show at its shoulder.
 final class GlassButton: UIButton {
     let dot = UIView()
+    /// Where its glint's ring is drawn (the toy's view: the button may sit inside a glass container).
+    weak var ringHost: UIView?
 
     init(symbol: String, label: String) {
         super.init(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
@@ -45,10 +49,10 @@ final class GlassButton: UIButton {
     /// A ring breathing out of the button, once, as the chrome's glint turns on (none under Reduce Motion).
     func glint(_ on: Bool) {
         defer { glinting = on }
-        guard on, !glinting, !UIAccessibility.isReduceMotionEnabled, let host = superview else { return }
+        guard on, !glinting, !UIAccessibility.isReduceMotionEnabled, let host = ringHost ?? superview else { return }
         let ring = CAShapeLayer()
         ring.path = UIBezierPath(ovalIn: bounds).cgPath
-        ring.frame = frame
+        ring.frame = convert(bounds, to: host)
         ring.fillColor = nil
         ring.strokeColor = UIColor.white.cgColor
         ring.lineWidth = 1.5
@@ -87,9 +91,19 @@ extension ToyView {
         backButton.addAction(UIAction { [weak self] _ in self?.goBack() }, for: .touchUpInside)
         infoButton.addAction(UIAction { [weak self] _ in self?.tell(["mark": ["t": CACurrentMediaTime()]]) }, for: .touchUpInside)
         addSubview(backButton)
-        addSubview(infoButton)
         reactButton.showsMenuAsPrimaryAction = true
-        addSubview(reactButton)
+        infoButton.ringHost = self
+        if #available(iOS 26.0, *) {
+            let group = UIGlassContainerEffect()
+            group.spacing = 12
+            cornerGlass.effect = group
+            cornerGlass.contentView.addSubview(reactButton)
+            cornerGlass.contentView.addSubview(infoButton)
+            addSubview(cornerGlass)
+        } else {
+            addSubview(infoButton)
+            addSubview(reactButton)
+        }
         edgePan.edges = .left
         edgePan.addTarget(self, action: #selector(edgeSwiped(_:)))
         edgePan.isEnabled = false
@@ -113,9 +127,17 @@ extension ToyView {
     func layoutControls() {
         let top = max(safeAreaInsets.top, 12) + 4
         backButton.frame = CGRect(x: safeAreaInsets.left + 16, y: top, width: 44, height: 44)
-        infoButton.frame = CGRect(x: bounds.width - safeAreaInsets.right - 60, y: top, width: 44, height: 44)
+        let info = CGRect(x: bounds.width - safeAreaInsets.right - 60, y: top, width: 44, height: 44)
         // (the reaction's beside it, the pair as a navigation bar's trailing buttons)
-        reactButton.frame = infoButton.frame.offsetBy(dx: -52, dy: 0)
+        let react = info.offsetBy(dx: -52, dy: 0)
+        if cornerGlass.superview == self {
+            cornerGlass.frame = react.union(info)
+            infoButton.frame = info.offsetBy(dx: -react.minX, dy: -react.minY)
+            reactButton.frame = react.offsetBy(dx: -react.minX, dy: -react.minY)
+        } else {
+            infoButton.frame = info
+            reactButton.frame = react
+        }
     }
 
     /// The chrome's way back (with the sheet or the demo showing, the kit closes that first).

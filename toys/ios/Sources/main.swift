@@ -44,8 +44,13 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     /// The reader's reaction to the open toy (Reactions.swift), and the one its menu was made for.
     let reactButton = GlassButton(symbol: "heart", label: "Your reaction")
     var reactionNow: Chrome.Reaction?
+    /// The info and reaction buttons' one glass container (iOS 26; Controls.swift).
+    let cornerGlass = UIVisualEffectView(effect: nil)
     /// The switch between the museum's wings' Earths (Halls.swift), and the chrome's last word on it.
     let hallsSwitch = UISegmentedControl()
+    /// What holds it on the screen: on iOS 26 a clear toolbar, which sets it on the system's glass; the switch
+    /// itself before (Halls.swift).
+    lazy var hallsHost: UIView = hallsSwitch
     var hallsNow: Chrome.Halls?
     let edgePan = UIScreenEdgePanGestureRecognizer()
     var sheet: ToySheet?
@@ -540,7 +545,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
                 e.accessibilityFrameInContainerSpace = CGRect(x: b.at[0] - 22, y: b.at[1] - 22, width: 44, height: 44)
                 out.append(e)
             }
-            if !hallsSwitch.isHidden { out.append(hallsSwitch) }
+            if !hallsHost.isHidden { out.append(hallsSwitch) }
             if !reactButton.isHidden { out.append(reactButton) }
             if !infoButton.isHidden { out.append(infoButton) }
             return out
