@@ -84,8 +84,10 @@ https://en.wikipedia.org/wiki/Winsor_McCay):
 How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, `ink.rs`, `pen.rs`, `dip.rs`,
 `closeup.rs`), the same steps in order:
 
-- **The held background**, painted once on its own sheet: the sky's grey wash and crayon streaks, the sea's
-  pale wash, the land a dark wash with a ragged edge.
+- **The held background**, painted once on its own sheet: the sky's flat grey wash, the sea's pale wash, the
+  land a dark wash with a ragged edge. The sky's clouds are on the cel instead, in pen (`sky.rs`): banks of long
+  level strokes broken where the pen lifted, closer together toward the horizon, inked again each drawing; the
+  close view's horizon is ruled in pen in a few overlapping pulls.
 - **The moving sea, first**: sixteen drawings of the waves made once, before anything else moves: the film's
   net of wandering pen lines in two slanting families over the real sea and its real coast, crowding toward the
   horizon; through the cycle each line rolls along itself and sways, and each drawing has its own small
@@ -120,13 +122,14 @@ How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, 
   (centripetal Catmull-Rom), their weight swelling and tapering, and each is inked again for every drawing a
   little off where the last one put it, so the lines boil as lines inked anew on every cel do.
 - **The camera** shoots them in order, on twos at 16 frames a second, onto a black-and-white stock: grain,
-  flicker, the gate's weave, dust and a darker edge. Not the print's scratches: a thin pale line held for
-  frames on the land's black reads as a seam in the picture rather than as wear, so they are left out. Reduce
+  flicker, the gate's weave and a darker edge. Not the print's scratches or dust: a thin pale line held for
+  frames on the land's black reads as a seam in the picture rather than as wear, and a fleck on the flat sky
+  as a stray pixel, so they are left out. Reduce
   Motion stills the weave and the flicker.
 
 Invented, not from those pages: shooting on twos (the sources give 16 frames a second, not how many frames a
-drawing held), the net's exact spacing and slant, the swells' shape, the sky drawn as a cloud plane in
-perspective, the close view's length (five and a half seconds), the iris (a silent-film device; the frames of the
+drawing held), the net's exact spacing and slant, the swells' shape, the sky's clouds in pen rather than
+crayon and where their banks lie, the glint cut on the waiting bottle, the close view's length (five and a half seconds), the iris (a silent-film device; the frames of the
 Lusitania studied here show none), the camera's truck in on the chart, the lettering's hand, the hatching of the
 glass, the pen's swell, taper and boil (how hard a right hand pulls and pushes, how much a load holds, when
 the penman dips again), the strength of the grain,

@@ -25,6 +25,7 @@ pub mod pass;
 mod pen;
 mod roll;
 mod shoot;
+mod sky;
 pub mod sound;
 pub mod stage;
 pub mod view;

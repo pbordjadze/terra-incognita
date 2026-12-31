@@ -8,6 +8,7 @@
 use crate::curve::{self, Nib};
 use crate::glass::{self, Glass};
 use crate::note::Stroke;
+use crate::sky::hash;
 use crate::stage::CYCLE;
 use toy_kit::paint::Painter;
 
@@ -88,10 +89,6 @@ const ROWS: [Row; 5] = [
 ];
 /// The row the bottle rides.
 const RIDE: usize = 3;
-
-fn hash(a: f32, b: f32) -> f32 {
-    ((a * 127.1 + b * 311.7).sin() * 43_758.547).fract().abs()
-}
 
 /// The crest line's height at x (pixels) for row `r` in drawing `d`: a swell steeper at its top than its trough.
 fn crest(f: &Frame, r: usize, d: f32, x: f32) -> f32 {
@@ -188,58 +185,19 @@ fn row(pt: &mut Painter, f: &Frame, r: usize, d: f32, ppp: f32, work: &mut Vec<[
 
 const WHITE: [f32; 4] = [0.97, 0.97, 0.97, 1.0];
 
-/// The sky's clouds over the wash, in pen as the film's skies are worked: banks of long level strokes, each
-/// bank a few lines laid one under another and broken where the pen lifted, longer and closer toward the
-/// horizon as the clouds go away; a held drawing, inked again each drawing like the rest.
+/// The sky's clouds over the wash in pen (`sky.rs`), and the horizon ruled under them where sky meets sea.
 fn sky(pt: &mut Painter, f: &Frame, d: f32, ppp: f32, work: &mut Vec<[f32; 2]>) {
-    let w = f.half[0] * 2.0;
-    let left = f.center[0] - f.half[0];
-    for bank in 0..8u32 {
-        let b = bank as f32;
-        // how far down toward the horizon (0 at the top of the frame)
-        let down = (0.08 + 0.115 * b + 0.04 * hash(b, 1.0)).min(0.93);
-        let y0 = f.horizon * down;
-        let x0 = left + w * (hash(b, 2.0) * 1.1 - 0.25);
-        let long = w * (0.35 + 0.3 * hash(b, 3.0)) * (0.7 + 0.6 * down);
-        let lines = 2 + (hash(b, 4.0) * 3.0) as u32;
-        let gap = (5.0 - 3.0 * down) * ppp;
-        for j in 0..lines {
-            let jf = j as f32;
-            let from = x0 + long * 0.12 * (hash(b, 5.0 + jf) + jf * 0.6);
-            let to = x0 + long * (1.0 - 0.15 * hash(b, 9.0 + jf));
-            let y = y0 + gap * jf;
-            let pts: Vec<[f32; 2]> = (0..=8)
-                .map(|i| {
-                    let x = from + (to - from) * i as f32 / 8.0;
-                    [x, y + 1.2 * ppp * (x * 0.013 + b).sin()]
-                })
-                .collect();
-            let nib = Nib {
-                weight: ppp * (0.35 + 0.35 * down),
-                ink: [0.22, 0.22, 0.22, 0.9],
-                soft: 0.6,
-                boil: 0.9 * ppp,
-            };
-            let id = 1200 + bank * 8 + j;
-            // where the pen lifted: one gap in most lines
-            let cut = 2 + (hash(b * 3.0 + jf, 13.0) * 5.0) as usize;
-            if hash(b, 17.0 + jf) > 0.3 {
-                curve::ink(pt, &pts[..cut], nib, f32::MAX, id, d as u32, &[], work);
-                curve::ink(
-                    pt,
-                    &pts[cut + 1..],
-                    nib,
-                    f32::MAX,
-                    id + 600,
-                    d as u32,
-                    &[],
-                    work,
-                );
-            } else {
-                curve::ink(pt, &pts, nib, f32::MAX, id, d as u32, &[], work);
-            }
-        }
-    }
+    let (left, width) = (f.center[0] - f.half[0], f.half[0] * 2.0);
+    let clouds = crate::sky::Clouds {
+        left,
+        width,
+        horizon: f.horizon,
+        banks: 8,
+        seed: 0.0,
+        lens: &|p| p,
+    };
+    crate::sky::clouds(pt, &clouds, d as u32, ppp, work);
+    crate::sky::horizon(pt, left, width, f.horizon, d as u32, ppp);
 }
 
 /// The close view's cel for drawing `d` (0..CYCLE), the bottle `rise` (0..1, how far it has come up into view).

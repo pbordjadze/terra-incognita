@@ -183,6 +183,7 @@ pub struct Sea<'a> {
 
 pub fn sea(pt: &mut Painter, s: &Sea) {
     let ppp = s.view.ppp as f32;
+    sky(pt, s);
     for (i, b) in s.fleet.bottles.iter().enumerate() {
         let own = matches!(b.kind, Kind::Own(_));
         let reveal = if b.kind == Kind::Friend {
@@ -229,6 +230,27 @@ pub fn sea(pt: &mut Painter, s: &Sea) {
     }
 }
 
+/// The chart's sky in pen over the held wash (`sky.rs`), drawn on the unmoved picture and carried with the
+/// camera when it trucks in.
+fn sky(pt: &mut Painter, s: &Sea) {
+    let v = s.view;
+    let drawing = (s.t * crate::stage::FPS / crate::stage::TWOS as f64).round() as u32;
+    let lens = |p: [f32; 2]| {
+        let q = v.lensed([p[0] as f64, p[1] as f64]);
+        [q[0] as f32, q[1] as f32]
+    };
+    let clouds = crate::sky::Clouds {
+        left: 0.0,
+        width: v.size[0] as f32,
+        horizon: v.horizon() as f32,
+        banks: 10,
+        seed: 3.0,
+        lens: &lens,
+    };
+    let mut work = Vec::with_capacity(16);
+    crate::sky::clouds(pt, &clouds, drawing, v.ppp as f32, &mut work);
+}
+
 /// The swell's period under the waiting bottle (seconds), and how often it sends a ring out.
 const SWELL: f32 = 1.5;
 const RINGS: f32 = 1.6;
@@ -242,7 +264,8 @@ fn waiting(pt: &mut Painter, s: &Sea, at: [f32; 2]) {
     let t = s.t as f32;
     let tau = std::f32::consts::TAU;
     let drawing = (s.t * crate::stage::FPS / crate::stage::TWOS as f64).round() as u32;
-    let lift = len * 0.13 * (tau * t / SWELL).sin();
+    let swell = (tau * t / SWELL).sin();
+    let lift = len * 0.2 * swell;
     let angle = 0.42 * (tau * t / 2.3 + 0.5).sin();
     let foot = [at[0], at[1] + len * 0.25];
     let mut work = Vec::with_capacity(48);
@@ -261,6 +284,48 @@ fn waiting(pt: &mut Painter, s: &Sea, at: [f32; 2]) {
     let p = [at[0], at[1] - len * 0.2 - lift];
     ripple(pt, p, len, tau * t / SWELL, 0.9);
     bottle(pt, p, len, angle, BLACK, 0.95);
+    if swell > 0.55 {
+        catch(pt, p, len, angle, drawing, ppp);
+    }
+}
+
+/// The sun catching the waiting bottle's shoulder as it tops each swell, as the film cuts a highlight: a
+/// four-pointed star scratched white into the black, and out on the paper beside it three short pen strokes
+/// flicked away from the glass; a little different each drawing it is held.
+fn catch(pt: &mut Painter, p: [f32; 2], len: f32, angle: f32, drawing: u32, ppp: f32) {
+    let (s, c) = angle.sin_cos();
+    let at = |a: f32, side: f32| [p[0] + s * a + c * side, p[1] - c * a + s * side];
+    let o = at(0.12 * len, -0.07 * len);
+    let w = (0.6 * ppp).max(0.6);
+    let wob = |k: u32, j: u32| crate::curve::wobble(k, j, drawing);
+    for k in 0..4u32 {
+        let dir = angle + std::f32::consts::FRAC_PI_2 * k as f32 + 0.1 * wob(k, 1);
+        let reach = len * if k % 2 == 0 { 0.085 } else { 0.05 } * (1.0 + 0.15 * wob(k, 2));
+        let (ds, dc) = dir.sin_cos();
+        let mid = [o[0] + dc * reach * 0.5, o[1] + ds * reach * 0.5];
+        pt.line(o, mid, w, 0.5, WHITE);
+        pt.line(
+            mid,
+            [o[0] + dc * reach, o[1] + ds * reach],
+            w * 0.45,
+            0.5,
+            WHITE,
+        );
+    }
+    pt.disc(o, w * 1.5, 0.5, WHITE);
+    // the flicks: out from the glass's side, square to its length, fanned
+    let out = [-c, -s];
+    for k in 0..3u32 {
+        let fan = (k as f32 - 1.0) * 0.55 + 0.08 * wob(k, 3);
+        let (fs, fc) = fan.sin_cos();
+        let d = [out[0] * fc - out[1] * fs, out[0] * fs + out[1] * fc];
+        let r0 = len * (0.2 + 0.02 * wob(k, 4));
+        let r1 = r0 + len * if k == 1 { 0.16 } else { 0.1 };
+        let a = [o[0] + d[0] * r0, o[1] + d[1] * r0];
+        let m = [o[0] + d[0] * (r0 + r1) * 0.5, o[1] + d[1] * (r0 + r1) * 0.5];
+        pt.line(a, m, w * 0.9, 0.6, BLACK);
+        pt.line(m, [o[0] + d[0] * r1, o[1] + d[1] * r1], w * 0.4, 0.6, BLACK);
+    }
 }
 
 /// One ring of stirred water round `c`, `r` across, drawn as a pen goes round it on the sea in perspective:

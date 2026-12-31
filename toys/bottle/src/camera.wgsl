@@ -4,7 +4,7 @@
 // stock. A close view (`u.spare1.x` on, `.y` its horizon) fills the frame with its own held sky and sea, the cel
 // over it alone; an iris (`u.spare0`) opens and closes on it; the camera can truck in on the chart (`u.spare2`). The note is a sheet of paper laid over all
 // (`u.card`), its own cel of ink over it (t6). The print carries what the film's own surviving prints carry: the
-// gate's weave, the lamp's flicker, grain and dust. `u.film`
+// gate's weave, the lamp's flicker and grain. `u.film`
 // holds seconds, the frame shot, the waves' drawing and points to a pixel; `u.card2.y` is 0 under Reduce Motion
 // (no weave, no flicker).
 
@@ -119,17 +119,16 @@ fn paper(px: vec2<f32>, under: f32, open: f32, ppp: f32) -> f32 {
   g = clamp((g - 0.5) * 1.12 + 0.5, 0.0, 1.0);
   let flick = 1.0 + (hash2(vec2<f32>(frame, 9.0)) - 0.5) * 0.05 * motion;
   let gp = floor(i.uv * u.cam.yz / max(1.2 * ppp, 1.0));
-  let grain = (hash2(gp + vec2<f32>(frame * 1.37, frame * 0.71)) - 0.5) * 0.11
-            + (noise2(gp * 0.5 + frame) - 0.5) * 0.06;
+  // light enough that the land's black and the paper's white stay two things under it
+  let grain = (hash2(gp + vec2<f32>(frame * 1.37, frame * 0.71)) - 0.5) * 0.055
+            + (noise2(gp * 0.5 + frame) - 0.5) * 0.03;
   // the close view's flat washes take the stock's grain more quietly than the chart's busy drawing
   g = g * flick + grain * mix(1.0, 0.6, step(0.5, u.spare1.x));
   let c = i.uv - 0.5;
   g = g * (1.0 - dot(c, c) * 0.55);
-  // no scratches: on the land's black a thin pale line held for frames reads as a seam in the picture, not as
-  // the print's wear, so the print keeps its grain, flicker, weave and dust only
-  let dp = floor(i.uv * u.cam.yz / (3.0 * ppp));
-  let dust = step(0.99985, hash2(dp + vec2<f32>(frame * 3.1, frame * 1.9)));
-  g = mix(g, select(0.05, 0.95, hash2(dp + frame) > 0.5), dust * motion);
+  // no scratches and no dust: on the land's black a thin pale line held for frames reads as a seam in the
+  // picture, and a square fleck on the flat sky as a stray pixel, not as the print's wear, so the print keeps
+  // its grain, flicker and weave only
   g = clamp(g, 0.0, 1.0);
   return vec4<f32>(g, g, g, 1.0);
 }
