@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every toy on Terra's globe has its own sound (painting-company, the period voices): fails, naming the
-toy, when one of the toys Terra's doors open (toys/terra/src/doors/places.rs) has no `fn synth` in its
+toy, when one of the toys Terra's doors open (toys/terra/src/doors/*.rs) has no `fn synth` in its
 crate, no plan that records its sound (`"audio": true`), or no account of its sound in its SOURCES.md
 (a heading or line beginning "The sound"). What a toy's sound should be is in docs/voices.md. Run by
 ci/lint.sh.
@@ -15,12 +15,12 @@ from switches_check import ROOT, TOYS, held_crates
 
 
 def problems() -> list[str]:
-    places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
+    places = ''.join(p.read_text() for p in sorted((TOYS / 'terra' / 'src' / 'doors').glob('*.rs')))
     opened = re.findall(r'rooms::open::<(\w+)::\w+>', places)
     crates = held_crates()
     out = []
     if not opened:
-        out.append('no doors found in toys/terra/src/doors/places.rs (has its shape changed?)')
+        out.append('no doors found in toys/terra/src/doors/*.rs (has its shape changed?)')
     for name in opened:
         crate = crates.get(name)
         if crate is None:
@@ -45,4 +45,4 @@ if __name__ == '__main__':
     if found:
         print('Every toy on Terra\'s globe has its own sound, voiced in its style\'s period means (docs/voices.md).')
         sys.exit(1)
-    print(f'voices: every toy on the globe has its sound ({len(re.findall("rooms::open::", (TOYS / "terra/src/doors/places.rs").read_text()))})')
+    print(f'voices: every toy on the globe has its sound ({len(re.findall("rooms::open::", "".join(p.read_text() for p in sorted((TOYS / "terra/src/doors").glob("*.rs")))))})')

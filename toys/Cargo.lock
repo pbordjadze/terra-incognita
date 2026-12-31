@@ -225,6 +225,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bowers"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "brocken"
 version = "0.1.0"
 dependencies = [
@@ -433,6 +443,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "dungbeetles"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "elkmont"
 version = "0.1.0"
 dependencies = [
@@ -573,6 +595,17 @@ dependencies = [
  "bytemuck",
  "serde",
  "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "giraffes"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
  "toy-kit",
  "wgpu",
 ]
@@ -847,6 +880,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
+name = "kites"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "lanterns"
 version = "0.1.0"
 dependencies = [
@@ -915,6 +958,18 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lokbatan"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "lyrebirds"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -1048,6 +1103,16 @@ checksum = "bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b"
 dependencies = [
  "num-traits",
  "pxfm",
+]
+
+[[package]]
+name = "mudskippers"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]
@@ -1268,6 +1333,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "otters"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "pahoehoe"
 version = "0.1.0"
 dependencies = [
@@ -1442,6 +1519,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rams"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "raw-window-handle"
 version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1496,6 +1583,16 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "rut"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
 
 [[package]]
 name = "same-file"
@@ -1599,6 +1696,16 @@ dependencies = [
  "serde",
  "serde_core",
  "zmij",
+]
+
+[[package]]
+name = "sheepdogs"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]
@@ -1760,18 +1867,21 @@ dependencies = [
  "biobay",
  "bore",
  "bottle",
+ "bowers",
  "brocken",
  "bubblers",
  "bytemuck",
  "calving",
  "catatumbo",
  "delta",
+ "dungbeetles",
  "elkmont",
  "fakarava",
  "floods",
  "flytrap",
  "frost",
  "gates",
+ "giraffes",
  "glowworms",
  "grunion",
  "hatchlings",
@@ -1779,9 +1889,11 @@ dependencies = [
  "huddle",
  "ijen",
  "jellylake",
+ "kites",
  "lanterns",
  "leafcutters",
  "lokbatan",
+ "lyrebirds",
  "maelstrom",
  "marsh",
  "mayflies",
@@ -1789,20 +1901,25 @@ dependencies = [
  "minarets",
  "monarchs",
  "moonbow",
+ "mudskippers",
  "murmuration",
  "naneghat",
+ "otters",
  "pahoehoe",
  "pando",
  "paradise",
  "pillars",
  "quake",
  "quebrada",
+ "rams",
  "rollcloud",
+ "rut",
  "sardines",
  "schumann",
  "scramble",
  "serde",
  "serde_json",
+ "sheepdogs",
  "shimmering",
  "singingice",
  "skyglow",

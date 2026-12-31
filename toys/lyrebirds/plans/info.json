@@ -1,0 +1,1 @@
+{ "_": "The demo: a ghost finger in each half, the near one sings, the far one copies and adds, the near one copies and adds.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 24, "events": [{"t": 0.5, "show": "demo"}], "shots": [{"t": 1.0, "name": "line"}, {"t": 5.4, "name": "far"}, {"t": 9.5, "name": "near"}], "audio": true }

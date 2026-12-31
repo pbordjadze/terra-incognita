@@ -12,6 +12,7 @@ use crate::rooms::Room;
 
 mod crowd;
 mod dozen;
+mod duels;
 pub use dozen::OPEN_AT;
 mod fan;
 mod fresh;

@@ -24,6 +24,8 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(super::duels::first());
+    all.extend(super::duels::second());
     all.extend(gifts());
     all.extend(reflex_games());
     // (a study of the Earth crowded, for the headless check only: `crowd.rs`)

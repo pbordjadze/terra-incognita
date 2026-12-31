@@ -1,0 +1,5 @@
+{"_": "One player alone against the bird that plays himself: the near player raids the far court while its owner is home and is chased off, then raids again once he has gone out fetching.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24,
+ "events": [{"t": 0.8, "tap": "near-court"},
+  {"t": 4.2, "down": "near-court", "id": 1}, {"t": 5.0, "move": "far-court", "id": 1}, {"t": 6.5, "move": "far-court", "id": 1}, {"t": 7.0, "move": "near-court", "id": 1}, {"t": 7.6, "up": "near-court", "id": 1},
+  {"t": 8.5, "drag": ["near-court", "far-loose"], "for": 1.0}, {"t": 10.0, "drag": ["far-loose", "near-court"], "for": 1.0}],
+ "shots": [{"t": 5.2, "name": "raid"}, {"t": 6.0, "name": "chased"}, {"t": 11.2, "name": "home"}], "audio": true}

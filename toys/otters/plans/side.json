@@ -1,0 +1,1 @@
+{"_": "The phone on its side: the seats are its left and right halves, the slough runs across, and both otters still lie the right way up for their players.", "size": [2556, 1179], "ppp": 3, "seconds": 5, "fps": 20, "events": [{"t": 1.0, "tap": "near otter"}, {"t": 1.5, "tap": "far otter"}], "shots": [{"t": 0.8, "name": "side"}, {"t": 4.8, "name": "count"}]}

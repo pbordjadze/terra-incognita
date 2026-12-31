@@ -1,0 +1,26 @@
+[package]
+name = "giraffes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Giraffes (a working title): two giraffe bulls necking on the Maasai Mara, a duel for two people on one phone, painted in Tingatinga's bicycle enamel on hardboard."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "giraffes-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

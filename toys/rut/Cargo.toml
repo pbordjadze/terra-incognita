@@ -1,0 +1,23 @@
+[package]
+name = "rut"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Rut (a working title): two red deer stags in the October rut at Kilmory, Isle of Rùm, a duel for two people on one phone: roar, walk side by side, lock antlers and push. Drawn in pastel on card and joined by a chain of mixes, as Norman McLaren made A Phantasy (NFB, Montreal, 1952)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "rut-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

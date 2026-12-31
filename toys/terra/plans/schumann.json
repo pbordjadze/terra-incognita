@@ -1,8 +1,8 @@
 {
  "strict_taps": true,
  "_": "Schumann, its light at Kifuka, DR Congo: touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":27.7,\"lat\":-2.8,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"scramble\",\"monarchs\",\"biobay\",\"shimmering\",\"redcrabs\",\"sardines\",\"marsh\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\"]}",
- "seconds": 18.0,
+ "restore": "{\"camera\":{\"lon\":27.7,\"lat\":-2.8,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"scramble\",\"monarchs\",\"biobay\",\"shimmering\",\"redcrabs\",\"sardines\",\"marsh\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"kites\",\"bowers\",\"rut\",\"lyrebirds\",\"dungbeetles\",\"otters\",\"rams\",\"sheepdogs\",\"giraffes\",\"mudskippers\"]}",
+ "seconds": 20.0,
  "fps": 20,
  "events": [
   {
@@ -11,10 +11,14 @@
   },
   {
    "t": 5.0,
+   "tap": "schumann"
+  },
+  {
+   "t": 7.0,
    "tap": "card"
   },
   {
-   "t": 13.0,
+   "t": 15.0,
    "tap": "earth"
   }
  ],
@@ -24,15 +28,15 @@
    "name": "the-light"
   },
   {
-   "t": 4.8,
+   "t": 6.8,
    "name": "card"
   },
   {
-   "t": 11.0,
+   "t": 13.0,
    "name": "open"
   },
   {
-   "t": 17.0,
+   "t": 19.0,
    "name": "back"
   }
  ]

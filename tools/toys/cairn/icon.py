@@ -38,7 +38,7 @@ def main():
     side = int(min(w, h) * 0.62)
     left = (w - side) // 2
     top = int(h * 0.33)
-    img = img.crop((left, top, left + side, top + side)).resize((N, N), Image.LANCZOS)
+    img = img.crop((left, top, left + side, top + side)).resize((N, N), Image.Resampling.LANCZOS)
     img.save(ROOT / 'toys' / 'cairn' / 'icon.png')
 
 

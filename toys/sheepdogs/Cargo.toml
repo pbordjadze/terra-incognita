@@ -1,0 +1,23 @@
+[package]
+name = "sheepdogs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Sheepdogs (a working title): a duel for two on one phone at Garth Coch by Bala, where the first sheepdog trial was run in 1873. Each player's finger is a collie; one flock, two pens. Drawn in pen and ink on paper and shot on 35 mm, as Sid Griffiths and Bert Bilby made Jerry the Troublesome Tyke (Cardiff, 1925-27)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "sheepdogs-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

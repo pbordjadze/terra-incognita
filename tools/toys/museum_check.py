@@ -2,7 +2,7 @@
 """Every toy on Terra's globe has its museum card (`Toy::museum`, toy-kit museum.rs `Exhibit`): the sheet's museum
 wings, a wall label for the film or process its look follows, for the real thing it shows and for the place where it
 happens, each with a way to go and see the original (an https link, opened in the system's browser; nothing of the original
-is bundled). Fails, naming the toy, when one of the toys Terra's doors open (toys/terra/src/doors/places.rs) has
+is bundled). Fails, naming the toy, when one of the toys Terra's doors open (toys/terra/src/doors/*.rs) has
 no `fn museum`, no `Exhibit::real(` or `Exhibit::place(` with a `.see(` link (nor `Exhibit::look(`, for a toy with
 `fn style`), or a link that is not https. A sound
 label (`Exhibit::sound(`) is asked of every toy whose sound follows a period voice once it is revoiced: when
@@ -42,14 +42,26 @@ def labels(source: str, kind: str) -> list[str]:
     return re.findall(rf'Exhibit::{kind}\((.*?)(?=Exhibit::|\n\s*\]|\n    \}})', source, re.DOTALL)
 
 
+def nowhere(name: str, source: str) -> list[str]:
+    """Each label of toy `name` that says nowhere: no `.at(` where its work comes from, nor `.here()`."""
+    out = []
+    for kind in ('look', 'sound', 'real'):
+        for found in labels(source, kind):
+            if not re.search(r'\.at\(|\.here\(\)', found):
+                title = re.match(r'\s*"((?:[^"\\]|\\.)*)"', found)
+                what = f' "{title.group(1)}"' if title else ''
+                out.append(f'{name}: its `Exhibit::{kind}(` label{what} says nowhere: add `.at(lon, lat)` where it comes from, or `.here()`')
+    return out
+
+
 def problems() -> list[str]:
-    places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
+    places = ''.join(p.read_text() for p in sorted((TOYS / 'terra' / 'src' / 'doors').glob('*.rs')))
     opened = re.findall(r'rooms::open::<(\w+)::\w+>', places)
     crates = held_crates()
     unvoiced = revoicing()
     out = []
     if not opened:
-        out.append('no doors found in toys/terra/src/doors/places.rs (has its shape changed?)')
+        out.append('no doors found in toys/terra/src/doors/*.rs (has its shape changed?)')
     for name in opened:
         crate = crates.get(name)
         if crate is None:
@@ -71,12 +83,7 @@ def problems() -> list[str]:
                 out.append(f'{name}: its `Exhibit::{kind}(` label has no `.see(` link to the original')
         if unvoiced is not None and name not in unvoiced and not labels(source, 'sound'):
             out.append(f'{name}: revoiced, but no `Exhibit::sound(` label for its voice')
-        for kind in ('look', 'sound', 'real'):
-            for found in labels(source, kind):
-                if not re.search(r'\.at\(|\.here\(\)', found):
-                    title = re.match(r'\s*"((?:[^"\\]|\\.)*)"', found)
-                    what = f' "{title.group(1)}"' if title else ''
-                    out.append(f'{name}: its `Exhibit::{kind}(` label{what} says nowhere: add `.at(lon, lat)` where it comes from, or `.here()`')
+        out.extend(nowhere(name, source))
         for url in SEE.findall(source):
             if not url.startswith('https://'):
                 out.append(f'{name}: a museum link is not https: {url}')
@@ -90,4 +97,4 @@ if __name__ == '__main__':
     if found:
         print('Every toy on Terra\'s globe has its museum card: a label for its look, the real thing and its place, each with a link (toys/README.md).')
         sys.exit(1)
-    print(f'museum: every toy on the globe has its card ({len(re.findall("rooms::open::", (TOYS / "terra/src/doors/places.rs").read_text()))})')
+    print(f'museum: every toy on the globe has its card ({len(re.findall("rooms::open::", "".join(p.read_text() for p in sorted((TOYS / "terra/src/doors").glob("*.rs")))))})')
