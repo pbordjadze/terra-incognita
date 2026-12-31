@@ -1,0 +1,138 @@
+{
+ "_": "Two phones in one room: this one starts it, the friend joins and their ox, front left, has its strings of blue wool lowered to it and its collar knitted on, with an accordion's rising chord; a calf starts and bleats where a wolf stares, a balked wolf leaps back from the horns; each turns their horns and charges wolves, the friend's doings in a pool of blue light, the snow thrown up blue, and on the accordion, yours in red and on the fiddle; then the friend leaves: on this phone the hand lets their blue strings fall slack, the collar slips off onto the snow and the herd's linen strings are lowered to the ox, with the chord falling; on the friend's phone, alone now, the same happens to this phone's red ox while theirs stays blue. The friend's shots and film are in <out>/friend/.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 30,
+ "fps": 24,
+ "lag": 0.12,
+ "events": [
+  {
+   "t": 0.5,
+   "together": "start"
+  },
+  {
+   "t": 4.0,
+   "drag": [
+    "left",
+    "right"
+   ],
+   "for": 1.2
+  },
+  {
+   "t": 6.5,
+   "tap": "near"
+  },
+  {
+   "t": 14.0,
+   "tap": "near"
+  },
+  {
+   "t": 18.5,
+   "tap": "near"
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 30.0,
+  "every": 0.041666667,
+  "fingers": true
+ },
+ "audio": true,
+ "shots": [
+  {
+   "t": 2.5,
+   "name": "joined"
+  },
+  {
+   "t": 3.3,
+   "name": "warning"
+  },
+  {
+   "t": 4.62,
+   "name": "flinch"
+  },
+  {
+   "t": 8.6,
+   "name": "friend"
+  },
+  {
+   "t": 14.0,
+   "name": "friend2"
+  },
+  {
+   "t": 26.0,
+   "name": "leaving"
+  },
+  {
+   "t": 28.5,
+   "name": "left"
+  }
+ ],
+ "friend": {
+  "events": [
+   {
+    "t": 1.0,
+    "together": "join"
+   },
+   {
+    "t": 4.5,
+    "drag": [
+     "right",
+     "left"
+    ],
+    "for": 1.0
+   },
+   {
+    "t": 8.0,
+    "tap": "near"
+   },
+   {
+    "t": 13.5,
+    "tap": "near"
+   },
+   {
+    "t": 25.0,
+    "together": "leave"
+   }
+  ],
+  "film": {
+   "from": 0.0,
+   "to": 30.0,
+   "every": 0.041666667,
+   "fingers": true
+  },
+  "shots": [
+   {
+    "t": 2.5,
+    "name": "joined"
+   },
+   {
+    "t": 3.3,
+    "name": "warning"
+   },
+   {
+    "t": 4.62,
+    "name": "flinch"
+   },
+   {
+    "t": 8.6,
+    "name": "friend"
+   },
+   {
+    "t": 14.0,
+    "name": "friend2"
+   },
+   {
+    "t": 26.0,
+    "name": "leaving"
+   },
+   {
+    "t": 28.5,
+    "name": "left"
+   }
+  ]
+ }
+}
