@@ -246,6 +246,7 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
                 // (Terra holds no toy that asks for a file: Screw's song is the iPhone's alone for now)
                 "file" -> android.util.Log.i("terra", "a file was asked for; not on Android yet")
                 "visit", "note" -> e.optJSONObject(e.optString("event"))?.let { rows.add(it) }
+                "share" -> Gift.share(context, e.optString("url"), e.optString("words"))
             }
         }
         if (rows.isNotEmpty()) Visits.send(context, rows)

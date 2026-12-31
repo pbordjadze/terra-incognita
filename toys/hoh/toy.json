@@ -3,7 +3,7 @@
   "name": "Hoh",
   "bundleIdentifier": "com.pbordjadze.toy.hoh",
   "perf": {
-    "heap_growth_mb": 32,
-    "why": "measured Nov 30, 2026 by the monkey: Hoh's heap grows about 21 MB over its first minute and then stops (3.5 MB at 4 s, 24.6 MB at 60 s and at 120 s, seed 1). As the forest matures, its painter's shape list reaches a larger high-water mark (about 260,000 shapes at the peak). That is not a leak, but it is a lot to draw each frame."
+    "heap_growth_mb": 44,
+    "why": "measured Nov 30, 2026 by the monkey: Hoh's heap grows about 21 MB over its first minute and then stops (3.5 MB at 4 s, 24.6 MB at 60 s and at 120 s, seed 1). As the forest matures, its painter's shape list reaches a larger high-water mark (about 260,000 shapes at the peak). That is not a leak, but it is a lot to draw each frame. Dec 30, 2026: with the monkey's steady picks, seed 2 reaches that plateau late in its 30 s (4.0 to 25.6 MB, 21.5 MB of it after the half), so the budget is 44 MB and its second-half gate, half of it, 22 MB. The plateau is the same as before."
   }
 }

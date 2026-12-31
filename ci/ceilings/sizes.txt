@@ -2,12 +2,13 @@
 # They may only get better: `python3 ci/ratchet.py sizes --tighten` lowers a ceiling in the commit that improves it.
 # A raised ceiling or a new entry carries its reason after a `#` on its line.
 toys/carol/src/lib.rs 1345
-toys/crates/toy-kit/src/check.rs 1352  # the check marks itself headless, so a toy's warming runs whole there (Toy::warm); a plan picks a wing's Earth (show "hall <wing>", Terra's halls)
-toys/crates/toy-kit/src/globe/mod.rs 910
+toys/crates/toy-kit/src/check.rs 1309  # the check marks itself headless, so a toy's warming runs whole there (Toy::warm); a plan picks a wing's Earth (show "hall <wing>", Terra's halls)
+toys/crates/toy-kit/src/globe/mod.rs 908
 toys/frost/src/lib.rs 1127  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
 toys/jam/src/lib.rs 1129
 toys/jam/src/town.rs 872
 toys/meander/src/toy.rs 889
 toys/murmuration/src/lib.rs 896  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
 toys/taste/src/lib.rs 810
+toys/terra/src/doors/places.rs 818  # every light in one list: the lint checks (switches, museum, company, coverage) and ci_plan's joining read each door from this one file, so it grows by a door a toy
 toys/whales/src/lib.rs 1088

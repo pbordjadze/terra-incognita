@@ -525,6 +525,47 @@ mod tests {
         assert_eq!((p.rounds, p.best, p.players, p.joined), (2, Some(3), 4, 1));
     }
 
+    /// What the kit sends never passes what the visits endpoint keeps, and the two say the same limits (d116fa4:
+    /// a score, players or a frame rate past them was a row the worker refused).
+    #[test]
+    fn what_is_sent_stays_within_what_the_endpoint_keeps() {
+        let worker = include_str!("../../../../tools/visits/worker.js");
+        let field = |name: &str| {
+            let at = worker
+                .find(&format!(" {name}: int("))
+                .unwrap_or_else(|| panic!("worker.js keeps {name}"));
+            let rest = &worker[at + name.len() + 7..];
+            rest[..rest.find(')').unwrap()].to_string()
+        };
+        assert_eq!(field("best"), "1e12, -1e12");
+        assert_eq!(BEST, 1e12 as i64);
+        assert_eq!(field("players"), PLAYERS.to_string());
+        assert_eq!(field("fps"), FPS.to_string());
+        for count in ["touches", "rounds", "hosted", "joined", "failed"] {
+            assert_eq!(field(count), MOST.to_string(), "{count}");
+        }
+        let mut p = Play::default();
+        for score in [i64::MAX, i64::MIN] {
+            p.moment(Moment::Round {
+                score: Some(score),
+                players: u8::MAX,
+            });
+        }
+        assert_eq!((p.best, p.players), (Some(BEST), PLAYERS));
+        let mut low = Play::default();
+        low.moment(Moment::Round {
+            score: Some(i64::MIN),
+            players: 1,
+        });
+        assert_eq!(low.best, Some(-BEST));
+        // a frame rate past any screen's (frames 1 ms apart)
+        let mut s = Stretch::default();
+        for i in 0..1000 {
+            s.frame(i as f64 / 1000.0);
+        }
+        assert_eq!(s.finish().fps, Some(FPS));
+    }
+
     #[test]
     fn what_is_sent_leaves_out_the_zeros() {
         let p = Play {

@@ -305,4 +305,44 @@ mod tests {
         few.know(Some(&ids[3..]), Some(&ids[3..]));
         assert_eq!(marked(&few), vec![0, 1, 2]);
     }
+
+    /// The first marks of a launch go on the face of the Earth it opens turned toward, where they are seen at
+    /// once, before any beyond (53fd4b6: they went round the far side, out of the first look).
+    #[test]
+    fn a_launchs_first_marks_are_on_the_face_it_opens_on() {
+        let mut life = Life::new();
+        let ids: Vec<String> = life.doors.iter().map(|d| d.id.to_string()).collect();
+        life.know(Some(&ids[..5]), Some(&ids[..5]));
+        let first = life.beckon.expect("a new light beckons");
+        let xyz = |i: usize| LonLat::new(life.doors[i].at[0], life.doors[i].at[1]).to_xyz();
+        let arc = |a: usize, b: usize| {
+            let (p, q) = (xyz(a), xyz(b));
+            (p[0] * q[0] + p[1] * q[1] + p[2] * q[2])
+                .clamp(-1.0, 1.0)
+                .acos()
+                .to_degrees()
+        };
+        let marked: Vec<usize> = (0..life.doors.len())
+            .filter(|&i| life.marked_new(i))
+            .collect();
+        assert_eq!(marked.len(), AT_ONCE);
+        let off: Vec<usize> = marked
+            .iter()
+            .copied()
+            .filter(|&i| arc(i, first) >= FACE)
+            .collect();
+        // a mark beyond the face only once every new light on it is marked or beside a mark
+        for i in (0..life.doors.len()).filter(|&i| life.new[i] && arc(i, first) < FACE) {
+            assert!(
+                off.is_empty() || marked.iter().any(|&m| m == i || arc(m, i) < APART),
+                "{} on the first face left unmarked while {} beyond it is marked",
+                life.doors[i].id,
+                life.doors[off[0]].id
+            );
+        }
+        assert!(
+            marked.iter().filter(|&&i| arc(i, first) < FACE).count() >= 3,
+            "the face's new lights marked"
+        );
+    }
 }
