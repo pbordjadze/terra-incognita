@@ -110,6 +110,7 @@ impl Floods {
                     pitch: [0.2, 0.7, 0.45][frog % 3],
                 }),
                 Beat::Hop { .. } => self.sound.hit(sound::Hit::Hop),
+                Beat::Splash { .. } => self.sound.hit(sound::Hit::Splash),
             }
         }
         if let Some(h) = strongest {
@@ -259,6 +260,7 @@ impl Toy for Floods {
                     return;
                 }
                 let near = self.near(y);
+                self.figs.startle([x, y], &self.at);
                 self.river.rain(fx, near, 1.0, Some(e.id));
                 self.fingers.push(Finger { id: e.id, near });
             }
@@ -362,7 +364,8 @@ impl Toy for Floods {
             "The Niger floods Niamey twice a year. Why twice?",
             "Rain nearby runs straight off the bare ground, red with laterite, and the river rises in days.",
             "Rain on Guinea's highlands waits months in Mali's inland delta, then comes down dark in winter.",
-            "Touch the bank to rain here, the sky to rain far upstream. The rules are above.",
+            "Touch the bank to rain here, the sky to rain far upstream. Rain on a frog and it dives.",
+            "The rules are above.",
 ]))
     }
 
