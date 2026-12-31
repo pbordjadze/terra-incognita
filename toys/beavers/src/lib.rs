@@ -555,7 +555,7 @@ pub fn museum() -> Vec<toy_kit::info::Exhibit> {
             "Building activity of beavers",
             "Wirgiliusz Żurowski, Acta Theriologica, 1992",
             "Beavers brought back to two Polish lakelands, watched for years. They build where water can be heard, most in autumn.",
-        ).at(23.86, 52.70)
+        ).at(21.62, 53.77)
         .see(
             "Read the paper",
             "https://rcin.org.pl//Content/11814/PDF/BI002_2613_Cz-40-2_Acta-T37-nr38-403-411_o.pdf",
