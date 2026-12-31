@@ -139,6 +139,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "battir"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "batumi"
 version = "0.1.0"
 dependencies = [
@@ -1756,6 +1766,7 @@ dependencies = [
  "aurora",
  "barrel",
  "bats",
+ "battir",
  "batumi",
  "biobay",
  "bore",

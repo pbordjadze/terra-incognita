@@ -593,6 +593,17 @@ fn caucasus_and_iran() -> Vec<Door> {
             open: rooms::open::<minarets::Minarets>,
             museum: minarets::museum,
         },
+        Door {
+            id: "battir",
+            name: "Battir",
+            place: "Battir, Palestine",
+            line: "Eight families, one spring, a week of eight days.",
+            at: [battir::PLACE.0, battir::PLACE.1],
+            tint: [0.86, 0.70, 0.44],
+            degree: 3,
+            open: rooms::open::<battir::Battir>,
+            museum: battir::museum,
+        },
     ]
 }
 
