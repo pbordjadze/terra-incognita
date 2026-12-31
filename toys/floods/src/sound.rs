@@ -232,10 +232,11 @@ impl Voice {
                 // a plop into the shallows: lower and longer than a landing on the bank
                 let d = &mut self.drums[self.next_drum % 4];
                 self.next_drum += 1;
-                d.hz = 120.0;
-                d.vel = 0.4;
-                d.env.start(0.002, 0.16);
-                d.slap.start(0.001, 0.04);
+                d.hz = 150.0;
+                d.vel = 1.0;
+                d.env.start(0.002, 0.2);
+                d.slap.start(0.001, 0.07);
+                d.ph = [0.0; 2];
             }
             Hit::Thunder(v) => {
                 self.thunder.start(0.25, 2.2 + 1.8 * v);
