@@ -126,7 +126,10 @@ fn two_fingers_pick_the_nearest_toy_for_company() {
     let [w, h] = ctx.points();
     let at = [w / 2.0, h / 2.0];
     let alone = terra.pick(at, false).expect("a light in view");
-    // (no game is on the Earth yet in this build: make the farthest light in view one for two)
+    // (every light alone to begin with, the duels' too: then make the farthest light in view one for two)
+    for c in terra.life.company.iter_mut() {
+        *c = Company::Alone;
+    }
     let far = (0..terra.life.doors.len())
         .filter(|&i| i != alone && terra.light_at(i).is_some())
         .max_by(|&a, &b| {
