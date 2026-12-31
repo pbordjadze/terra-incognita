@@ -14,6 +14,8 @@
 
 use std::f32::consts::{PI, TAU};
 
+#[path = "burrow.rs"]
+mod burrow;
 #[path = "hush.rs"]
 mod hush;
 #[path = "lay.rs"]
@@ -46,6 +48,8 @@ pub const JOIN: f32 = 0.35;
 const CALM: f32 = 0.8;
 /// How long a female who turned away from a male passes him by (seconds).
 const SPURNED_S: f32 = 4.0;
+/// How long a female who turned away hurries off (seconds).
+const FLEE_S: f32 = 1.6;
 /// How long a female walks toward a male she answered before stopping to look again (seconds).
 const PULL_S: f32 = 7.0;
 /// Once she has turned to a male she walks on that long before another's lead can turn her (seconds), and
@@ -175,6 +179,10 @@ pub struct Female {
     inside: f32,
     step: f32,
     left_foot: bool,
+    /// Turned away from a male waving out of step: hurrying off until when, and which way.
+    pub flee: (f32, f32),
+    /// Out of a burrow, the spot in the screen's middle she walks back to (if no lead turns her first).
+    back: Option<[f32; 2]>,
 }
 
 /// A footprint: where, when, and the walker's heading.
@@ -187,6 +195,8 @@ pub struct Print {
     pub seat: Option<u8>,
     /// Which female left it.
     pub who: u8,
+    /// Scuffed: she was hurrying off from a male who waved out of step.
+    pub scuff: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -319,6 +329,8 @@ impl Beach {
             inside: 0.0,
             step: 0.0,
             left_foot: false,
+            flee: (-10.0, 0.0),
+            back: None,
         }
     }
 
@@ -335,6 +347,13 @@ impl Beach {
         }
         self.start_wave(i);
         true
+    }
+
+    /// A finger on the seat's male: a ring of his colour spreads in the mud (his claw waits for the tap).
+    pub fn poke_seat(&mut self, seat: usize) {
+        if let Some(i) = self.seat_male(seat) {
+            self.males[i].poke = 1.0;
+        }
     }
 
     pub fn seat_male(&self, seat: usize) -> Option<usize> {
@@ -427,6 +446,7 @@ impl Beach {
             if first && !passed && (!committed || fe.target == i) {
                 fe.target = i;
                 fe.pull = PULL_S * if self.on[2] { 1.0 } else { 0.4 };
+                fe.back = None;
                 lead = true;
             }
         }
@@ -504,13 +524,25 @@ impl Beach {
         fe.down += (0.0 - fe.down) * (dt * 4.0).min(1.0);
         let mut speed = AMBLE * u;
         let target = self.males.get(fe.target).copied();
-        if let (true, Some(m)) = (fe.pull > 0.0, target) {
+        if t < fe.flee.0 {
+            // turned away: she wheels round from him and hurries off
+            turn_to(&mut fe.heading, fe.flee.1, dt * 7.0);
+            speed = WALK * 1.25 * u;
+        } else if let (true, Some(m)) = (fe.pull > 0.0, target) {
             fe.pull -= dt;
             let b = m.burrow(u);
             let to = [b[0] - fe.pos[0], b[1] - fe.pos[1]];
             turn_to(&mut fe.heading, to[1].atan2(to[0]), dt * 6.0);
             speed = WALK * u * if self.on[2] { 1.0 } else { 0.6 };
-            if to[0].hypot(to[1]) < 0.55 * u && m.down < 0.2 && !m.visited {
+            if m.visited && to[0].hypot(to[1]) < 1.4 * u {
+                // another is down his burrow already: she doesn't wait on his doorstep, but goes back
+                fe.pull = 0.0;
+                let [w, h] = self.size;
+                fe.back = Some([
+                    w * (0.3 + 0.4 * jitter.abs() * 2.0),
+                    h * (0.5 + 0.28 * jitter),
+                ]);
+            } else if to[0].hypot(to[1]) < 0.55 * u && m.down < 0.2 && !m.visited {
                 fe.doing = Doing::Visit(fe.target, t);
                 fe.pull = 0.0;
                 self.males[fe.target].visited = true;
@@ -519,8 +551,23 @@ impl Beach {
                 }
                 self.said.push(Said::Visit { male: fe.target });
             }
+        } else if let Some(p) = fe.back {
+            // out of a burrow: back to the middle, where the whole table sees her next choice
+            let to = [p[0] - fe.pos[0], p[1] - fe.pos[1]];
+            turn_to(&mut fe.heading, to[1].atan2(to[0]), dt * 4.0);
+            speed = WALK * 0.7 * u;
+            if to[0].hypot(to[1]) < 1.2 * u {
+                fe.back = None;
+            }
         } else {
             fe.heading += jitter * dt * 5.0;
+            // on a phone's tall screen she drifts back to its middle third when she has wandered out of it,
+            // so the screen's middle is where the females are, between the seats
+            let [w, h] = self.size;
+            let dy = h * 0.5 - fe.pos[1];
+            if h > 1.4 * w && dy.abs() > h / 6.0 {
+                turn_to(&mut fe.heading, dy.atan2(w * 0.5 - fe.pos[0]), dt * 1.5);
+            }
         }
         let push = self.keep_off(fe);
         if push[0] != 0.0 || push[1] != 0.0 {
@@ -551,60 +598,6 @@ impl Beach {
             }
         }
         push
-    }
-
-    /// Down his burrow a moment, then out again and on: she passes him by for a while.
-    fn visiting(&mut self, fe: &mut Female, i: usize, since: f32, jitter: f32) {
-        let s = self.t - since;
-        fe.down = if s < 0.5 {
-            s / 0.5
-        } else if s < VISIT_S - 0.5 {
-            1.0
-        } else {
-            (1.0 - (s - VISIT_S + 0.5) / 0.5).max(0.0)
-        };
-        if s > VISIT_S {
-            if let Some(m) = self.males.get_mut(i) {
-                m.visited = false;
-            }
-            let b = self.males.get(i).map_or(fe.pos, |m| m.pos);
-            let away = [fe.pos[0] - b[0], fe.pos[1] - b[1]];
-            fe.heading = away[1].atan2(away[0]) + jitter;
-            fe.passed = (i, self.t + 6.0);
-            fe.doing = Doing::Walk;
-            fe.pull = 0.0;
-        }
-    }
-
-    /// Going down a burrow out of the tide, or to stay with the male she chose. Her speed.
-    fn going_down(&mut self, fe: &mut Female, i: usize, dt: f32) -> f32 {
-        let u = self.u;
-        let Some(m) = self.males.get(i).copied() else {
-            return 0.0;
-        };
-        let b = m.burrow(u);
-        let to = [b[0] - fe.pos[0], b[1] - fe.pos[1]];
-        let stay = matches!(fe.doing, Doing::Stay(_));
-        if to[0].hypot(to[1]) > 0.4 * u {
-            // the one who stays waits a moment as the others go down, then walks to him as he waves
-            if stay && self.t < self.flood_t + 1.2 {
-                return 0.0;
-            }
-            turn_to(&mut fe.heading, to[1].atan2(to[0]), dt * 8.0);
-            return WALK * if stay { 1.0 } else { 1.5 } * u;
-        }
-        fe.down = (fe.down + dt * 1.6).min(1.0);
-        if fe.down >= 1.0 {
-            fe.inside += dt;
-        }
-        // he waves on over her a moment, then goes down after her
-        if fe.inside > 1.6 && stay && m.plug == 0.0 && self.t > self.flood_t + 9.4 {
-            // he goes down after her and closes the burrow over them
-            self.males[i].plug = 0.01;
-            self.males[i].visited = false;
-            self.said.push(Said::Sealed { male: i });
-        }
-        0.0
     }
 
     /// Her step: moved on, her legs' cycle, and a footprint left now and then.
@@ -639,6 +632,7 @@ impl Beach {
                 .and_then(|m| m.seat)
                 .map(|s| s as u8),
             who: who as u8,
+            scuff: t < fe.flee.0,
         };
         if self.prints.len() < PRINTS {
             self.prints.push(p);

@@ -131,4 +131,40 @@ The playtest (games, 4 seats, 2 seeds): idle, mash, tapper and flail won no roun
 the beach kept her), holder 2 of 4, swiper 4 of 4; all-mash, all-tapper and all-flail tables: no winner; rounds
 40 s; no flags.
 
-Verdict: (to come)
+Verdict (ship as is: yes, with a caveat; what's left is polish): ranked, (1) the closing rings flicker in other
+seats' colours (white's goes cyan then red, red's magenta), so neighbours can't tell whose ring closed: keep the
+closed, pulsing ring solidly the seat's colour and let the separation fringe only its edge; (2) make an early tap
+unmistakable to everyone: the female visibly turning away, and a dull thud; (3) draw the legs' and carapace's
+outlines through the same separated process, so the winner's close-up holds up at full size (no clean vector
+outline round the flecks); (4) in the close-up the winner's tokens print pink with blue centres: keep them the
+seat's colour; (5) the phone's middle third is empty mud: let the females walk there more.
+
+## Final pass (Dec 31, 2026)
+
+What changed:
+1. The hush's rings, a touch's ring and the visits at the edges are printed from the latest drawing into all
+   three strips (`Picture::steady`, the tally), so each is only ever its seat's colour; the closed ring pulses in
+   brightness alone, and its edge is fringed by three additive records of it a hair apart, each one of the seat
+   colour's own primaries, so a white ring fringes red, green and blue at its rim and a red one only red.
+2. A tap out of step: the female walking to him (or, if none, the nearest within nine carapace widths) wheels
+   round and hurries off for 1.6 s, digging dark scuffed prints that last 8 s, and the seat hears a dull thud in
+   the mud from its side (a knock falling from 130 to 55 Hz over a low scuff; the phone thuds too).
+3. Each seat's male is printed outline and all: each strip's exposure catches his legs (and each joint's angle)
+   and his rim a hair apart, and the rim is broken into dark flecks drawn afresh for each exposure.
+4. The winner's rosettes are part of (1): they keep the seat's colour as they gather round him.
+5. Out of a burrow, a female walks back to a spot in the screen's middle; one who finds another already down
+   her male's burrow goes back too, instead of waiting at his door; on a phone, a female ambling out of the
+   middle third drifts back into it.
+- The game: a claw waves when a tap lifts (down and up within 0.35 s, moved less than 0.7 carapace widths); a
+  finger held down or stroked across the mud only rings the crab. The playtest's swiper had won 4 of 4 and its
+  holder 2 of 4 because each put-down waved; now (games, 4 seats, 2 seeds) idle, mash, tapper, holder, swiper and
+  flail win no round against the beach, and the all-mash, all-tapper and all-flail tables none (every round 40 s;
+  the one flag left is "no bot ever beat the toy's side", fine for a game of aim). `tests/strategies.rs` (12
+  tides each): idle, mash, holder and tapper 0 of 12; waiting out the hush 12 of 12; a steady beat 12 of 12 (the
+  rhythm, still kept as the skill). `examples/party.rs` puts each tap down 0.08 s before the wave it means.
+- Evidence (`/mnt/project-files/party-toys/fiddlers/`): final-round-end.mp4 (an iPad, 38 s with sound and the
+  fingers' rings; red wins 5 to green's 2), final-three-players-ipad.jpg, final-four-players-ipad.jpg,
+  final-tide-ipad.jpg, final-winner-ipad.jpg, final-gathered-ipad.jpg, final-phone-four-players.jpg,
+  final-phone-winner.jpg, final-alone-phone.jpg; the r3 stills and round 1's start.mp4 are gone.
+
+Closed after 3 rounds (the cap); the last critic said ship.

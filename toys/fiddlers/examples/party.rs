@@ -94,9 +94,10 @@ fn main() {
             human[pl.seat] = true;
             b.set_humans(&human);
             b.wave_seat(pl.seat);
+            // the claw waves as the finger lifts, a tap's 0.08 s after it came down: down that much sooner
             events.push(format!(
                 "{{\"t\": {:.4}, \"tap\": \"seat {}\", \"inert\": true}}",
-                t - 0.004,
+                t - 0.084,
                 pl.seat
             ));
         }

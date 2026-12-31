@@ -6,7 +6,9 @@
 //! filter's record from each and prints them together, with each strip's own weave, flicker, grain and dust.
 //! What stood still through the three exposures comes out in its own colours; a claw that rose between them
 //! is on one strip and not the others, and prints as a flare of colour. The camera runs at 24 drawings a
-//! second, sound film's speed.
+//! second, sound film's speed. What tells the table whose is whose (the hush's rings, a touch's ring and the
+//! visits pressed in at the edges) is printed from the latest drawing into all three strips, so it is only
+//! ever its seat's colour; the closed ring's edge is fringed by its records sitting a hair apart.
 
 use crate::picture::{framed, Picture};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
@@ -233,16 +235,25 @@ impl Camera {
             self.mud
                 .render(gpu, &mut enc, &self.negs[c], self.size, &params);
             let scene = pic.scene.min(pic.over.len());
+            let ground = pic.ground.min(scene);
+            let last = &self.ring[now];
+            let out = &mut self.painter.shapes_over;
+            // the mud's marks as this strip saw them, the hush's rings from the latest drawing (the same in
+            // all three, so they print in their own colour), then the crabs as this strip saw them
+            framed(&pic.over[..ground], view, size_px, self.ppp, out);
+            framed(&last.steady, view, size_px, self.ppp, out);
+            framed(&pic.over[ground..scene], view, size_px, self.ppp, out);
+            // the visits pressed in at the edges, from the latest drawing too: a token gathering round the
+            // winner keeps its seat's colour as it moves
+            let tally = last.scene.min(last.over.len());
+            out.extend_from_slice(&last.over[tally..]);
             framed(
-                &pic.over[..scene],
+                &last.glow,
                 view,
                 size_px,
                 self.ppp,
-                &mut self.painter.shapes_over,
+                &mut self.painter.shapes_add,
             );
-            self.painter
-                .shapes_over
-                .extend_from_slice(&pic.over[scene..]);
             self.painter.shapes_add.extend_from_slice(&pic.add);
             self.painter
                 .render(gpu, &mut enc, &self.negs[c], self.size, None);

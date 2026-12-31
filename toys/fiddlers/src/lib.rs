@@ -36,6 +36,11 @@ pub const AFTER_S: f64 = 13.0;
 /// How close the camera comes in on the winner.
 const ZOOM: f32 = 2.8;
 const SEED: u32 = 0x00DA_4817;
+/// A tap waves the claw when it lifts: down and up within this long (seconds), and moved less than
+/// `TAP_U` carapace widths. A finger held down, or stroked across the mud, only touches the crab: holding or
+/// swiping is not waving at the right moment.
+const TAP_S: f64 = 0.35;
+const TAP_U: f32 = 0.7;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Saved {
@@ -56,6 +61,8 @@ pub struct Fiddlers {
     /// When the last round ended (the toy's clock) and its winner, until the tide goes out again.
     ended: Option<(f64, Option<usize>)>,
     shown: f32,
+    /// The fingers down that may yet be taps: id, seat, when and where they came down.
+    taps: Vec<(u64, usize, f64, [f64; 2])>,
 }
 
 /// The beach for a screen of `size` points and its seats, as the toy lays it out (pub for `examples/party.rs`).
@@ -156,7 +163,8 @@ impl Fiddlers {
                         if self.game.playing() {
                             self.score.unvisit(seat);
                         }
-                        ctx.feel(Haptic::Soft);
+                        self.ears.early[seat].add(1.0);
+                        ctx.feel(Haptic::Thud);
                     }
                 }
                 Said::Sealed { male } => {
@@ -248,6 +256,29 @@ impl Fiddlers {
         }
     }
 
+    /// A finger down in `seat`: the round started if it was waiting, the seat claimed, a ring of its colour
+    /// in the mud; the claw waves when it lifts, if it was a tap.
+    fn touch_down(&mut self, ctx: &mut Ctx, seat: usize, e: &PointerEvent) {
+        let was = self.game.stage();
+        self.game.touch(self.t);
+        // a touch that started the round (or the next) runs its Go at once, so it claims its seat in it
+        self.run_round();
+        if !self.game.playing() {
+            // the winner stands: fingers still tapping as the round ends don't cut it short
+            return;
+        }
+        if matches!(was, Stage::Ready | Stage::Won { .. }) {
+            ctx.feel(Haptic::Soft);
+        }
+        self.score.claim(seat);
+        self.beach.set_humans(&self.score.human);
+        self.beach.poke_seat(seat);
+        self.taps.retain(|f| f.0 != e.id);
+        if self.taps.len() < 32 {
+            self.taps.push((e.id, seat, self.t, [e.x, e.y]));
+        }
+    }
+
     /// The scene's picture for the camera's next drawing, when one is due.
     fn take(&mut self) {
         let Some(d) = self.cam.due(self.t) else {
@@ -295,6 +326,7 @@ impl Toy for Fiddlers {
             tide: 0.0,
             ended: None,
             shown: 0.0,
+            taps: Vec::new(),
         };
         toy.cam.steady = ctx.reduce_motion;
         toy.layout(ctx);
@@ -319,24 +351,26 @@ impl Toy for Fiddlers {
         let Some(seat) = self.seats.finger(&e) else {
             return;
         };
-        if e.phase != Touch::Down || seat >= self.score.human.len() {
+        if seat >= self.score.human.len() {
             return;
         }
-        let was = self.game.stage();
-        self.game.touch(self.t);
-        // a touch that started the round (or the next) runs its Go at once, so it waves too
-        self.run_round();
-        if !self.game.playing() {
-            // the winner stands: fingers still tapping as the round ends don't cut it short
-            return;
-        }
-        if matches!(was, Stage::Ready | Stage::Won { .. }) {
-            ctx.feel(Haptic::Soft);
-        }
-        self.score.claim(seat);
-        self.beach.set_humans(&self.score.human);
-        if self.beach.wave_seat(seat) {
-            ctx.feel(Haptic::Tick);
+        match e.phase {
+            Touch::Down => self.touch_down(ctx, seat, &e),
+            Touch::Move => {
+                let far = (TAP_U * self.beach.u) as f64;
+                self.taps
+                    .retain(|&(id, _, _, p)| id != e.id || (e.x - p[0]).hypot(e.y - p[1]) <= far);
+            }
+            Touch::Up => {
+                let Some(k) = self.taps.iter().position(|f| f.0 == e.id) else {
+                    return;
+                };
+                let (_, seat, t0, _) = self.taps.swap_remove(k);
+                if self.t - t0 <= TAP_S && self.game.playing() && self.beach.wave_seat(seat) {
+                    ctx.feel(Haptic::Tick);
+                }
+            }
+            Touch::Cancel => self.taps.retain(|f| f.0 != e.id),
         }
     }
 
@@ -469,6 +503,7 @@ impl Toy for Fiddlers {
 
     fn paused(&mut self) {
         self.seats.lift_all();
+        self.taps.clear();
     }
 }
 

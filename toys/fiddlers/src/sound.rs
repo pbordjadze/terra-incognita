@@ -6,6 +6,7 @@
 //! - each seat's claw going up: a glass touched with the bow, the seat's own note of one pentatonic scale,
 //!   from its own side, so every player hears their crab answer at once (a claw waved too soon after its last
 //!   only ticks); the beach's own crabs a soft low murmur of glass and small ticks;
+//! - a seat's crab waving too soon (the female turning away): a dull thud in the mud, from its side;
 //! - a wave a female answers: the seat's glass bowed long and full, its fifth over it, so a burst led well
 //!   rings out in the leader's note;
 //! - a female going down a burrow: a wooden bar struck, the seat's note an octave down, the visit's tally;
@@ -46,6 +47,8 @@ pub struct Ears {
     pub won: Ear,
     /// Waves no one heeded (fidgets), by seat.
     pub fidgets: [Ear; SEATS],
+    /// Waves out of step that turned a female away, by seat.
+    pub early: [Ear; SEATS],
 }
 
 #[derive(Clone, Copy, Default)]
@@ -73,6 +76,15 @@ struct Wood {
     pan: f32,
     amp: f32,
     ph: [f32; 3],
+    on: bool,
+}
+
+/// A dull thud in the mud: a low knock falling in pitch, and the mud's own short scuff under it.
+#[derive(Clone, Copy, Default)]
+struct Thud {
+    t: f32,
+    pan: f32,
+    ph: f32,
     on: bool,
 }
 
@@ -109,6 +121,8 @@ pub struct Sound {
     ticks: [Tick; 16],
     glass: [Glass; 16],
     wood: [Wood; 6],
+    thud: [Thud; SEATS],
+    scuff: OnePole,
     next_tick: usize,
     next_glass: usize,
     next_wood: usize,
@@ -143,6 +157,8 @@ impl Sound {
             ticks: [Tick::default(); 16],
             glass: [Glass::default(); 16],
             wood: [Wood::default(); 6],
+            thud: [Thud::default(); SEATS],
+            scuff: OnePole::default(),
             next_tick: 0,
             next_glass: 0,
             next_wood: 0,
@@ -217,6 +233,14 @@ impl Sound {
             }
             if e.visits[s].take() > 0.0 {
                 self.wood(GLASS[s] * 0.5, p, 0.6);
+            }
+            if e.early[s].take() > 0.0 {
+                self.thud[s] = Thud {
+                    t: 0.0,
+                    pan: p,
+                    ph: 0.0,
+                    on: true,
+                };
             }
         }
         self.listen_beach(&e);
@@ -425,9 +449,41 @@ impl Sound {
             l += y * gl;
             r += y * gr;
         }
+        let (tl, tr) = self.thuds();
+        l += tl;
+        r += tr;
         // the tape: its hiss and its soft top
         let hiss = self.hiss.low(self.noise.white(), 3000.0, sr) * 0.0012;
         (soft(l * 2.8) * 0.9 + hiss, soft(r * 2.8) * 0.9 + hiss)
+    }
+}
+
+impl Sound {
+    /// The thuds of crabs waved too soon.
+    fn thuds(&mut self) -> (f32, f32) {
+        let sr = self.sr;
+        let (mut l, mut r) = (0.0, 0.0);
+        let mut scuff = 0.0;
+        for th in &mut self.thud {
+            if !th.on {
+                continue;
+            }
+            // from a knock at 130 Hz down to 55 in a few hundredths of a second, gone in a quarter
+            let hz = 55.0 + 75.0 * fall(th.t, 0.03);
+            th.ph = settled((th.ph + hz / sr).fract());
+            let body = sine(th.ph) * fall(th.t, 0.08) * (1.0 - fall(th.t, 0.002));
+            scuff += fall(th.t, 0.015);
+            th.t += 1.0 / sr;
+            if th.t > 0.6 {
+                th.on = false;
+            }
+            let y = body * 0.55;
+            let (gl, gr) = pan(th.pan);
+            l += y * gl;
+            r += y * gr;
+        }
+        let mud = self.scuff.low(self.noise.white() * scuff, 260.0, sr) * 0.6;
+        (rest(l + mud), rest(r + mud))
     }
 }
 

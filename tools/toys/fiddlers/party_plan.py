@@ -59,9 +59,9 @@ def main() -> None:
         'seconds': 58,
         'fps': 24,
         'events': events,
-        'shots': [{'t': 3.0, 'name': 'begun'}, {'t': 12.0, 'name': 'r3-three'}, {'t': 30.0, 'name': 'r3-four'},
-                  {'t': 37.0, 'name': 'tide'}, {'t': 41.5, 'name': 'flood'}, {'t': 46.0, 'name': 'r3-winner'},
-                  {'t': 50.0, 'name': 'r3-gathered'}, {'t': 57.5, 'name': 'again'}],
+        'shots': [{'t': 3.0, 'name': 'begun'}, {'t': 12.0, 'name': 'final-three'}, {'t': 30.0, 'name': 'final-four'},
+                  {'t': 37.0, 'name': 'tide'}, {'t': 41.5, 'name': 'flood'}, {'t': 46.0, 'name': 'final-winner'},
+                  {'t': 50.0, 'name': 'final-gathered'}, {'t': 57.5, 'name': 'again'}],
         'audio': True,
     }
     if a.film:

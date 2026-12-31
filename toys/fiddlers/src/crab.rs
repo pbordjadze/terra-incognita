@@ -109,12 +109,24 @@ fn mix(a: [f32; 3], b: [f32; 3], k: f32) -> [f32; 3] {
 impl Picture {
     /// The legs, one side (`s` +1 right, -1 left), walking at `gait` (0..1) as much as `moving`; each crab's
     /// own splay from `seed`.
-    fn legs(&mut self, f: &Frame, s: f32, gait: f32, moving: f32, alpha: f32, seed: f32) {
+    /// `take`, for a seat's male: the strip's exposure, each catching every joint a little apart.
+    #[allow(clippy::too_many_arguments)] // the frame, side and gait, and the strip's exposure
+    fn legs(
+        &mut self,
+        f: &Frame,
+        s: f32,
+        gait: f32,
+        moving: f32,
+        alpha: f32,
+        seed: f32,
+        take: Option<f32>,
+    ) {
         let w = f.len();
         // splayed from the body's side, the front pair reaching forward, the back pair back
         const ANGLES: [f32; 4] = [0.55, 0.18, -0.2, -0.6];
         for (i, &ang) in ANGLES.iter().enumerate() {
-            let own = (hash(seed * 2.3 + i as f32 + s) - 0.5) * 0.22;
+            let strip = take.map_or(0.0, |k| (hash(k * 0.37 + i as f32 * 1.7 + s) - 0.5) * 0.16);
+            let own = (hash(seed * 2.3 + i as f32 + s) - 0.5) * 0.22 + strip;
             let phase = gait + i as f32 * 0.25 + if s > 0.0 { 0.5 } else { 0.0 };
             let swing = (TAU * phase).sin() * 0.14 * moving;
             let a = ang + swing + own;
@@ -155,14 +167,16 @@ impl Picture {
     }
 
     /// The carapace: broad in front, narrowing behind, its H-shaped groove, its mottle and the sun on it.
-    fn carapace(&mut self, f: &Frame, seed: f32, a: f32, colour: [f32; 3], mottle: [f32; 3]) {
+    /// `rim`: where this strip caught the rim, off the back by a hair for a seat's male (else the back's own).
+    fn carapace(&mut self, f: &Frame, rim: &Frame, seed: f32, a: f32, paint: [[f32; 3]; 2]) {
+        let [colour, mottle] = paint;
         let w = f.len();
         let dark = mix(colour, MUD_DARK, 0.7);
         // the rim, a shade darker, so the back stands off the mud
         for (y, half, r) in [(0.1, 0.27, 0.25), (-0.06, 0.22, 0.25), (-0.21, 0.12, 0.19)] {
             self.line(
-                f.at([-half, y]),
-                f.at([half, y]),
+                rim.at([-half, y]),
+                rim.at([half, y]),
                 r * w + 0.025 * w,
                 0.03 * w,
                 rgba(dark, a),
@@ -283,10 +297,11 @@ impl Picture {
                 fe.moving,
                 0.18 * a,
                 seed,
+                None,
             );
-            self.legs(&f, s, fe.gait, fe.moving, a, seed);
+            self.legs(&f, s, fe.gait, fe.moving, a, seed, None);
         }
-        self.carapace(&f, seed, a, [0.4, 0.31, 0.22], MOTTLE);
+        self.carapace(&f, &f, seed, a, [[0.4, 0.31, 0.22], MOTTLE]);
         // both claws small, both feeding as she goes, a little apart
         let feed = (time * 2.1 + hash(seed)).fract();
         self.small_claw(&f, -1.0, feed, a, [0.66, 0.56, 0.44]);
@@ -316,6 +331,18 @@ impl Picture {
         ];
         let f = Frame::new(at, m.face + (ph * 0.7).sin() * sway * 0.8, w);
         let claw = paint.map_or(claw, ClawPaint::seat);
+        // a seat's male is printed through the separation outline and all: each strip's exposure (a new one
+        // every second drawing, as his flecks are) catches his legs and his rim a hair apart, so no clean
+        // line is left round him even at the winner's full size
+        let take = paint.map(|_| (time * 12.0).floor());
+        let jit = take.map_or([0.0; 2], |k| {
+            [
+                (hash(k * 0.53 + m.seed) - 0.5) * 0.06 * w,
+                (hash(k * 0.91 + m.seed * 1.3) - 0.5) * 0.06 * w,
+            ]
+        });
+        let lf = f.shifted(jit);
+        let rim = f.shifted([-jit[1], jit[0]]);
         let shuffle = (time * 0.45 + hash(m.seed)).fract();
         let h = m.height();
         let s = if m.right { 1.0 } else { -1.0 };
@@ -340,8 +367,9 @@ impl Picture {
                 0.3,
                 0.16 * a,
                 m.seed,
+                None,
             );
-            self.legs(&f, side, shuffle, 0.3, a, m.seed);
+            self.legs(&lf, side, shuffle, 0.3, a, m.seed, take);
         }
         // the small claw feeds while the big one is down
         let feed = (time * 2.4 + hash(m.seed)).fract();
@@ -351,7 +379,7 @@ impl Picture {
             Some(c) => (mix(c, [0.0; 3], 0.12), mix(c, [1.0; 3], 0.4)),
             None => (CARAPACE, MOTTLE),
         };
-        self.carapace(&f, m.seed, a, body, mottle);
+        self.carapace(&f, &rim, m.seed, a, [body, mottle]);
         if let Some(c) = paint {
             self.plates(&f, m.seed, a, c, time);
         }
@@ -380,6 +408,16 @@ impl Picture {
                 mix(c, [1.0, 0.98, 0.9], 0.45)
             };
             self.disc(f.at([kx, ky]), r, r * 0.8, rgba(tone, a * 0.42));
+        }
+        // and round the rim, the dark edge itself broken into this strip's flecks
+        for k in 0..16 {
+            let h = |x: f32| hash(seed * 0.7 + k as f32 * 2.3 + take * 0.29 + x);
+            let ang = (k as f32 + h(0.3)) / 16.0 * TAU;
+            let rx = 0.47 + 0.06 * (h(0.8) - 0.5);
+            let p = [ang.cos() * rx, ang.sin() * 0.34 - 0.03];
+            let r = (0.025 + 0.035 * h(1.9)) * w;
+            let tone = mix(c, [0.06, 0.05, 0.04], 0.45 + 0.35 * h(2.4));
+            self.disc(f.at(p), r, r * 0.8, rgba(tone, a * 0.5));
         }
     }
 

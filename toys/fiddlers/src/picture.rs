@@ -53,6 +53,13 @@ pub struct Picture {
     pub over: Vec<Shape>,
     pub add: Vec<Shape>,
     pub scene: usize,
+    /// Where the crabs begin in `over` (the mud's marks come before).
+    pub ground: usize,
+    /// Shapes the printer takes from the latest drawing alone into all three strips, so they print solidly
+    /// in their own colour: the hush's rings, drawn over the mud and under the crabs (the flat's, framed).
+    pub steady: Vec<Shape>,
+    /// Light added over all, from the latest drawing too: the closed ring's edge, as the separation fringes it.
+    pub glow: Vec<Shape>,
     /// The water's level over the mud (0 out .. 1 covered), and the scene's clock.
     pub tide: f32,
     pub time: f32,
@@ -126,12 +133,15 @@ impl Picture {
     pub fn take(&mut self, beach: &Beach, tally: &Tally, ppp: f32, tide: f32, view: View) {
         self.over.clear();
         self.add.clear();
+        self.steady.clear();
+        self.glow.clear();
         self.tide = tide;
         self.time = beach.t;
         self.unit = beach.u;
         self.seed = 0.37;
         self.view = view;
         self.ground(beach, ppp, tide);
+        self.ground = self.over.len();
         self.crabs(beach, ppp);
         // then the visits pressed in at each edge, which stay where they are on the screen
         self.scene = self.over.len();
@@ -175,6 +185,12 @@ impl Picture {
             let fresh = (1.0 - age / 5.0).clamp(0.0, 1.0);
             let (colour, r, a) = match now {
                 Some(s) if fresh > 0.0 => (seat_colour(s as usize), 0.06 * u, 0.8 * fresh * dry),
+                // a female hurrying off from a crab waved out of step digs her feet in
+                _ if pr.scuff => (
+                    [0.08, 0.065, 0.05],
+                    0.075 * u,
+                    0.7 * (1.0 - age / 8.0).clamp(0.0, 1.0) * dry,
+                ),
                 _ => (MUD_DARK, 0.035 * u, a),
             };
             self.line(
@@ -238,16 +254,19 @@ impl Picture {
                 let at = px(m.at(beach.u));
                 let paint = m.seat.map(seat_colour);
                 if let Some(c) = paint.filter(|_| m.poke > 0.0) {
-                    // his player's touch: a ring of his colour spreading on the wet mud
+                    // his player's touch: a ring of his colour spreading on the wet mud, printed from the
+                    // latest drawing into every strip, so the touch is answered in its colour at once
                     let k = 1.0 - m.poke;
                     let w = u * m.scale;
+                    let n = self.over.len();
                     self.ring(
                         at,
                         (0.8 + 0.8 * k) * w,
-                        0.08 * w,
+                        (0.06 + 0.08 * m.poke) * w,
                         0.05 * w,
-                        rgba(c, 0.7 * m.poke),
+                        rgba(c, 0.8 * m.poke),
                     );
+                    self.steady.extend(self.over.drain(n..));
                 }
                 if let Some(c) = paint {
                     self.hush(beach, m, at, u * m.scale, c);
@@ -267,19 +286,40 @@ impl Picture {
             return;
         }
         let k = (beach.hush() / crate::beach::QUIET).clamp(0.0, 1.0);
+        // the ring is printed from one drawing into all three strips, so it is only ever its seat's colour;
+        // closed, its three records sit a hair apart, as each strip sits in the printer's gate, so only its
+        // edge fringes, and only in its own colour's parts
+        let n = self.over.len();
         if k < 1.0 {
             let r = (3.0 - 1.9 * k) * w;
-            self.ring(at, r, 0.05 * w, 0.06 * w, rgba(c, 0.5 * k * k));
-        } else {
-            let pulse = 0.5 + 0.5 * (beach.hush() * 9.0).sin();
-            self.ring(at, 1.1 * w, 0.13 * w, 0.05 * w, rgba(c, 0.75 + 0.2 * pulse));
-            self.ring(
-                at,
-                1.32 * w,
-                0.04 * w,
-                0.06 * w,
-                rgba([1.0; 3], 0.35 * pulse),
-            );
+            self.ring(at, r, 0.06 * w, 0.06 * w, rgba(c, 0.65 * k));
+            self.steady.extend(self.over.drain(n..));
+            return;
+        }
+        let pulse = 0.5 + 0.5 * (beach.hush() * 9.0).sin();
+        self.ring(
+            at,
+            1.1 * w,
+            0.13 * w,
+            0.05 * w,
+            rgba(c, 0.72 + 0.25 * pulse),
+        );
+        let glow = (0.17 + 0.05 * pulse) * w;
+        self.ring(at, 1.1 * w, glow, 0.06 * w, rgba(c, 0.25));
+        self.steady.extend(self.over.drain(n..));
+        let apart = (0.035 + 0.02 * pulse) * w;
+        for (ch, ang) in [0.3f32, 2.4, 4.5].iter().enumerate() {
+            let mut one = [0.0; 3];
+            one[ch] = c[ch] * 0.32;
+            self.glow.push(Shape {
+                a: [at[0] + ang.cos() * apart, at[1] + ang.sin() * apart],
+                b: [at[0] + ang.cos() * apart, at[1] + ang.sin() * apart],
+                r: 1.1 * w,
+                ring: 0.13 * w,
+                soft: 0.03 * w,
+                _pad: 0.0,
+                color: pm(rgba(one, 1.0)),
+            });
         }
     }
 }

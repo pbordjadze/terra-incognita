@@ -12,7 +12,9 @@ enum Way {
     Idle,
     /// Eight taps a second.
     Mash,
-    /// A tap every 3.1 s.
+    /// A tap every 3.1 s: the playtest's holder, were its put-downs taps. In the toy they aren't (a claw
+    /// waves on a tap's lift, and a finger held 3 s, or the swiper's stroke, is no tap: `lib.rs`), so this
+    /// is the most a holder could do.
     Holder,
     /// A tap at random, 0.4 to 0.8 s apart.
     Tapper,
