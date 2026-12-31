@@ -73,8 +73,9 @@ pub fn horizon(pt: &mut Painter, left: f32, width: f32, y: f32, d: u32, ppp: f32
     let mut x = left - 4.0 * ppp;
     let end = left + width + 4.0 * ppp;
     let mut k = 0u32;
-    while x < end {
-        let run = width * (0.22 + 0.2 * hash(k as f32, 41.0));
+    // (at most a dozen pulls, each at least 12 points long, so a narrow or empty view still ends the line)
+    while x < end && k < 12 {
+        let run = (width * (0.22 + 0.2 * hash(k as f32, 41.0))).max(12.0 * ppp.max(1.0));
         let to = (x + run).min(end);
         let dy = (hash(k as f32, 43.0) - 0.5) * 0.8 * ppp;
         let pts: Vec<[f32; 2]> = (0..=10)
@@ -94,7 +95,7 @@ pub fn horizon(pt: &mut Painter, left: f32, width: f32, y: f32, d: u32, ppp: f32
             break;
         }
         // the next pull set down a little back over this one's lift
-        x = to - (2.0 + 4.0 * hash(k as f32, 47.0)) * ppp;
+        x = (to - (2.0 + 4.0 * hash(k as f32, 47.0)) * ppp).max(x + 0.5 * run);
         k += 1;
     }
 }
