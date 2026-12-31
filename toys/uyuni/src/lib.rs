@@ -478,17 +478,7 @@ impl Toy for Uyuni {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look("Texture and Reflection in Computer Generated Images", "James Blinn and Martin Newell, University of Utah, 1976", "Wrap a picture of the world round the scene and look it up along each reflected ray: a shiny surface mirrors it.")
-                .see("Read the paper at Utah", "https://graphics.cs.utah.edu/teapot/Texture%20and%20Reflection%20in%20Computer%20Generated%20Images.pdf"),
-            Exhibit::sound("MUSIC", "Max Mathews, Bell Labs, 1957–69", "Music written as numbers, computed sample by sample from tables of stored waves.")
-                .see("See it at the Computer History Museum", "https://www.computerhistory.org/revolution/computer-graphics-music-and-art/15/222"),
-            Exhibit::real("Salt polygons", "Salt flats, Lasser and others, 2023", "Salty water sinks in sheets through the ground below. The crust piles up where the sheets meet.")
-                .see("Read the study at arXiv", "https://arxiv.org/abs/1902.03600"),
-            Exhibit::place("Salar de Uyuni", "Bolivia, 3,656 m; a mirror after rain, December to April", "Go after rain. A few centimetres of water make the largest salt flat on Earth a mirror of the sky.")
-                .see("See it from space at NASA", "https://science.nasa.gov/earth/earth-observatory/a-salt-bath-in-bolivia-149502/"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -511,3 +501,18 @@ impl Toy for Uyuni {
 }
 
 toy_kit::ios_shell!(Uyuni);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look("Texture and Reflection in Computer Generated Images", "James Blinn and Martin Newell, University of Utah, 1976", "Wrap a picture of the world round the scene and look it up along each reflected ray: a shiny surface mirrors it.").at(-111.85, 40.76)
+            .see("Read the paper at Utah", "https://graphics.cs.utah.edu/teapot/Texture%20and%20Reflection%20in%20Computer%20Generated%20Images.pdf"),
+        Exhibit::sound("MUSIC", "Max Mathews, Bell Labs, 1957–69", "Music written as numbers, computed sample by sample from tables of stored waves.").at(-74.40, 40.68)
+            .see("See it at the Computer History Museum", "https://www.computerhistory.org/revolution/computer-graphics-music-and-art/15/222"),
+        Exhibit::real("Salt polygons", "Salt flats, Lasser and others, 2023", "Salty water sinks in sheets through the ground below. The crust piles up where the sheets meet.").at(9.94, 51.54)
+            .see("Read the study at arXiv", "https://arxiv.org/abs/1902.03600"),
+        Exhibit::place("Salar de Uyuni", "Bolivia, 3,656 m; a mirror after rain, December to April", "Go after rain. A few centimetres of water make the largest salt flat on Earth a mirror of the sky.")
+            .see("See it from space at NASA", "https://science.nasa.gov/earth/earth-observatory/a-salt-bath-in-bolivia-149502/"),
+    ]
+}

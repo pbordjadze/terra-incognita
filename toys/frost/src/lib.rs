@@ -11,7 +11,7 @@ mod edge;
 mod glass;
 mod keys;
 mod layout;
-mod museum;
+pub mod museum;
 mod pipes;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod probe_tests;
