@@ -57,8 +57,13 @@ pub struct Drawn {
     pub n: usize,
     pub seed: f32,
     pub age: f32,
+    /// held up in the light (above 0), or `WHOLE`
     pub glint: f32,
 }
+
+/// A stone's glint that has the exposure take it whole at once wherever it lies (the friend's stone as it
+/// comes down on its bed: solid from the moment it is there).
+pub const WHOLE: f32 = -1.0;
 
 struct Pipes {
     mask: wgpu::RenderPipeline,

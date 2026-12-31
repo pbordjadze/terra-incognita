@@ -372,6 +372,7 @@ impl Cairn {
         for &i in &self.order {
             let (b, m) = (&self.heap.world.bodies[i], &self.heap.metas[i]);
             let mut b = *b;
+            let mut glint = 0.0;
             if let Some((k, p)) = arriving.zip(self.passage.as_ref()) {
                 if k == i {
                     // (the friend's stone, being set down on its bed: not there until it is)
@@ -380,10 +381,15 @@ impl Cairn {
                     };
                     b.p[1] += up;
                     b.a += turn;
+                    // (and taken whole by the negative the moment it is there, solid, not faded in over the
+                    // exposure: only where it was a moment before keeps a streak of its fall)
+                    if p.landed().is_none_or(|s| s < 0.5) {
+                        glint = gfx::WHOLE as f64;
+                    }
                 }
             }
             self.drawn
-                .push(drawn(&b, m.seed, (today - m.day as f64) / 365.25, 0.0));
+                .push(drawn(&b, m.seed, (today - m.day as f64) / 365.25, glint));
         }
         if let Some(h) = &self.hand {
             // (held up in the full light, out of the cairn's shade)

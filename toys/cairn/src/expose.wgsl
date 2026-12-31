@@ -42,6 +42,32 @@ fn puffed(w: vec2<f32>, behind: f32) -> vec3<f32> {
   return vec3<f32>(clamp(lobe * (0.45 + 0.55 * grain) * fade * snow * 1.8 * open, 0.0, 1.0), lit, shaded);
 }
 
+// how much of a stone's sifting spindrift is at a point in the air (0..1): looking upwind along the streak's
+// line, the nearest stone met whose top is open to the wind (air over it), the streak thinning with the
+// distance it has blown; the gusts carry it on in wisps
+fn sifted(p: vec2<i32>, w: vec2<f32>, drift: f32) -> f32 {
+  let size = vec2<i32>(u.res);
+  let m = u.view.z * (u.res.x / u.full.x);
+  var src = -1.0;
+  // (sixteen steps upwind of 1.5 cm each, the streak falling a third as fast as it runs)
+  for (var k = 1; k <= 16; k++) {
+    let back = f32(k) * 0.015;
+    let q = vec2<i32>(vec2<f32>(p) + vec2<f32>(-back, -0.33 * back) * m);
+    let lid = vec2<i32>(vec2<f32>(q) + vec2<f32>(0.0, -0.02) * m);
+    if (q.x < 0 || lid.y < 0 || q.y >= size.y) { break; }
+    let stone = textureLoad(scene, q, 0).g < 0.5;
+    if (stone) {
+      if (textureLoad(scene, lid, 0).g > 0.5) { src = back; }
+      break;
+    }
+  }
+  if (src < 0.0) { return 0.0; }
+  let run = drift * 60.0;
+  let wisp = smoothstep(0.3, 0.62, fbm(vec2<f32>((w.x - run * 0.25) * 9.0, w.y * 55.0)));
+  let thin = 1.0 - src / 0.25;
+  return 0.85 * wisp * thin;
+}
+
 @fragment fn fs_expose(i: VO) -> @location(0) vec4<f32> {
   let p = vec2<i32>(i.pos.xy);
   var e = textureLoad(scene, p, 0).r;
@@ -83,6 +109,17 @@ fn puffed(w: vec2<f32>, behind: f32) -> vec3<f32> {
       e = mix(e, 1.3, plume * spin * 0.8);
     }
   }
+  // and sifting off the stones' tops: where a stone's top stands in the wind, the snow on it is
+  // lifted off its lee edge in a thin streak, the exposure smearing it into a soft line leaning down to
+  // leeward, coming and going with the gusts (over the air beyond it only: never a veil over a stone's face)
+  let inside = abs(w.x) < 0.98 && w.y < core_top(w.x) - 0.03 && w.y > ground(w.x) - 0.05;
+  let sky = textureLoad(scene, p, 0).b < 1e-4;
+  if (spin > 0.01 && behind > 0.5 && sky && !inside) {
+    // (against the sky only, its crystals in their own shade a little greyer than the bright sky behind
+    // them, as the knocked-off puff is: white on the white sky would not show. Not over the snow, where a
+    // grey streak reads as a smear on the print)
+    e = mix(e, 0.7 * e, sifted(p, w, drift) * smoothstep(0.0, 0.3, spin));
+  }
   let pf = puffed(w, behind);
   e = mix(e, max(e * pf.z, pf.y), pf.x);
   // snow falling: over the seconds the lens was open the flakes leave no mark of their own, only the air
@@ -96,7 +133,8 @@ fn puffed(w: vec2<f32>, behind: f32) -> vec3<f32> {
   e *= mix(u.print.y, max(u.print.y, 1.0), far);
   // (and how near it is, in green, gathered the same way: the print's lens focuses by it)
   let old = textureLoad(before, p, 0).rg;
-  let k = u.t.w;
+  // (a stone drawn to be taken whole is there solid at once, not faded in: light.wgsl's green below 0)
+  let k = select(u.t.w, 1.0, behind < -0.5);
   let v = mix(old, vec2<f32>(e, textureLoad(scene, p, 0).b), k);
   return vec4<f32>(v, 0.0, 1.0);
 }

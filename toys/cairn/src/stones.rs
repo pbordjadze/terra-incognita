@@ -82,12 +82,28 @@ pub fn stone(seed: u16) -> (Shape, f64) {
 }
 
 /// The first seed from `seed` on whose stone is one a walker carries up in a hand (a fist to a small
-/// head): the stone waiting at the cairn's foot. (The hill's own walkers' and a link's stones are any.)
+/// head), and a block, not a slab: lying flat in the snow far below the eye, a slab shows only a low dark
+/// sliver of its edge over the snow pressed round it, which reads as a hole, not a stone. The stone waiting
+/// at the cairn's foot. (The hill's own walkers' and a link's stones are any.)
 pub fn handy(seed: u16) -> u16 {
     (0..=u16::MAX)
         .map(|k| seed.wrapping_add(k))
-        .find(|&s| (0.08..0.13).contains(&stone(s).0.r))
+        .find(|&s| (0.08..0.13).contains(&stone(s).0.r) && lying_tall(s) > 0.7)
         .unwrap_or(seed)
+}
+
+/// How tall a stone stands for its width, laid on its broadest face (`hand::flat_down`).
+fn lying_tall(seed: u16) -> f64 {
+    let (shape, _) = stone(seed);
+    let a = crate::hand::flat_down(seed);
+    let (c, s) = (a.cos(), a.sin());
+    let (mut x, mut y) = ([f64::MAX, f64::MIN], [f64::MAX, f64::MIN]);
+    for v in &shape.v[..shape.n] {
+        let (px, py) = (c * v[0] - s * v[1], s * v[0] + c * v[1]);
+        x = [x[0].min(px), x[1].max(px)];
+        y = [y[0].min(py), y[1].max(py)];
+    }
+    (y[1] - y[0]) / (x[1] - x[0]).max(1e-6)
 }
 
 /// A frost-split stone `w` by `h` half-sizes, its faces' angles jittered by `jag`, and its depth.
@@ -517,6 +533,15 @@ mod tests {
             let (shape, depth) = stone(s);
             assert!(shape.n >= 3 && shape.area > 0.002 && depth > 0.04, "{s}");
             assert!(shape.r < 0.3, "{s} {}", shape.r);
+        }
+    }
+
+    #[test]
+    fn the_waiting_stone_is_a_block_in_the_hand() {
+        for s in (0..=u16::MAX).step_by(97) {
+            let h = handy(s);
+            let r = stone(h).0.r;
+            assert!((0.08..0.13).contains(&r) && lying_tall(h) > 0.7, "{s}: {h}");
         }
     }
 

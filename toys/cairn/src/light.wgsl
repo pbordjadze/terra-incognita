@@ -53,9 +53,11 @@ fn held(w: vec2<f32>) -> f32 {
   return smoothstep(u.hand.z, u.hand.z * 0.55, d);
 }
 
-// the clouds' shadows crossing the summit, carried on the wind
+// the clouds' shadows crossing the summit, carried on the wind: a cloud's edge comes over the sun and the
+// light on the summit goes down, slowly over a few seconds, its soft edge crossing the picture with the
+// wind, and comes back as it passes (only the sun's share: the sky's light under it stays)
 fn cloud(w: vec2<f32>) -> f32 {
-  return 0.7 + 0.3 * smoothstep(0.3, 0.62, fbm(vec2<f32>(w.x * 0.22 - u.more.y * 0.8, w.y * 0.1 + 3.0)));
+  return 0.62 + 0.38 * smoothstep(0.32, 0.6, fbm(vec2<f32>(w.x * 0.14 - u.more.y * 2.2, w.y * 0.06 + 3.0)));
 }
 
 // whether the cairn's shadow lies on a ground point (X across, Z away, m): the ray from it toward the sun
@@ -415,12 +417,16 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
     // (deeper on its windward side, where the wind has banked the snow against it)
     let sunk = 0.006 + 0.014 * fbm(vec2<f32>(i.w.x * 40.0, seed * 7.0)) + 0.025 * smoothstep(0.0, r, s.a.x - i.w.x);
     let bare = step(0.5, abs(mask_at(i.pos.xy, vec2<f32>(0.0, -sunk)) - own));
-    // (the snow over its foot in the same shade as the snow pressed round it, not a pale lip)
-    e = mix(e, 0.62 + 0.05 * noise(i.w * 60.0), bare * smoothstep(0.0, 0.01, u.weather.x));
+    // (the snow over its foot in the same shade as the snow pressed round it just under it (on_snow's
+    // foot), not a pale lip over a dark line, which reads as the rim of a hole)
+    let pressed = 0.9 * cloud(i.w) * 0.6;
+    e = mix(e, pressed + 0.04 * noise(i.w * 60.0), bare * smoothstep(0.0, 0.01, u.weather.x));
   }
   let a = clamp(-d / (1.3 * px) + 0.5, 0.0, 1.0);
-  // (green: what of the scene is the ground and sky behind, for the exposure's spindrift)
-  return vec4<f32>(e * a, 0.0, near * a, a);
+  // (green: what of the scene is the ground and sky behind, for the exposure's spindrift; below 0, a stone
+  // the exposure takes whole at once: gfx.rs's WHOLE)
+  let whole = select(0.0, -2.0, s.b.w < -0.5);
+  return vec4<f32>(e * a, whole * a, near * a, a);
 }
 
 // the stone's own turn, as a matrix from its frame to the world's
