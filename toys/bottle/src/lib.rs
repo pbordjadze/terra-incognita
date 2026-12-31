@@ -13,6 +13,7 @@
 
 mod closeup;
 mod curve;
+mod dip;
 pub mod drift;
 pub mod fleet;
 mod glass;

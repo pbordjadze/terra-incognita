@@ -81,7 +81,7 @@ https://en.wikipedia.org/wiki/Winsor_McCay):
   intertitles white on black cards with ragged edges; the print grainy, with thin pale scratches that run down
   part of the frame for a few frames each and wander (all through 6:10 to 8:20).
 
-How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, `ink.rs`, `pen.rs`,
+How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, `ink.rs`, `pen.rs`, `dip.rs`,
 `closeup.rs`), the same steps in order:
 
 - **The held background**, painted once on its own sheet: the sky's grey wash and crayon streaks, the sea's
@@ -94,9 +94,14 @@ How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, 
 - **The cels**: black and white ink on a clear sheet for the bottles (dark glass, a white glint), their tracks
   and the splashes, and the bottle waiting off Hatteras; a second sheet for the note's ink.
 - **The note** is a sheet of paper unrolled over the sea, its edge torn, the two creases of the roll across
-  it, its fibres and a foxed spot, its shadow on the water; its marks inked as a dip pen lays them, swelling
-  where the finger slowed and thinning where it ran, tapering at each end, feathering a little; the bottle at
-  its foot drawn in outline and hatched, the rolled note seen through the glass.
+  it, its fibres and a foxed spot, its shadow on the water; its marks inked as a pointed dip pen lays them
+  (`src/dip.rs`), worked out from the marks' points alone: the nib spreading when the hand pulls it toward
+  itself or goes slowly and closing to a hairline pushed away or run fast, a small blot where it lands, a
+  flick or a blunt pooled end where it lifts; a load of ink the line drinks, so a long stroke greys, goes
+  scratchy and splits into the tines' two rails before the penman dips again; the ink pooled darker where the
+  hand slowed or turned, soaking a little into the paper's fibres where it was wet; the bottle at its foot
+  drawn in outline and hatched, the rolled note seen through the glass. The friend's bottle in the close view
+  carries the same marks, by the same pen, wrapped round its rolled note.
 - **The find** is staged in the world, with no panel: an iris opens on the sea itself, close and filling the
   frame (its own held sky, and the same net of pen lines as the chart's sea seen from just above the water),
   and on the cel the friend's bottle drawn by hand: the dark glass in a wash, modelled with hatching that runs
@@ -119,7 +124,8 @@ Invented, not from those pages: shooting on twos (the sources give 16 frames a s
 drawing held), the net's exact spacing and slant, the swells' shape, the sky drawn as a cloud plane in
 perspective, the close view's length (five and a half seconds), the iris (a silent-film device; the frames of the
 Lusitania studied here show none), the camera's truck in on the chart, the lettering's hand, the hatching of the
-glass, the pen's swell, taper and boil, the strength of the grain,
+glass, the pen's swell, taper and boil (how hard a right hand pulls and pushes, how much a load holds, when
+the penman dips again), the strength of the grain,
 weave and scratches, and the note as a sheet the reader draws on.
 
 ## The sound: the photoplayer

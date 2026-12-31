@@ -210,8 +210,14 @@ impl Bottle {
         let drawing = self.drawn.unwrap_or(0).rem_euclid(stage::CYCLE) as f32;
         if let Some(age) = self.close_age() {
             let rise = ((age - 0.3) / 1.6).clamp(0.0, 1.0) as f32;
+            let marks = self
+                .fleet
+                .bottles
+                .iter()
+                .find(|b| b.kind == crate::fleet::Kind::Friend)
+                .map_or(&[][..], |b| &b.note.strokes[..]);
             let pt = &mut self.stage.painter;
-            closeup::draw(pt, &self.frame, drawing, rise, self.view.ppp as f32);
+            closeup::draw(pt, &self.frame, drawing, rise, self.view.ppp as f32, marks);
             self.stage.ink(&ctx.gpu, enc, false);
             self.stage.ink(&ctx.gpu, enc, true);
             return;
@@ -255,7 +261,7 @@ impl Bottle {
                 let fade = ((open - 0.6) / 0.4).clamp(0.0, 1.0);
                 let legs = o.note.legs.len() + 1;
                 let d = self.drawn.unwrap_or(0).rem_euclid(4) as u32;
-                pen::note(pt, &self.card, &o.note.strokes, legs, o.inked, fade, ppp, d);
+                pen::note(pt, &self.card, &o.note.strokes, legs, o.inked, fade, d);
                 pen::cork(pt, &self.card, fade, self.t, d);
             }
         }

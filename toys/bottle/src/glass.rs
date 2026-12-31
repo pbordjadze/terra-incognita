@@ -5,23 +5,26 @@
 //! again each drawing, a little off where the last put it.
 
 use crate::curve::{self, Nib};
+use crate::note::Stroke;
 use crate::pen::PROFILE;
 use toy_kit::paint::Painter;
 
 /// The bottle on the page: where its middle is, how long it is (base to lip), its turn, the drawing's number,
 /// and how strong (0..1).
-pub struct Glass {
+pub struct Glass<'a> {
     pub p: [f32; 2],
     pub len: f32,
     pub angle: f32,
     pub drawing: u32,
     pub alpha: f32,
     pub ppp: f32,
+    /// the marks on the rolled note inside (the paper's points), glimpsed through the glass
+    pub marks: &'a [Stroke],
 }
 
 const INK: f32 = 0.08;
 
-impl Glass {
+impl Glass<'_> {
     /// A point `along` its length from the middle and `side` across it (of the length); +side is in shade.
     fn at(&self, along: f32, side: f32) -> [f32; 2] {
         let (s, c) = self.angle.sin_cos();
@@ -38,6 +41,49 @@ impl Glass {
             soft: 0.7,
             boil: 0.5 * self.ppp,
         }
+    }
+}
+
+/// The note's marks on the roll: the paper's width along it, its height round the near half of it, the ink
+/// laid by the dip pen (`dip.rs`) from the same points as on the note, grey through the paper's back.
+fn marks(pt: &mut Painter, g: &Glass, along: (f32, f32), round: f32) {
+    let o = g.at(along.0, -round);
+    let ax = g.at(along.1, -round);
+    let ay = g.at(along.0, round);
+    let unit = 1.0 / 255.0;
+    let sheet = crate::dip::Sheet {
+        origin: o,
+        x: [(ax[0] - o[0]) * unit, (ax[1] - o[1]) * unit],
+        y: [(ay[0] - o[0]) * unit, (ay[1] - o[1]) * unit],
+        dark: 0.14,
+        paper: 0.84,
+        alpha: g.alpha,
+        drawing: g.drawing,
+    };
+    let mut pen = crate::dip::Pen::new();
+    for (i, s) in g.marks.iter().enumerate() {
+        pen.stroke(pt, &sheet, &s.points, s.leg, 0.0, f32::MAX, i as u32);
+    }
+}
+
+/// A few strokes of writing glimpsed on the roll, when the note's own marks are not known.
+fn scribble(pt: &mut Painter, g: &Glass, work: &mut Vec<[f32; 2]>) {
+    for k in 0..5 {
+        let a = -0.33 + 0.075 * k as f32;
+        let w = 0.02 * (1.0 + curve::wobble(k, 9, 0) * 0.5);
+        stroke(
+            pt,
+            g,
+            &[
+                [a, -0.03],
+                [a + w, -0.01],
+                [a + 0.01, 0.015],
+                [a + w * 1.5, 0.03],
+            ],
+            g.nib(0.0022, 0.35, 0.7),
+            40 + k,
+            work,
+        );
     }
 }
 
@@ -103,23 +149,11 @@ fn note(pt: &mut Painter, g: &Glass, work: &mut Vec<[f32; 2]>) {
         0.8,
         g.grey(0.84, 1.0),
     );
-    // what is written on it, glimpsed
-    for k in 0..5 {
-        let a = -0.33 + 0.075 * k as f32;
-        let w = 0.02 * (1.0 + curve::wobble(k, 9, 0) * 0.5);
-        stroke(
-            pt,
-            g,
-            &[
-                [a, -0.03],
-                [a + w, -0.01],
-                [a + 0.01, 0.015],
-                [a + w * 1.5, 0.03],
-            ],
-            g.nib(0.0022, 0.35, 0.7),
-            40 + k,
-            work,
-        );
+    // what is written on it, glimpsed: the note's own marks by the same pen, wrapped round the roll
+    if g.marks.is_empty() {
+        scribble(pt, g, work);
+    } else {
+        marks(pt, g, (a0 + 0.03, a1 - 0.02), r * 0.85);
     }
     // the roll's two sides and its curled end
     for (side, id) in [(-r, 1u32), (r, 2)] {

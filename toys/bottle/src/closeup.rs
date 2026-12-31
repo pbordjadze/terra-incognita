@@ -7,6 +7,7 @@
 
 use crate::curve::{self, Nib};
 use crate::glass::{self, Glass};
+use crate::note::Stroke;
 use crate::stage::CYCLE;
 use toy_kit::paint::Painter;
 
@@ -188,7 +189,7 @@ fn row(pt: &mut Painter, f: &Frame, r: usize, d: f32, ppp: f32, work: &mut Vec<[
 const WHITE: [f32; 4] = [0.97, 0.97, 0.97, 1.0];
 
 /// The close view's cel for drawing `d` (0..CYCLE), the bottle `rise` (0..1, how far it has come up into view).
-pub fn draw(pt: &mut Painter, f: &Frame, d: f32, rise: f32, ppp: f32) {
+pub fn draw(pt: &mut Painter, f: &Frame, d: f32, rise: f32, ppp: f32, marks: &[Stroke]) {
     let mut work = Vec::with_capacity(64);
     for r in 0..=RIDE {
         row(pt, f, r, d, ppp, &mut work);
@@ -206,6 +207,7 @@ pub fn draw(pt: &mut Painter, f: &Frame, d: f32, rise: f32, ppp: f32) {
             drawing: d as u32,
             alpha: 1.0,
             ppp,
+            marks,
         },
     );
     // the water closing over the bottle's lower side: the sea's white, then its crest line again in front
