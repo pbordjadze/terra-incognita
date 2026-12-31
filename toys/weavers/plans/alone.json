@@ -1,0 +1,93 @@
+{
+ "_": "Playing alone through a whole day and night: your weaver (vermilion) brings straw to the thin places and each lands bold in its ink; the genet climbs, the colony mobs it and your pecks drive it back down the trunk; at dusk the colony goes in, the chambers frost over and thaw warm one by one, and after a night with every bird warm a new chamber is drawn at dawn and a pair flies in.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 40,
+ "fps": 24,
+ "audio": true,
+ "events": [
+  {
+   "t": 1.5,
+   "tap": "nest"
+  },
+  {
+   "t": 3.0,
+   "tap": "middle"
+  },
+  {
+   "t": 4.5,
+   "tap": "nest"
+  },
+  {
+   "t": 6.5,
+   "tap": "nest"
+  },
+  {
+   "t": 9.2,
+   "tap": "genet"
+  },
+  {
+   "t": 10.0,
+   "tap": "genet"
+  },
+  {
+   "t": 10.8,
+   "tap": "genet"
+  },
+  {
+   "t": 11.6,
+   "tap": "genet"
+  },
+  {
+   "t": 14.0,
+   "tap": "nest"
+  },
+  {
+   "t": 15.6,
+   "tap": "nest"
+  },
+  {
+   "t": 17.2,
+   "tap": "nest"
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 40.0,
+  "every": 0.083333333,
+  "fingers": true
+ },
+ "shots": [
+  {
+   "t": 2.6,
+   "name": "carried"
+  },
+  {
+   "t": 5.0,
+   "name": "landed"
+  },
+  {
+   "t": 10.4,
+   "name": "mob"
+  },
+  {
+   "t": 13.0,
+   "name": "retreat"
+  },
+  {
+   "t": 24.0,
+   "name": "judging"
+  },
+  {
+   "t": 28.0,
+   "name": "night"
+  },
+  {
+   "t": 36.0,
+   "name": "opened"
+  }
+ ]
+}
