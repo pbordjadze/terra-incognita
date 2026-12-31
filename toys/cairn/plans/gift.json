@@ -1,0 +1,11 @@
+{ "_": "A gift: the waiting stone picked up from the snow at the cairn's foot, carried up under the finger and let go a hand's breadth over a hollow in the cairn's top, where it drops, knocks and settles; the arrow touched to pass the cairn on; thirty days later the friend opens the link and the print comes up on it as it was left, then the month's days run on in a few seconds, clouds racing, its snow and rime with them, a gale and the frosts worked on the stones; the friend lays a stone of their own on the shoulder, too near the edge: it rolls down the flank, knocking, and comes to rest at the cairn's foot in the snow, and the arrow passes the cairn on again.", "size": [1179, 2556], "ppp": 3, "seconds": 32, "fps": 24,
+  "events": [
+    {"t": 2.6, "drag": ["ground", "top"], "for": 1.4},
+    {"t": 9.0, "tap": "arrow"},
+    {"t": 10.5, "days_later": 30, "gift": "last"},
+    {"t": 22.0, "drag": ["ground", "shoulder"], "for": 1.2},
+    {"t": 30.5, "tap": "arrow"}
+  ],
+  "film": {"from": 0.0, "to": 32.0, "every": 0.041666667, "fingers": true},
+  "shots": [{"t": 2.4, "name": "alone"}, {"t": 3.6, "name": "lifted"}, {"t": 4.3, "name": "falling"}, {"t": 7.0, "name": "laid"}, {"t": 9.8, "name": "arrow"}, {"t": 11.5, "name": "opened"}, {"t": 14.5, "name": "days"}, {"t": 20.5, "name": "found"}, {"t": 24.0, "name": "rolling"}, {"t": 27.0, "name": "added"}],
+  "audio": true }

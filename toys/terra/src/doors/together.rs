@@ -1,5 +1,6 @@
-//! The lights of the toys friends play together by link (`toy_kit::together`), each on their own phone: a
-//! group of its own, split from places.rs to keep each file short.
+//! The lights of the toys played with friends by link: those played together (`toy_kit::together`), each on
+//! their own phone, and those left for a friend (`toy_kit::gift`); groups of their own, split from places.rs to
+//! keep each file short.
 
 use super::Door;
 use crate::rooms;
@@ -197,6 +198,34 @@ fn together_second() -> Vec<Door> {
             degree: 8,
             open: rooms::open::<barnraising::Barn>,
             museum: barnraising::words::museum,
+        },
+    ]
+}
+
+/// Toys you leave for a friend: the gift rides in the link.
+pub(super) fn gifts() -> Vec<Door> {
+    vec![
+        Door {
+            id: "bottle",
+            name: "The Bottle",
+            place: "The North Atlantic",
+            line: "A bottle drifting for the real days.",
+            at: [bottle::PLACE.0, bottle::PLACE.1],
+            tint: [0.80, 0.86, 0.92],
+            degree: 3,
+            museum: bottle::museum,
+            open: rooms::open::<bottle::Bottle>,
+        },
+        Door {
+            id: "barrel",
+            name: "The Barrel Post",
+            place: "Floreana, Galápagos",
+            line: "Leave a card; a passing ship takes it.",
+            at: [barrel::PLACE.0, barrel::PLACE.1],
+            tint: [0.88, 0.64, 0.40],
+            degree: 3,
+            museum: barrel::museum,
+            open: rooms::open::<barrel::Barrel>,
         },
     ]
 }

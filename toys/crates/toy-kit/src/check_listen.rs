@@ -61,6 +61,9 @@ pub struct Heard {
     pub tail_db: f64,
     pub tail_dc: f64,
     pub failures: Vec<String>,
+    /// The quiet cost what a stuck subnormal state would (`flushed`): a failure once the seed heard again
+    /// with subnormals flushed from the start costs much less at the same moment (`stuck_or_not`).
+    pub stuck: Option<String>,
     /// The slowest block, played or quiet, took longer to make than it lasts: a failure once a second
     /// hearing of the seed is late too.
     pub late: Vec<String>,
@@ -249,11 +252,20 @@ fn back_to_start<T: Toy>(k: &mut Monkey<T>, ear: &mut Ear) {
 /// stretch (and the whole quiet before it) that costs much more than both the flushed one and the one after
 /// it; a sound whose cost only wanders as it plays (a swarm's, a voice ringing out) doesn't hold that. (The web on a PC can't flush, so a toy stuck
 /// there pays that always.)
-fn flushed<T: Toy>(k: &mut Monkey<T>, ear: &mut Ear) {
+/// With `ftz` (the whole hearing flushed), the same three stretches, all flushed, for `stuck_or_not`.
+fn flushed<T: Toy>(k: &mut Monkey<T>, ear: &mut Ear, ftz: bool) {
+    let mut typical = [0.0; 3];
+    if ftz {
+        for t in &mut typical {
+            idle(k, ear, 120, false);
+            *t = ear.costs()[0];
+        }
+        ear.heard.flushed_us = typical;
+        return;
+    }
     if !flush_to_zero(false) {
         return;
     }
-    let mut typical = [0.0; 3];
     for (i, flush) in [false, true, false].into_iter().enumerate() {
         flush_to_zero(flush);
         idle(k, ear, 120, false);
@@ -269,10 +281,23 @@ fn flushed<T: Toy>(k: &mut Monkey<T>, ear: &mut Ear) {
     // did: one much cheaper again is a sound dying away across all three, such as a wave of bells ending)
     if more(before, with) && more(before, after) && more(h.quiet_us[0], with) && !more(with, after)
     {
-        h.failures.push(format!(
+        h.stuck = Some(format!(
             "its quiet sound costs {before:.1} µs a block, then {with:.1} µs with subnormal numbers flushed and {after:.1} µs after: a recursion fed silence was stuck in them (toy_kit::voice::rest)"
         ));
     }
+}
+
+/// A seed whose quiet looked stuck in subnormals, judged against the same seed heard with them flushed from
+/// the start (`again`): stuck, the first stretch costs much more than it does there; a sound that only grows
+/// quieter or busier by itself as the stretches pass (Huddle's colony calling, Glowworms' drips) costs the
+/// same in both.
+fn stuck_or_not(h: &mut Heard, again: &Heard) -> bool {
+    let (a, b) = (h.flushed_us[0], again.flushed_us[0]);
+    let stuck = a > 1.5 * b && a - b > 5.0;
+    if let Some(s) = h.stuck.take().filter(|_| stuck) {
+        h.failures.push(s);
+    }
+    stuck
 }
 
 /// The quiet tail's level and offset, and what fails.
@@ -351,9 +376,7 @@ fn hear<T: Toy>(gpu: &Gpu, name: &str, seed: u64, o: &Opts) -> anyhow::Result<He
     let _ = ear.costs();
     idle(&mut k, &mut ear, (o.quiet * 60.0) as usize, true);
     ear.heard.quiet_us = ear.costs();
-    if !o.ftz {
-        flushed(&mut k, &mut ear);
-    }
+    flushed(&mut k, &mut ear, o.ftz);
     judge(&mut ear);
     Ok(ear.heard)
 }
@@ -413,9 +436,20 @@ pub fn listen<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<boo
     );
     let mut ok = true;
     for seed in seeds {
-        let (h, again) = settle(hear::<T>(&gpu, name, seed, &o)?, || {
-            hear::<T>(&gpu, name, seed, &o)
-        })?;
+        let mut first = hear::<T>(&gpu, name, seed, &o)?;
+        if first.stuck.is_some() {
+            flush_to_zero(true);
+            let flushed = hear::<T>(&gpu, name, seed, &Opts { ftz: true, ..o });
+            flush_to_zero(false);
+            let flushed = flushed?;
+            let stuck = stuck_or_not(&mut first, &flushed);
+            println!(
+                "  the quiet looked stuck in subnormals: heard again flushed from the start, {:.1} µs at the same moment ({})",
+                flushed.flushed_us[0],
+                if stuck { "stuck" } else { "the sound's own, not stuck" }
+            );
+        }
+        let (h, again) = settle(first, || hear::<T>(&gpu, name, seed, &o))?;
         say(&h, "");
         if let Some(a) = &again {
             println!("  late ({}): heard again", h.late.join("; "));
@@ -542,6 +576,27 @@ mod tests {
         assert!(h.late.iter().all(|l| l.contains("longer than it lasts")));
         assert_eq!(h.failures.len(), 1, "{:?}", h.failures);
         assert!(h.failures[0].contains("NaN"));
+    }
+
+    #[test]
+    fn a_quiet_as_dear_flushed_from_the_start_is_not_stuck() {
+        let looked = |before: f64| Heard {
+            flushed_us: [before, 38.0, 44.0],
+            stuck: Some("stuck".into()),
+            ..Heard::default()
+        };
+        let flushed = |before: f64| Heard {
+            flushed_us: [before, before, before],
+            ..Heard::default()
+        };
+        // Huddle's seed 2: as costly flushed from the start, so its own calling, not a stuck state
+        let mut h = looked(88.0);
+        assert!(!stuck_or_not(&mut h, &flushed(86.0)));
+        assert!(h.failures.is_empty() && h.stuck.is_none());
+        // a state stuck in subnormals: cheap at the same moment once they were never kept
+        let mut h = looked(88.0);
+        assert!(stuck_or_not(&mut h, &flushed(40.0)));
+        assert_eq!(h.failures, vec!["stuck".to_string()]);
     }
 
     #[test]

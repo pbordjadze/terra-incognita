@@ -3,8 +3,8 @@
 use super::Door;
 use crate::rooms;
 
-/// Every toy Terra holds, one entry each (those played together by link in together.rs). A new toy: its crate in
-/// Cargo.toml, its entry here (its name, where it is and one line for its postcard, where it opens, its colour,
+/// Every toy Terra holds, one entry each (those played with friends by link in together.rs). A new toy: its crate
+/// in Cargo.toml, its entry here (its name, where it is and one line for its postcard, where it opens, its colour,
 /// its note, its museum card: `<toy>::museum`, every label of which says where it comes from), and its name in
 /// tools/toys/terra/manifest.py (tools/toys/terra/register.py does all three). That is all: every light is the
 /// same plain light of its colour.
@@ -26,6 +26,8 @@ pub fn doors() -> Vec<Door> {
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
     all.extend(super::together::together());
+    all.extend(super::together::gifts());
+    all.extend(reflex_games());
     // (a study of the Earth crowded, for the headless check only: `crowd.rs`)
     let study = super::crowd::doors(&all[1]);
     all.extend(study);
@@ -757,6 +759,34 @@ fn fire_and_reef() -> Vec<Door> {
             degree: 8,
             museum: fakarava::museum,
             open: rooms::open::<fakarava::Fakarava>,
+        },
+    ]
+}
+
+/// The one-player games of timing and aim.
+fn reflex_games() -> Vec<Door> {
+    vec![
+        Door {
+            id: "quebrada",
+            name: "La Quebrada",
+            place: "Acapulco, Guerrero, Mexico",
+            line: "Divers who leap before the wave has come in.",
+            at: [quebrada::PLACE.0, quebrada::PLACE.1],
+            tint: [0.96, 0.52, 0.40],
+            degree: 5,
+            museum: quebrada::museum,
+            open: rooms::open::<quebrada::Quebrada>,
+        },
+        Door {
+            id: "tigerfish",
+            name: "Tigerfish",
+            place: "Mapungubwe, Limpopo, South Africa",
+            line: "A fish that leaps out of the lake to take a swallow.",
+            at: [tigerfish::PLACE.0, tigerfish::PLACE.1],
+            tint: [0.92, 0.78, 0.36],
+            degree: 2,
+            museum: tigerfish::museum,
+            open: rooms::open::<tigerfish::Tigerfish>,
         },
     ]
 }

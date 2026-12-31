@@ -268,18 +268,24 @@ if event == 'workflow_dispatch':
     build = check if ipa == 'true' else []
     kit = True
 else:
+    unknown = False
     try:
-        if set(before) == {'0'}:
-            # a new branch: everything it changed since it left main (its head commit alone may be a
-            # docs line, and a kit change earlier on the branch would go unchecked)
+        if set(before) == {'0'} or ref != 'main':
+            # a branch: everything it changed since it left main, judged from where it meets main now (a new
+            # branch's head commit alone may be a docs line, and a kit change earlier on the branch would go
+            # unchecked; and a push that merges main in brings main's own changes, already checked there, which
+            # judged from the last push made every toy's check run again, Dec 30 2026). A toy the branch touches
+            # is still checked, against the kit as merged; a branch that changes the kit still checks every toy.
             before = subprocess.run(['git', 'merge-base', 'origin/main', sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.strip()
         files = subprocess.run(['git', 'diff', '--name-only', before, sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.split()
     except (subprocess.CalledProcessError, OSError):
+        # what changed can't be told (no main to meet, or a lost commit): check every toy rather than guess
         files = subprocess.run(['git', 'show', '--name-only', '--format=', sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.split()
+        unknown = True
     own = [t for t in TOYS if any(f.startswith(f'toys/{t}/') for f in files)]
     plain = joining(files, before, sha)
     shared = any(f.startswith(SHARED) for f in files if f not in plain)
-    check = TOYS if shared else own
+    check = TOYS if shared or unknown else own
     # Terra holds the other toys (toys/terra): a change to any of them is checked inside it too
     # (and so is a push of joining files alone, outside any toy's folder: HELD, members, the lock, which were
     # shared before and must not go unchecked)
