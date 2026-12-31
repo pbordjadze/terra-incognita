@@ -10,8 +10,10 @@ pub const DEVELOP: f64 = 2.2;
 /// When the friend's stone is let down onto its bed (s after the link opens: the print nearly up), how far
 /// over its bed it is let go (m), and the pause after, while it settles, before the days run on (s).
 pub const SET_AT: f64 = 1.6;
-const SET_DROP: f64 = 0.06;
-const SETTLE: f64 = 1.0;
+const SET_DROP: f64 = 0.12;
+const SETTLE: f64 = 1.6;
+/// How high the friend's stone bounces off its bed when it first comes down on it (m).
+const SET_HOP: f64 = 0.018;
 const LONGEST: f64 = 7.0;
 /// The most gales and frosts the days work on the cairn.
 const MOST_EVENTS: usize = 24;
@@ -75,8 +77,17 @@ impl Passage {
             return Some((SET_DROP * (1.0 - k * k), 0.0));
         }
         let u = s - fall;
+        // it comes down on one corner, kicks up off it a little, and comes down again rocking: over and back
+        // on its bed, each swing smaller, until it lies still (big enough to be seen at a phone's size)
+        let hop_v = (2.0 * SET_HOP * crate::physics::G).sqrt();
+        let hop = 2.0 * hop_v / crate::physics::G;
         let side = if seed & 1 == 0 { 1.0 } else { -1.0 };
-        let turn = side * 0.08 * (-u / 0.25).exp() * (std::f64::consts::TAU * 3.0 * u).sin();
+        if u < hop {
+            let up = hop_v * u - 0.5 * crate::physics::G * u * u;
+            return Some((up, side * 0.12 * u / hop));
+        }
+        let u = u - hop;
+        let turn = side * 0.12 * (-u / 0.4).exp() * (std::f64::consts::TAU * 1.8 * u).cos();
         // (rocking on an edge of its bed lifts its middle)
         Some((0.4 * r * turn.abs(), turn))
     }

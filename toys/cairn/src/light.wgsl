@@ -155,8 +155,12 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
 fn banked(w: vec2<f32>) -> f32 {
   let s = u.weather.x;
   if (s < 0.002 || abs(w.x) > 1.15 || w.y < ground(w.x) - 0.1) { return 0.0; }
-  let tall = s * 2.6 * (0.5 + 0.8 * fbm(vec2<f32>(w.x * 3.0 + 5.0, 1.0))) * (1.0 + 0.6 * smoothstep(-0.2, 0.8, w.x));
-  return smoothstep(0.03, -0.01, w.y - ground(w.x) - tall);
+  // (heaped higher in tongues against the stones, a hand's width each, and its edge soft and ragged where it
+  // thins out over them: never a ruled line along the foot)
+  let tongues = 1.5 * (fbm(vec2<f32>(w.x * 11.0 + 2.0, 3.0)) - 0.5);
+  let tall = s * 2.6 * (0.5 + 0.8 * fbm(vec2<f32>(w.x * 3.0 + 5.0, 1.0)) + tongues) * (1.0 + 0.6 * smoothstep(-0.2, 0.8, w.x));
+  let ragged = 0.04 * (fbm(w * 30.0 + 7.0) - 0.5);
+  return smoothstep(0.06, -0.025, w.y - ground(w.x) - tall + ragged);
 }
 
 // the dark of a joint between stones: a point between two of them, or snow lodged there on a winter's day
@@ -236,7 +240,8 @@ fn on_snow(px: vec2<f32>, w: vec2<f32>) -> f32 {
 // windward faces, in rows up the face, each its own length, narrow at the root and fanning out, ragged at
 // the tip, lit above and shadowed under. Its cover 0..1 and its light.
 fn feathers(s: Stone, o: Outline, w: vec2<f32>, d: f32) -> vec2<f32> {
-  let rime = u.weather.y;
+  // (a month's rime on a summit cairn grows a few centimetres: longer reads as torn paper, not ice)
+  let rime = min(u.weather.y, 0.04);
   let side = smoothstep(0.15, 0.7, -o.fr.x);
   if (rime < 0.004 || side <= 0.0) { return vec2<f32>(0.0); }
   // (only out into the open air: not into the cairn, where the wind doesn't reach)
@@ -331,17 +336,14 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
   // (the sun behind the camera: a stone's shadow falls onto those just behind it and to its right, a few
   // centimetres, so its own face stays in the light but where the stone beside it overhangs)
   let dark = shade_over(i.pos.xy, own, 0.08);
-  // weathered granite: its grain, its pits, the grime and the frost's rind, the fresh stone paler
-  var alb = granite(q, seed, s.b.z, s.b.w);
+  // weathered granite: its grain, its pits, the grime and the frost's rind (the weather's frost and snow lie
+  // on it only as the rime's feathers off its windward edge and the snow on its top and in its joints: the
+  // stone itself keeps its tone whatever the days)
+  var alb = granite(q, seed);
   // lichen with the years, on the faces the weather reaches (not in the snow), less where the body turns
   // side-on at its worn edge
   let li = lichen(q, seed, s.b.z * u.more.w);
   alb = mix(alb, li.x, li.y * smoothstep(-0.4, 0.3, nrm.z - 0.5));
-  // hoar frost on its upper side, in a winter's cold: a pale bloom of fine grains where the air reached it
-  let cold = smoothstep(0.0, 0.01, u.weather.x + u.weather.y);
-  let hoar = cold * smoothstep(0.6, 0.9, nrm.y) * smoothstep(0.4, 0.7, fbm(q * 8.0 + seed * 13.0));
-  alb = mix(alb, 0.7, 0.3 * hoar * (1.0 - fresh));
-  alb += 0.03 * fresh;
   let sun = normalize(u.sun.xyz);
   let lit = max(dot(nrm, sun), 0.0) * (1.0 - 0.92 * dark) * cloud(i.w);
   // the sky's light: most on what faces up, falling off over the body's turn, little under it
@@ -364,19 +366,21 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
     let white = (1.0 - 0.1 * smoothstep(0.0, lip, depth) - 0.08 * o.fr.x * sign(u.sun.x)) * (1.0 - 0.5 * dark);
     e = mix(e, white, k);
   }
-  // the rime's crust on its windward faces, where the wind reaches them (no stone just to windward), lumpy
+  // the rime's root along its windward edge, where the wind reaches it (no stone just to windward): a thin
+  // grey-white seam a few millimetres in, where the feathers grow out from (never a bite into the face)
   let windward = step(mask_at(i.pos.xy, vec2<f32>(-0.05, 0.0)), 0.5);
-  let crust = min(u.weather.y, 0.03) * smoothstep(0.2, 0.8, -o.fr.x) * windward * (1.0 - 0.8 * fresh)
-    * smoothstep(0.3, 0.7, fbm(q * 25.0 + seed * 50.0)) * 1.6;
-  if (crust > 0.002) {
-    let rough = 0.8 + 0.3 * noise(q * 140.0);
-    e = mix(e, rough * (1.0 - 0.3 * dark), smoothstep(crust, crust * 0.5, depth) * 0.9);
+  let root = smoothstep(0.004, 0.02, u.weather.y) * smoothstep(0.3, 0.8, -o.fr.x) * windward * (1.0 - fresh);
+  if (root > 0.01) {
+    let seam = 0.003 + 0.003 * noise(vec2<f32>(i.w.y * 200.0, seed));
+    e = mix(e, (0.7 + 0.15 * noise(q * 140.0)) * (1.0 - 0.3 * dark), root * smoothstep(seam, seam * 0.4, depth) * 0.8);
   }
   e *= 1.0 + 0.35 * max(s.b.w, 0.0);
   // (not its own shadow: the stone in the hand is the last drawn, and lit)
   e *= 1.0 - 0.75 * held(i.w) * step(s.b.w, 0.3);
   // the foot of the cairn in its drift
-  e = mix(e, 0.92 + 0.06 * noise(i.w * 40.0), banked(i.w) * step(-0.5, s.b.w));
+  // (thinning over the stone toward its edge, in the stone's shade: grey there, not a white line ruled on it)
+  let bank = banked(i.w) * step(-0.5, s.b.w);
+  e = mix(e, (0.74 + 0.18 * bank + 0.06 * noise(i.w * 40.0)) * (1.0 - 0.3 * dark), bank);
   // a stone lying out on the snow in front (the next one, waiting): its foot sunk a little in it, the
   // snow's edge uneven along it
   if (out && u.weather.x > 0.002 && s.b.w < 0.3) {
@@ -449,8 +453,8 @@ fn cells_dir(p: vec2<f32>) -> vec2<f32> {
 
 // weathered Cairngorm granite's albedo as the blue-sensitive negative sees it: pink feldspar dark, grey
 // quartz paler, in a coarse grain; a weathered rind, blotched and grimed with the years; a pit's floor
-// darker; a stone newly laid paler (its face fresh); `who` < -0.5 for the boulders in front
-fn granite(q: vec2<f32>, seed: f32, age: f32, who: f32) -> f32 {
+// darker (a stone newly laid the same: it differs only in wearing no lichen or rime yet)
+fn granite(q: vec2<f32>, seed: f32) -> f32 {
   var alb = 0.2 + 0.18 * fract(seed * 7.31);
   // the rind's blotches, a hand's width each, and the weather's stains run down its face
   alb += 0.16 * (fbm(q * 8.0 + seed * 30.0) - 0.5);
@@ -461,7 +465,5 @@ fn granite(q: vec2<f32>, seed: f32, age: f32, who: f32) -> f32 {
   // grime in the pits and hollows
   let pit = cells(q * 70.0 + seed * 17.0);
   alb -= 0.05 * smoothstep(0.25, 0.05, pit.x) * step(pit.y, 0.08);
-  // a stone newly laid: a fresh face, paler, before the weather's grime and the lichen darken it
-  alb += 0.12 * (1.0 - smoothstep(0.0, 8.0, age)) * step(-0.5, who);
   return max(alb, 0.04);
 }

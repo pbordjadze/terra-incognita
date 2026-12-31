@@ -21,6 +21,9 @@ pub struct Hit {
     pub pan: f32,
     /// a grate (a stone dragged up off the ground), not a clack
     pub grate: bool,
+    /// a stone set down on its bed with its whole weight: a full knock, the low thud of its mass under a
+    /// short crack, heard over the hushed wind (the friend's stone)
+    pub down: bool,
 }
 
 const QUEUE: usize = 24;
@@ -103,9 +106,12 @@ struct Clack {
     size: f32,
     pan: f32,
     grate: bool,
+    down: bool,
     modes: [Svf; 3],
     crack: Svf,
     body: Svf,
+    /// the set-down's own crack
+    snap: Svf,
 }
 
 struct Voice {
@@ -160,9 +166,11 @@ impl Voice {
                 size: h.size.clamp(0.03, 0.3),
                 pan: h.pan.clamp(-1.0, 1.0),
                 grate: h.grate,
+                down: h.down,
                 modes: [Svf::default(); 3],
                 crack: Svf::default(),
                 body: Svf::default(),
+                snap: Svf::default(),
             };
         }
         s.len = 0;
@@ -271,8 +279,13 @@ impl Synth for Voice {
                             sr,
                         )
                         .band;
-                    v += 0.9 * crack
+                    // (a stone set down: its crack short and under its weight's thud)
+                    let sharp = if c.down { 0.3 } else { 0.9 };
+                    v += sharp * crack
                         + thud * (1.2 + 6.0 * c.size) * fall(c.age, 0.025 + 0.12 * c.size);
+                    if c.down {
+                        v += set_down(c, white, sr);
+                    }
                 }
                 // (a knock heard clearly over the harp and the wind, its crack the loudest of it)
                 let v = rest(v * c.vel * 1.3);
@@ -286,6 +299,19 @@ impl Synth for Voice {
             toy_kit::voice::put(frame, limit(l * 0.76), limit(r * 0.76));
         }
     }
+}
+
+/// The weight of a stone set down on its bed: its mass landing low (a thud near 90 Hz for a head-sized
+/// block, its pitch dropping as it lands, felt as much as heard), the block's own knock above it, and the
+/// short crack of granite on granite. A pure tone, not filtered noise: its peak is the level it is heard at.
+fn set_down(c: &mut Clack, white: f32, sr: f32) -> f32 {
+    let t = c.age;
+    let f0 = (14.0 / c.size).clamp(70.0, 160.0);
+    let drop = 0.6 * 0.02 * (1.0 - fall(t, 0.02));
+    let body = (TAU * f0 * (t + drop)).sin() * (1.0 - fall(t, 0.0015)) * fall(t, 0.075);
+    let knock = (TAU * 2.3 * f0 * t).sin() * (1.0 - fall(t, 0.001)) * fall(t, 0.03);
+    let crack = c.snap.tick(white * fall(t, 0.0012), 2600.0, 0.9, sr).band;
+    0.3 * body + 0.1 * knock + 0.5 * crack
 }
 
 /// The bus's last guard: untouched below 0.4, then bent so nothing passes 0.5 (-6 dBFS: many stones

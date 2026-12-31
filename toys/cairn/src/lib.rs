@@ -92,6 +92,7 @@ fn hit_of(k: &physics::Knock) -> sound::Hit {
         size: k.size as f32,
         pan: (k.at[0] / 2.0).clamp(-1.0, 1.0) as f32,
         grate: false,
+        down: false,
     }
 }
 
@@ -205,6 +206,7 @@ impl Cairn {
                     size: 0.1,
                     pan: 0.0,
                     grate: false,
+                    down: false,
                 });
             }
         }
@@ -323,7 +325,7 @@ impl Cairn {
             develop: (k * k * (3.0 - 2.0 * k)) as f32,
             share: share as f32,
             seed: 0.37,
-            still: if self.still { 1.0 } else { 0.0 },
+            meter: view::meter(sun, strength * (1.0 - 0.35 * fog)) as f32,
             lean: (0.15 + wind / 40.0) as f32,
             warm: 0.5,
             arrow: [
@@ -434,6 +436,7 @@ impl Cairn {
                 size: b.shape.r as f32,
                 pan: (b.p[0] / 2.0).clamp(-1.0, 1.0) as f32,
                 grate: false,
+                down: true,
             });
         }
     }

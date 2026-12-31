@@ -32,7 +32,8 @@ pub struct Frame {
     pub develop: f32,
     pub share: f32,
     pub seed: f32,
-    pub still: f32,
+    /// the exposure for the day's light (`view::meter`)
+    pub meter: f32,
     pub lean: f32,
     pub warm: f32,
     /// the arrow that passes the cairn on: its middle (px), how shown 0..1, its size (px)
@@ -441,7 +442,7 @@ impl Gfx {
             f.develop,
             f.share,
             f.seed,
-            f.still,
+            f.meter,
             f.lean,
             f.warm,
             f.arrow[0],

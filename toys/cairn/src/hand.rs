@@ -163,6 +163,7 @@ impl Cairn {
             size: 0.12,
             pan: (w[0] / 2.0).clamp(-1.0, 1.0) as f32,
             grate: true,
+            down: false,
         });
     }
 }
