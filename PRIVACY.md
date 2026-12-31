@@ -60,6 +60,17 @@ handles the notes for us under its own terms.
 Notes are kept as long as they help us weigh the toys. Because a note carries nothing that ties it to you,
 we can't find or delete the notes that came from one person; there is nothing to find them by.
 
+## Playing with friends
+
+Some toys can be played together on separate phones. One of you starts a game and gets a four-letter code (or
+a link holding it) to send to friends you choose; there is no list of players, no names, no chat and no way to
+find strangers. While you play, your moves in that toy (taps, where your piece is, the game's state) pass
+through a small relay of ours on Cloudflare to the others who have the same code, as they happen. The relay
+keeps nothing: it holds the open connections of a game only while someone is in it, stores no move, code or
+address, and forgets the game when the last player leaves. Like the note above, it sees your IP address only
+to limit how often one address can start a connection, and doesn't store it. Nothing is sent unless you start or join a
+game.
+
 ## Everything else stays on your device
 
 - **Your progress** (which toys you have opened, your reactions and each toy's switches) is kept in the

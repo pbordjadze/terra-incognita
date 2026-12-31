@@ -2,7 +2,7 @@
 """The iPhone frame's chrome on the Linux check's screenshots: a stand-in for toys/ios/Sources/main.swift.
 
 The demo's line, the sheet (the rules, their style's credit, switches and buttons, or the origins in their
-place), the toy's title line and its label (Terra's postcard) are the frame's, set in the system's text, so a
+place), the toy's title line, its label (Terra's postcard) and a world's count of the others there are the frame's, set in the system's text, so a
 check's frame lacks them; the check writes the chrome showing beside each shot as `<shot>.shell.json` (size,
 ppp and `chrome`: toy-kit's chrome.rs as JSON). This draws them as the iPhone's frame lays them out, into
 `<shot>.shell.png`, so a screenshot shows what the reader sees:
@@ -232,7 +232,7 @@ def title_room(W, c):
     """The title's width (points), as main.swift's `layoutTitle`: centred, as far from each side as the wider side's
     corner buttons reach and 16 more (back or info 60 points in, the reaction 112), at most 420."""
     left = 60 if c.get('back') and c.get('back_shown') else 0
-    right = 112 if c.get('reaction') is not None else 60 if c.get('mark', {}).get('what', 'none') != 'none' else 0
+    right = 164 if c.get('world') else 112 if c.get('reaction') is not None else 60 if c.get('mark', {}).get('what', 'none') != 'none' else 0
     return max(min(W - 2 * (max(left, right) + 16), 420), 0)
 
 
@@ -326,6 +326,18 @@ def buttons(img, c, k):
         d.line(pts, fill=white, width=sw, joint='curve')
 
 
+def world(img, text, k):
+    """A world's quiet count of the others there (Together.swift's `worldLabel`): footnote, white at 0.62, its
+    right end where the together button's would be (104 points left of info's), on the corner buttons' line."""
+    W = img.size[0] / k
+    d = ImageDraw.Draw(img, 'RGBA')
+    f = ImageFont.truetype(FONT, round(13 * k))
+    tw = d.textlength(text, font=f)
+    right, mid = (W - 60 - 104 + 44) * k, (max(SAFE_TOP, 12) + 4 + 22) * k
+    d.text((right - tw + k, mid - 8 * k + k), text, font=f, fill=(0, 0, 0, 100))
+    d.text((right - tw, mid - 8 * k), text, font=f, fill=(255, 255, 255, 158))
+
+
 def draw(img, c, k, native=False):
     """Everything the chrome `c` shows, over the shot (with `native`, the frame's own buttons too); returns what of
     it would overlap on a phone (the title under a corner button), in words, whether the buttons are drawn or not."""
@@ -347,6 +359,8 @@ def draw(img, c, k, native=False):
         clashes += [f'the title runs under the {n} button' for n, b in corners(img.size[0] / k, c).items() if meets(t, b)]
     if c.get('caption'):
         caption(img, c['caption'], k)
+    if c.get('world'):
+        world(img, c['world'], k)
     if native:
         buttons(img, c, k)
     return clashes

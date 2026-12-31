@@ -26,6 +26,8 @@ pub fn doors() -> Vec<Door> {
     all.extend(fire_and_reef());
     all.extend(gifts());
     all.extend(reflex_games());
+    all.extend(plains());
+    all.extend(dawns());
     // (a study of the Earth crowded, for the headless check only: `crowd.rs`)
     let study = super::crowd::doors(&all[1]);
     all.extend(study);
@@ -813,6 +815,62 @@ fn reflex_games() -> Vec<Door> {
             degree: 2,
             museum: tigerfish::museum,
             open: rooms::open::<tigerfish::Tigerfish>,
+        },
+    ]
+}
+
+/// Crowds on Africa's plains: a colony's nest in the Kalahari, a herd at the Mara.
+fn plains() -> Vec<Door> {
+    vec![
+        Door {
+            id: "weavers",
+            name: "Weavers",
+            place: "Kgalagadi, near Twee Rivieren, South Africa",
+            line: "One nest of straw, a whole colony.",
+            at: [weavers::PLACE.0, weavers::PLACE.1],
+            tint: [0.88, 0.56, 0.28],
+            degree: 2,
+            museum: weavers::museum,
+            open: rooms::open::<weavers::Weavers>,
+        },
+        Door {
+            id: "crossing",
+            name: "The Crossing",
+            place: "Lookout Crossing, Mara River, Kenya",
+            line: "The herd waits for one to jump.",
+            at: [crossing::PLACE.0, crossing::PLACE.1],
+            tint: [0.70, 0.72, 0.34],
+            degree: 5,
+            museum: crossing::museum,
+            open: rooms::open::<crossing::Crossing>,
+        },
+    ]
+}
+
+/// Dawn: cranes roosting on the Platte, and the chorus that runs round the Earth.
+fn dawns() -> Vec<Door> {
+    vec![
+        Door {
+            id: "cranes",
+            name: "Cranes",
+            place: "Rowe Sanctuary, Platte River, Nebraska",
+            line: "Half a million cranes, waiting for dawn.",
+            at: [cranes::PLACE.0, cranes::PLACE.1],
+            tint: [0.62, 0.70, 0.88],
+            degree: 3,
+            museum: cranes::museum,
+            open: rooms::open::<cranes::Cranes>,
+        },
+        Door {
+            id: "chorus",
+            name: "The Chorus",
+            place: "Selborne, Hampshire, England",
+            line: "Birdsong, following the dawn round the Earth.",
+            at: [chorus::PLACE.0, chorus::PLACE.1],
+            tint: [0.98, 0.80, 0.46],
+            degree: 1,
+            museum: chorus::museum,
+            open: rooms::open::<chorus::Chorus>,
         },
     ]
 }

@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 /// The chrome's parts that may be `null` (absent); a `null` anywhere else is a number that wasn't one.
-pub(super) const NULLABLE: [&str; 12] = [
+pub(super) const NULLABLE: [&str; 15] = [
     ".about",
     ".sheet",
     ".caption",
@@ -17,6 +17,9 @@ pub(super) const NULLABLE: [&str; 12] = [
     ".reaction",
     ".reaction.feel",
     ".halls",
+    ".together",
+    ".together.code",
+    ".world",
 ];
 
 pub(super) fn chrome_nulls(v: &serde_json::Value, path: String, out: &mut Vec<String>) {

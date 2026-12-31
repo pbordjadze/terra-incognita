@@ -214,6 +214,8 @@ fn watchdog(name: &'static str) {
     });
 }
 
+#[path = "check_chaos_friend.rs"]
+mod friend; // (a friend on a second phone, for a toy played together)
 #[path = "check_chaos_monkey.rs"]
 mod monkey; // (what the monkey does, and what it holds the toy to)
 use monkey::Monkey;
@@ -346,6 +348,7 @@ fn run<T: Toy>(
     };
     let (host, data) = open::<T>(gpu, name, s, &mut m)?;
     let mut k = Monkey::new(host, Offscreen::new(gpu, s.0[0], s.0[1]), s, seed);
+    let mut friend = friend::Friend::new(seed);
     k.deep = deep.then(|| monkey::Rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03) ^ 0xDEE9));
     for f in std::mem::take(&mut m.failures) {
         k.fail(f);
@@ -379,7 +382,8 @@ fn run<T: Toy>(
         k.host.update(k.t);
         beat();
         let cost = start.elapsed().as_secs_f64() * 1000.0;
-        let _ = k.host.take_events();
+        let events = k.host.take_events();
+        friend.step(&mut k, events, dt);
         // (untimed: the sound is the audio thread's work, the frame's controls arrive between frames)
         k.listen(dt);
         k.frame_controls(dt);

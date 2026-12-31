@@ -49,6 +49,12 @@ pub struct Chrome {
     /// The reader's reaction to what is open, while one can be given (`Toy::reaction`): a small control of the
     /// frame's own, by the mark, and `In::React` when it changes. None: no such control now.
     pub reaction: Option<Reaction>,
+    /// Friends can play what is open with you, each on their own phone (`Toy::together`): the frame offers
+    /// "Play together" (a new code), "Join" (a code typed) and, in a room, its code to share and "Leave".
+    pub together: Option<crate::together::Shown>,
+    /// What is open is a world everyone shares (`together::Together::world`): the frame shows these words
+    /// quietly by the mark ("3 others here"), and nothing at all while no one else is here. No control.
+    pub world: Option<String>,
     /// The museum's wings as Earths of their own (Terra's halls, `Toy::halls`): the frame's small switch between
     /// them, and `In::Hall` when the reader picks one. None: no such switch now.
     pub halls: Option<Halls>,
@@ -277,6 +283,8 @@ pub enum Out {
     },
     /// Something else a host notes for where the toys are weighed (`Toy::take_notes`).
     Note { note: crate::play::Note },
+    /// What the socket to friends should do (`together::Op`).
+    Together { together: crate::together::Op },
 }
 
 /// The wings a museum has labels in, in `Kind::ALL`'s order.
@@ -321,6 +329,8 @@ pub enum In {
     Reader { on: bool },
     /// The reader's reaction to what is open changed in the frame's control (`Chrome::reaction`).
     React(Reaction),
+    /// "Play together", "Join", "Leave", or the socket's word (`together::Ask`).
+    Together(crate::together::Ask),
     /// The app was opened by a link with a gift in it (`gift`): the link, or its part after `#`.
     Gift { link: String },
     /// The reader picked a wing's Earth in the frame's switch (`Chrome::halls`).
@@ -342,7 +352,8 @@ impl In {
             | In::Wing { .. }
             | In::Hall { .. }
             | In::React(_)
-            | In::Gift { .. } => None,
+            | In::Gift { .. }
+            | In::Together(_) => None,
         }
     }
 }
@@ -424,6 +435,7 @@ impl<T: Toy> Host<T> {
             .or_else(|| self.toy.notice());
         // (not while the sheet or a demo shows: a finger's demonstration, the sheet's own motion)
         let calm = self.toy.calm() && sheet.is_none() && caption.is_none();
+        let (together, world) = self.together_chrome();
         Chrome {
             about: self.toy.about(&self.ctx),
             mark: Mark {
@@ -447,6 +459,17 @@ impl<T: Toy> Host<T> {
             calm,
             reaction: self.toy.reaction(),
             halls: self.toy.halls(),
+            together,
+            world,
+        }
+    }
+
+    /// The together line as the frame shows it: a friends game's controls, or a world's quiet count.
+    fn together_chrome(&self) -> (Option<crate::together::Shown>, Option<String>) {
+        match self.toy.together() {
+            Some(t) if t.world => (None, self.ctx.together.world_words()),
+            Some(t) => (Some(self.ctx.together.shown(&t)), None),
+            None => (None, None),
         }
     }
 
@@ -485,21 +508,8 @@ impl<T: Toy> Host<T> {
             }
             In::Mark { t } => self.open_mark(t),
             In::Rules => self.rules_page(),
-            In::Origins => {
-                if self.info.origins().is_none() && self.marks.origins {
-                    self.wing = wings(&self.toy.museum())
-                        .first()
-                        .copied()
-                        .unwrap_or(Kind::Look);
-                    self.open_origins();
-                }
-            }
-            In::Wing { kind } => {
-                self.wing = kind;
-                if self.info.origins().is_none() && self.marks.origins {
-                    self.open_origins();
-                }
-            }
+            In::Origins => self.origins_page(None),
+            In::Wing { kind } => self.origins_page(Some(kind)),
             In::Demo { t } => self.open_info(t),
             In::Close => {
                 if self.info.sheet_open() {
@@ -512,8 +522,28 @@ impl<T: Toy> Host<T> {
             In::Text { scale } => self.set_text_scale(scale),
             In::Reader { on } => self.reader = on,
             In::React(r) => self.toy.react(r),
+            In::Together(a) => self.ctx.together.ask(a, self.toy.together().as_ref()),
             In::Gift { link } => self.gift(&link),
             In::Hall { kind } => self.toy.hall(kind),
+        }
+    }
+
+    /// The sheet on its origins page, at the museum's first wing (`In::Origins`) or at wing `kind` (`In::Wing`),
+    /// which is kept even while the page can't open.
+    fn origins_page(&mut self, kind: Option<Kind>) {
+        let can = self.info.origins().is_none() && self.marks.origins;
+        match kind {
+            Some(kind) => self.wing = kind,
+            None if can => {
+                self.wing = wings(&self.toy.museum())
+                    .first()
+                    .copied()
+                    .unwrap_or(Kind::Look)
+            }
+            None => {}
+        }
+        if can {
+            self.open_origins();
         }
     }
 
@@ -561,6 +591,13 @@ impl<T: Toy> Host<T> {
                 note: self.noted(note),
             });
         }
+        out.extend(
+            self.ctx
+                .together
+                .take_ops()
+                .into_iter()
+                .map(|together| Out::Together { together }),
+        );
         if let Some(share) = self.toy.take_share() {
             match share.link() {
                 Some(link) => {

@@ -79,6 +79,10 @@ bottle = { path = "../bottle" }
 barrel = { path = "../barrel" }
 quebrada = { path = "../quebrada" }
 tigerfish = { path = "../tigerfish" }
+weavers = { path = "../weavers" }
+crossing = { path = "../crossing" }
+cranes = { path = "../cranes" }
+chorus = { path = "../chorus" }
 
 [[bin]]
 name = "terra-check"

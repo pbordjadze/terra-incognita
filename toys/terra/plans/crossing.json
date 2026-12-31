@@ -1,0 +1,43 @@
+{
+ "strict_taps": true,
+ "_": "The Crossing, its light at Lookout Crossing, Mara River, Kenya: touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":35.0,\"lat\":-1.4,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"scramble\",\"monarchs\",\"biobay\",\"shimmering\",\"sardines\",\"marsh\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"weavers\",\"crossing\",\"cranes\",\"chorus\"]}",
+ "seconds": 20.5,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "crossing"
+  },
+  {
+   "t": 5.0,
+   "tap": "crossing"
+  },
+  {
+   "t": 7.5,
+   "tap": "card"
+  },
+  {
+   "t": 15.5,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 7.3,
+   "name": "card"
+  },
+  {
+   "t": 13.5,
+   "name": "open"
+  },
+  {
+   "t": 19.5,
+   "name": "back"
+  }
+ ]
+}

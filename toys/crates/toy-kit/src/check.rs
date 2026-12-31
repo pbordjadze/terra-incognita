@@ -89,6 +89,11 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+#[path = "check_together.rs"]
+mod together; // (a friend on a second phone)
+#[path = "check_world.rs"]
+pub mod world; // (strangers in a world toy's room)
+
 /// The plan's format (check_plan.rs).
 #[path = "check_plan.rs"]
 mod plan;
@@ -235,6 +240,8 @@ enum What {
     Gift,
     /// The event's senses (`gravity`, `field`, `heading`), `k` of the way there from what the phone felt.
     Sense(f64),
+    /// The event's `together` (check_together.rs).
+    Together,
 }
 
 /// One thing that happens at `t`, from the plan's event `ev`.
@@ -324,6 +331,7 @@ fn schedule(events: &[Event]) -> Vec<Item> {
             e.open.as_ref().map(|_| What::Open),
             e.switch.map(|(i, on)| What::Switch(i, on)),
             e.show.as_ref().map(|_| What::Show),
+            e.together.as_ref().map(|_| What::Together),
             (e.gift.is_some() || e.days_later.is_some()).then_some(What::Gift),
         ];
         out.extend(
@@ -428,6 +436,8 @@ struct Run<T: Toy> {
     /// A `"switch"` with the panel shut fails the plan (not in the touch check's shadow runs, which
     /// may leave out the tap that opened it).
     strict: bool,
+    /// The plan's `together` events due, for the pair to act on (check_together.rs).
+    asks: Vec<String>,
 }
 
 impl<T: Toy> Run<T> {
@@ -460,6 +470,7 @@ impl<T: Toy> Run<T> {
             resolved: vec![None; plan.events.len()],
             sensed_from: vec![None; plan.events.len()],
             strict,
+            asks: Vec::new(),
         })
     }
 
@@ -517,6 +528,9 @@ impl<T: Toy> Run<T> {
                 }
                 What::Switch(i, on) => self.switch(i, on, events[it.ev].t)?,
                 What::Show => self.show(&events[it.ev], it.t)?,
+                What::Together => self
+                    .asks
+                    .push(events[it.ev].together.clone().unwrap_or_default()),
                 What::Gift => crate::gift::play(&mut self.host, &events[it.ev])?,
             }
             self.next += 1;
@@ -706,6 +720,7 @@ pub fn play_with<T: Toy>(
     let ppp = opts.ppp.or(plan.ppp).unwrap_or(3.0);
     let target = Offscreen::new(gpu, w, h);
     let mut run = Run::<T>::new(gpu.clone(), name, plan, w, h, ppp, schedule(&plan.events))?;
+    let mut pair = together::Pair::<T>::new(gpu, name, plan, out, [w, h], ppp, &mut run)?;
     let fps = plan.fps.unwrap_or(30.0);
     let mut shots: Vec<(f64, String)> = plan
         .shots
@@ -724,11 +739,7 @@ pub fn play_with<T: Toy>(
         .max(last_shot)
         .max(film_end);
     let frames = (seconds * fps).ceil() as usize;
-    let checks = if opts.tap_check || opts.strict_taps || plan.strict_taps {
-        touches(&plan.events, fps, frames)
-    } else {
-        Vec::new()
-    };
+    let checks = together::touch_checks(plan, opts, fps, frames, pair.is_some());
     let mut seen: BTreeMap<usize, Vec<u8>> = checks
         .iter()
         .flat_map(|c| c.frames.iter().map(|f| (*f, Vec::new())))
@@ -745,13 +756,14 @@ pub fn play_with<T: Toy>(
         // a frame's CPU cost: the fingers' events handed to the toy (where a push does its work) and the update
         let start = std::time::Instant::now();
         run.dispatch(&plan.events, t)?;
+        together::step(&mut pair, &mut run, t)?;
         let host = &mut run.host;
         host.update(t);
         let cost = start.elapsed().as_secs_f64() * 1000.0;
         if cost > worst.0 {
             worst = (cost, t);
         }
-        let _ = host.take_events();
+        together::events(&mut pair, host, t, log)?;
         // the sound up to the frame's end: what this update started sounds from t, as on the device
         // (rendered up to t, it sounded a frame early)
         if plan.audio {
@@ -816,20 +828,7 @@ pub fn play_with<T: Toy>(
     }
     crate::gift::write_shares(out, log);
     if plan.audio {
-        let p = out.join("audio.wav");
-        write_wav(&p, &sound, 2, rate as u32)?;
-        let peak = sound.iter().fold(0.0f32, |m, s| m.max(s.abs()));
-        writeln!(
-            log,
-            "audio {} ({:.1} s, peak {peak:.2})",
-            p.display(),
-            sound.len() as f64 / 2.0 / rate
-        )?;
-        let (lufs, rms, peak) = loudness(&sound, rate);
-        writeln!(
-            log,
-            "loudness {lufs:.1} LUFS integrated, RMS {rms:.1} dBFS, peak {peak:.1} dBFS"
-        )?;
+        media::say_audio(&out.join("audio.wav"), &sound, rate, log)?;
     }
     if film_i > 0 {
         writeln!(

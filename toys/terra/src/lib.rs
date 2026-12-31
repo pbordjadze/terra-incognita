@@ -393,7 +393,10 @@ impl Toy for Terra {
         self.raise_held_card(ctx, t);
         if let Some(r) = self.room.as_mut() {
             r.sense(ctx.sensors);
+            // (the line to friends is Terra's, the frame's: lent to the toy for its update)
+            ctx.together.lend(r.line());
             r.update(t);
+            ctx.together.lend(r.line());
         }
         match self.state {
             State::Atlas => self.atlas_step(ctx, t, dt),
@@ -642,6 +645,12 @@ impl Toy for Terra {
     fn reaction(&self) -> Option<toy_kit::Reaction> {
         matches!(self.state, State::Inside)
             .then(|| self.tally.reaction(self.life.doors[self.door].id))
+    }
+
+    fn together(&self) -> Option<toy_kit::together::Together> {
+        matches!(self.state, State::Inside)
+            .then(|| self.room.as_ref().and_then(|r| r.together()))
+            .flatten()
     }
 
     fn halls(&self) -> Option<toy_kit::chrome::Halls> {

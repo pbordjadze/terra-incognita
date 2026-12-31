@@ -1,11 +1,11 @@
 {
- "_": "The museum's wings (Toy::museum): inside Murmuration the sheet shows a door for each wing (Animation, Sound, Science, Place); a door opens that wing's wall labels, the others as tabs: the film its look follows, then where to go and see the real flocks, each with a link out to the original. Murmuration's light shares a group at this zoom, so it is touched twice: once to part the lights, once for its card.",
+ "_": "The museum's wings (Toy::museum): inside Murmuration the sheet shows a door for each wing (Animation, Sound, Science, Place); a door opens that wing's wall labels, the others as tabs: the film its look follows, then where to go and see the real flocks, each with a link out to the original. Murmuration's light shares a group at this zoom, so it is touched four times: three times to part the lights (the Chorus's at Selborne is close by), once for its card.",
  "size": [
   1170,
   2532
  ],
  "ppp": 3,
- "seconds": 16.6,
+ "seconds": 20.6,
  "fps": 20,
  "strict_taps": true,
  "events": [
@@ -18,33 +18,41 @@
    "tap": "murmuration"
   },
   {
-   "t": 5.7,
+   "t": 4.5,
+   "tap": "murmuration"
+  },
+  {
+   "t": 6.5,
+   "tap": "murmuration"
+  },
+  {
+   "t": 9.7,
    "tap": "card"
   },
   {
-   "t": 12.6,
+   "t": 16.6,
    "tap": "rules"
   },
   {
-   "t": 13.6,
+   "t": 17.6,
    "show": "animation"
   },
   {
-   "t": 14.8,
+   "t": 18.8,
    "show": "place"
   }
  ],
  "shots": [
   {
-   "t": 13.2,
+   "t": 17.2,
    "name": "rules"
   },
   {
-   "t": 14.4,
+   "t": 18.4,
    "name": "animation"
   },
   {
-   "t": 15.8,
+   "t": 19.8,
    "name": "place"
   }
  ]

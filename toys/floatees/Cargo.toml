@@ -1,0 +1,29 @@
+[package]
+name = "floatees"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Floatees (a working title): the 1992 bath toys lost in the North Pacific, drifting on the real currents, on one sea everyone shares."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "floatees-check"
+path = "src/bin/check.rs"
+
+[[bin]]
+name = "floatees-crowd"
+path = "src/bin/crowd.rs"
+
+[lints]
+workspace = true

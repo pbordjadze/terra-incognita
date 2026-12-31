@@ -31,6 +31,8 @@ pub mod globe;
 pub mod gpu;
 pub mod heap;
 pub mod info;
+mod label;
+pub use label::Label;
 #[cfg(test)]
 mod invariants;
 #[doc(hidden)]
@@ -49,6 +51,7 @@ pub mod shake;
 pub mod shell;
 pub mod sound;
 pub mod switches;
+pub mod together;
 pub mod voice;
 pub mod watch;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
@@ -105,6 +108,8 @@ pub struct Ctx {
     /// The reader's text size against the platform's default (`chrome::In::Text`), 1 to 1.7: words a toy
     /// places for the frame to set (`Toy::label`) need this much more room.
     pub text_scale: f64,
+    /// The line to friends playing on their own phones (`together`; `Toy::together`).
+    pub together: together::Line,
     haptics: Vec<Haptic>,
     show_info: bool,
     hide_info: bool,
@@ -125,6 +130,7 @@ impl Ctx {
             sensors: Sensors::default(),
             native_chrome: false,
             text_scale: 1.0,
+            together: together::Line::default(),
             haptics: Vec::new(),
             show_info: false,
             hide_info: false,
@@ -385,6 +391,18 @@ pub trait Toy: 'static {
     }
     /// The app went away (its clock is forgotten: `Host::pause`).
     fn paused(&mut self) {}
+    /// Whether friends can play this with you now, each on their own phone (`together`): the frame offers
+    /// "Play together" only then. None (the default): alone.
+    fn together(&self) -> Option<together::Together> {
+        None
+    }
+    /// What a stranger in this toy's world (`together::Together::world`) might send now: the check's strangers
+    /// (a plan's `"world"`, chaos) ask it about once a second each, so a crowd looks and sounds real. `seat` is
+    /// the stranger's, `keeper` whether it keeps the world (then the toy's own world is plausible), `roll` a
+    /// fresh random number. Never called on a phone. None (the default): the strangers only echo what they hear.
+    fn stranger(&self, _seat: u8, _keeper: bool, _roll: u64) -> Option<String> {
+        None
+    }
     /// A gift the toy asks the frame to share now (`gift::Share`: the reader made one for a friend), asked once
     /// a frame: return it once per ask. None (the default): nothing to share.
     fn take_share(&mut self) -> Option<gift::Share> {
@@ -395,38 +413,6 @@ pub trait Toy: 'static {
     /// gifts.
     fn received(&mut self, _ctx: &mut Ctx, _gift: gift::Gift) -> bool {
         false
-    }
-}
-
-/// Words a toy places (`Toy::label`): a box in points (left, top, width, height), how shown it is (0..1),
-/// and its lines: the first a heading, the second quieter, the rest plain; dark ink (on a light ground)
-/// or light.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
-pub struct Label {
-    pub at: [f64; 4],
-    pub alpha: f64,
-    pub dark: bool,
-    pub lines: Vec<String>,
-}
-
-impl Label {
-    /// As the shell takes it: the box, the alpha and the ink (1 dark) on a first line, tab-separated, then
-    /// a line each.
-    pub fn text(&self) -> String {
-        let mut t = format!(
-            "{:.1}\t{:.1}\t{:.1}\t{:.1}\t{:.3}\t{}\n",
-            self.at[0],
-            self.at[1],
-            self.at[2],
-            self.at[3],
-            self.alpha.clamp(0.0, 1.0),
-            self.dark as u8
-        );
-        for l in &self.lines {
-            t.push_str(&l.replace(['\n', '\0'], " "));
-            t.push('\n');
-        }
-        t
     }
 }
 
@@ -632,6 +618,7 @@ impl<T: Toy> Host<T> {
             None => 0.0,
         };
         self.last_t = Some(t);
+        self.ctx.together.tick(t, self.toy.together().as_ref());
         // what the mark holds may come and go with what a host holds (Terra: a held toy's, while it is open)
         self.marks_step();
         self.play_frame(t);
@@ -780,7 +767,12 @@ pub(crate) fn shell_json<T: Toy>(
     let c = host.chrome();
     // (with native chrome the frame's buttons show too: always written)
     let native = host.ctx.native_chrome;
-    if !native && c.caption.is_none() && c.sheet.is_none() && c.title.is_none() && c.label.is_none()
+    if !native
+        && c.caption.is_none()
+        && c.sheet.is_none()
+        && c.title.is_none()
+        && c.label.is_none()
+        && c.world.is_none()
     {
         return Ok(());
     }
