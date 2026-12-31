@@ -24,6 +24,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(games());
     all.extend(gifts());
     all.extend(reflex_games());
     // (a study of the Earth crowded, for the headless check only: `crowd.rs`)
@@ -759,6 +760,21 @@ fn fire_and_reef() -> Vec<Door> {
             open: rooms::open::<fakarava::Fakarava>,
         },
     ]
+}
+
+/// Games people play, at home where they are played.
+fn games() -> Vec<Door> {
+    vec![Door {
+        id: "beigoma",
+        name: "Beigoma",
+        place: "Beigoma museum, Kawaguchi",
+        line: "Wind the cord and throw. Knock their top off the canvas.",
+        at: [beigoma::PLACE.0, beigoma::PLACE.1],
+        tint: [0.86, 0.60, 0.32],
+        degree: 2,
+        museum: beigoma::museum,
+        open: rooms::open::<beigoma::Beigoma>,
+    }]
 }
 
 /// Toys you leave for a friend: the gift rides in the link.

@@ -1,0 +1,1 @@
+{"_": "Before a match, a tap on the toy's hand changes how it plays: a bigger hand and a lower top each time (the tall takao, the chudaka, the filed-down pecha), and round again.", "size": [1179, 2556], "ppp": 3, "seconds": 5, "fps": 30, "strict_taps": true, "events": [{"t": 1.0, "tap": "hand 1"}, {"t": 2.5, "tap": "hand 1"}], "shots": [0.9, 1.4, 2.9, 4.5], "audio": true}
