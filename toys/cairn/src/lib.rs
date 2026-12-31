@@ -22,6 +22,10 @@ pub mod stones;
 pub mod view;
 pub mod weather;
 pub mod words;
+pub use words::museum;
+
+/// Where the cairn stands: the summit of Cairn Gorm (lon, lat).
+pub const PLACE: (f64, f64) = (-3.6423, 57.1171);
 
 use hand::{flat_down, Hand, LIFT, WAIT};
 use heap::Heap;

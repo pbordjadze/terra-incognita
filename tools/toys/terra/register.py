@@ -74,6 +74,7 @@ def door(a: argparse.Namespace) -> None:
              f'            place: {place},\n            line: {line},\n'
              f'            at: [{a.crate}::PLACE.0, {a.crate}::PLACE.1],\n'
              f'            tint: [{r:.2f}, {g:.2f}, {b:.2f}],\n            degree: {a.degree},\n'
+             f'            museum: {a.crate}::museum,\n'
              f'            open: rooms::open::<{a.crate}::{a.struct}>,\n        }},\n')
     head = f'fn {a.group}() -> Vec<Door> {{\n    vec![\n'
     compact = f'fn {a.group}() -> Vec<Door> {{\n    vec![Door {{\n'

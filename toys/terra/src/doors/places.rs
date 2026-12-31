@@ -786,6 +786,17 @@ fn gifts() -> Vec<Door> {
             museum: barrel::museum,
             open: rooms::open::<barrel::Barrel>,
         },
+        Door {
+            id: "cairn",
+            name: "Cairn",
+            place: "Cairn Gorm, Scotland",
+            line: "Add a stone to the cairn for a friend.",
+            at: [cairn::PLACE.0, cairn::PLACE.1],
+            tint: [0.70, 0.60, 0.50],
+            degree: 5,
+            museum: cairn::museum,
+            open: rooms::open::<cairn::Cairn>,
+        },
     ]
 }
 
