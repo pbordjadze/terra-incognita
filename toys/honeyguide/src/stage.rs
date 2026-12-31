@@ -488,7 +488,7 @@ pub fn museum() -> Vec<toy_kit::info::Exhibit> {
             "Bimbo's Books",
             "Ted Berenson, Klaybow Films, Cape Town, 1985 to 1987",
             "Sets and figures all of plasticine, moved by hand a frame at a time, the camera on rigs the studio built itself.",
-        )
+        ).at(18.42, -33.92)
         .see(
             "Read the history of the studio",
             "https://wiredspace.wits.ac.za/items/442ddc08-d53f-4680-a41f-7f5caaadfb25",
@@ -497,7 +497,7 @@ pub fn museum() -> Vec<toy_kit::info::Exhibit> {
             "The Yamaha DX7",
             "Six-operator FM synthesizer, 1983",
             "The classic synthesizer of 1980s pop: six oscillators for each note, sixteen notes at once.",
-        )
+        ).at(137.73, 34.71)
         .see(
             "Read how its chip works",
             "https://www.righto.com/2021/12/yamaha-dx7-chip-reverse-engineering.html",
@@ -506,7 +506,7 @@ pub fn museum() -> Vec<toy_kit::info::Exhibit> {
             "Reciprocal signaling in honeyguide-human mutualism",
             "Claire Spottiswoode, Keith Begg and Colleen Begg, Science, 2016",
             "Played back in Niassa, the hunters' call raised the chance of being led by a honeyguide from 33% to 66%.",
-        )
+        ).here()
         .see(
             "Read about the study",
             "https://www.cam.ac.uk/research/news/how-humans-and-wild-birds-collaborate-to-get-precious-resources-of-honey-and-wax",

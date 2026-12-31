@@ -568,17 +568,7 @@ impl Toy for SingingIce {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look("[Bird in Flight]", "Étienne-Jules Marey, Paris, 1886", "A slotted disc turned before the lens, laying many exposures on one glass plate: one bird became a fan of birds on black.")
-                .see("See the plate at the Met", "https://www.metmuseum.org/art/collection/search/286544"),
-            Exhibit::sound("The tinfoil phonograph", "Thomas Edison, Menlo Park, 1877", "A stylus dented tinfoil on a hand-cranked cylinder. Played back, the dents gave the voice again, thin and hissing.")
-                .see("See it at the Smithsonian", "https://amhistory.si.edu/documentsgallery/exhibitions/hear-my-voice/4.html"),
-            Exhibit::real("Ice that sings", "Frozen lakes, recorded by UiT The Arctic University of Norway", "In floating ice, high notes outrun low ones, so a far knock arrives as a falling whistle.")
-                .see("Hear the recordings at DataverseNO", "https://doi.org/10.18710/C2ONEX"),
-            Exhibit::place("Lake Baikal", "Siberia; the ice holds from February to April", "Go on a cold night. The clearest lake ice on Earth, black and a metre thick, cracks and booms around you.")
-                .see("Visit Baikal's protected areas", "https://zapovednoe-podlemorye.ru/"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {
@@ -605,3 +595,18 @@ impl Toy for SingingIce {
 }
 
 toy_kit::ios_shell!(SingingIce);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look("[Bird in Flight]", "Étienne-Jules Marey, Paris, 1886", "A slotted disc turned before the lens, laying many exposures on one glass plate: one bird became a fan of birds on black.").at(2.35, 48.86)
+            .see("See the plate at the Met", "https://www.metmuseum.org/art/collection/search/286544"),
+        Exhibit::sound("The tinfoil phonograph", "Thomas Edison, Menlo Park, 1877", "A stylus dented tinfoil on a hand-cranked cylinder. Played back, the dents gave the voice again, thin and hissing.").at(-74.33, 40.56)
+            .see("See it at the Smithsonian", "https://amhistory.si.edu/documentsgallery/exhibitions/hear-my-voice/4.html"),
+        Exhibit::real("Ice that sings", "Frozen lakes, recorded by UiT The Arctic University of Norway", "In floating ice, high notes outrun low ones, so a far knock arrives as a falling whistle.").at(18.97, 69.68)
+            .see("Hear the recordings at DataverseNO", "https://doi.org/10.18710/C2ONEX"),
+        Exhibit::place("Lake Baikal", "Siberia; the ice holds from February to April", "Go on a cold night. The clearest lake ice on Earth, black and a metre thick, cracks and booms around you.")
+            .see("Visit Baikal's protected areas", "https://zapovednoe-podlemorye.ru/"),
+    ]
+}

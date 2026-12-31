@@ -565,3 +565,8 @@ impl Toy for Tides {
 }
 
 toy_kit::ios_shell!(Tides);
+
+/// The museum card (`Toy::museum`), free so a host reads it without opening the toy (Terra's wings).
+pub fn museum() -> Vec<info::Exhibit> {
+    museum::exhibits()
+}

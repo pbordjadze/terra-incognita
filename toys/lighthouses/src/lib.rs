@@ -439,25 +439,26 @@ impl Toy for Lighthouses {
     }
 }
 
-fn museum() -> Vec<Exhibit> {
+/// The museum card (`Toy::museum`), free so a host reads it without opening the toy (Terra's wings).
+pub fn museum() -> Vec<Exhibit> {
     vec![
         Exhibit::look(
             "La Demoiselle et le violoncelliste",
             "Jean-François Laguionie, 1965",
             "His first film, made in Paul Grimault's studio: cut-out figures over painted seascapes. A cellist by the sea sets off a storm.",
-        )
+        ).at(2.35, 48.86)
         .see("Read about it at Premiers Plans", "https://www.premiersplans.org/en/film/la-demoiselle-et-le-violoncelliste"),
         Exhibit::sound(
             "Cello Concerto in D minor",
             "Édouard Lalo, 1876; the music of Laguionie's first film",
             "Here a cello plucks each light's flashes as you see them, and bows each ship home.",
-        )
+        ).at(2.35, 48.86)
         .see("Read about the concerto", "https://en.wikipedia.org/wiki/Cello_Concerto_(Lalo)"),
         Exhibit::real(
             "Sector lights and fog signals",
             "Ar-Men, 1881; La Vieille, 1887",
             "La Vieille shows white, red and green sectors. Each horn has its own pattern, so a ship can tell them apart.",
-        )
+        ).here()
         .see("Read about La Vieille", "https://en.wikipedia.org/wiki/La_Vieille"),
         Exhibit::place(
             "The Pointe du Raz",

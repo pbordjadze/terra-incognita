@@ -24,9 +24,13 @@ data class Chrome(
     val reaction: Reaction?,
     /** Friends can play the open toy together, each on their own phone (Together.kt). */
     val together: Together?,
+    /** The museum's wings as Earths of their own (Halls.kt), while the switch between them shows. */
+    val halls: Halls?,
 ) {
     /** `state`: "alone", "opening", "open", "lost" or "full"; `here`: how many are in the room, you too. */
     data class Together(val game: String, val most: Int, val state: String, val code: String?, val here: Int)
+    /** `shown`: the wing whose Earth shows ("look", "sound", "real" or "place"); `wings`: every one, in order. */
+    data class Halls(val shown: String, val wings: List<Wing>)
 
     /** `feel`: "love", "meh" or null; `laggy` apart from it. */
     data class Reaction(val feel: String?, val laggy: Boolean)
@@ -103,6 +107,9 @@ data class Chrome(
                 together = o.obj("together")?.let {
                     Together(it.getString("game"), it.getInt("most"), it.getString("state"), it.text("code"), it.getInt("here"))
                 },
+                halls = if (!o.has("halls")) null else o.obj("halls")?.let {
+                    Halls(it.getString("shown"), it.getJSONArray("wings").objects().map { w -> Wing(w.getString("kind"), w.getString("name")) })
+                },
             )
         }
 
@@ -145,6 +152,7 @@ object Say {
     fun press(i: Int) = """{"press":{"i":$i,"t":${now()}}}"""
     fun switch(i: Int, on: Boolean) = """{"switch":{"i":$i,"on":$on}}"""
     fun wing(kind: String) = """{"wing":{"kind":"$kind"}}"""
+    fun hall(kind: String) = """{"hall":{"kind":"$kind"}}"""
     fun reader(on: Boolean) = """{"reader":{"on":$on}}"""
     fun react(feel: String?, laggy: Boolean) = """{"react":{"feel":${feel?.let { "\"$it\"" } ?: "null"},"laggy":$laggy}}"""
     fun text(scale: Float) = """{"text":{"scale":$scale}}"""

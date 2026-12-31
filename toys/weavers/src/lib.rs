@@ -687,33 +687,7 @@ impl Toy for Weavers {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "The drawtoons",
-                "Denis Purchase and Alpha Film Studio, South Africa, from 1947",
-                "Advertisements drawn under the camera: pencilled, rubbed back to faint guides, then inked a section at a time, shot at each pause.",
-            )
-            .see("Read the history", "https://wiredspace.wits.ac.za/items/e774a306-52f8-406c-9f27-2df84c231cdd"),
-            Exhibit::sound(
-                "Kwela",
-                "South Africa's street music of the 1950s",
-                "Led by the pennywhistle, cheap and easy to carry. Here each weaver is a pennywhistle.",
-            )
-            .see("Read about kwela", "https://en.wikipedia.org/wiki/Kwela"),
-            Exhibit::real(
-                "The large communal nests of sociable weavers",
-                "Lowney, Bolopo, Krochuk and Thomson, Frontiers in Ecology and Evolution, 2020",
-                "Cooler than the air in summer, warmer in winter, with up to eight birds roosting in a chamber.",
-            )
-            .see("Read the paper", "https://www.frontiersin.org/journals/ecology-and-evolution/articles/10.3389/fevo.2020.570006/full"),
-            Exhibit::place(
-                "Kgalagadi Transfrontier Park",
-                "The southern Kalahari, South Africa and Botswana",
-                "Camelthorns grow in the dry beds of the Auob and the Nossob. Look up into them for the weavers' nests.",
-            )
-            .see("Read about the park", "https://en.wikipedia.org/wiki/Kgalagadi_Transfrontier_Park"),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -728,3 +702,34 @@ impl Toy for Weavers {
 }
 
 toy_kit::ios_shell!(Weavers);
+
+/// The museum card (`Toy::museum`), free so a host reads it without opening the toy (Terra's wings).
+pub fn museum() -> Vec<info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "The drawtoons",
+            "Denis Purchase and Alpha Film Studio, South Africa, from 1947",
+            "Advertisements drawn under the camera: pencilled, rubbed back to faint guides, then inked a section at a time, shot at each pause.",
+        ).at(28.05, -26.20)
+        .see("Read the history", "https://wiredspace.wits.ac.za/items/e774a306-52f8-406c-9f27-2df84c231cdd"),
+        Exhibit::sound(
+            "Kwela",
+            "South Africa's street music of the 1950s",
+            "Led by the pennywhistle, cheap and easy to carry. Here each weaver is a pennywhistle.",
+        ).at(28.05, -26.20)
+        .see("Read about kwela", "https://en.wikipedia.org/wiki/Kwela"),
+        Exhibit::real(
+            "The large communal nests of sociable weavers",
+            "Lowney, Bolopo, Krochuk and Thomson, Frontiers in Ecology and Evolution, 2020",
+            "Cooler than the air in summer, warmer in winter, with up to eight birds roosting in a chamber.",
+        ).here()
+        .see("Read the paper", "https://www.frontiersin.org/journals/ecology-and-evolution/articles/10.3389/fevo.2020.570006/full"),
+        Exhibit::place(
+            "Kgalagadi Transfrontier Park",
+            "The southern Kalahari, South Africa and Botswana",
+            "Camelthorns grow in the dry beds of the Auob and the Nossob. Look up into them for the weavers' nests.",
+        )
+        .see("Read about the park", "https://en.wikipedia.org/wiki/Kgalagadi_Transfrontier_Park"),
+    ]
+}

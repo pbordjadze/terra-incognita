@@ -568,26 +568,27 @@ impl Toy for Chasqui {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+/// The museum card (`Toy::museum`), free so a host reads it without opening the toy (Terra's wings).
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "El mito de Inkarri",
             "Mario Acha, Lima, 1977",
             "Guaman Poma's drawings of 1615, made into photographic collages and moved a frame at a time on acetates, in black and white.",
-        )
+        ).at(-77.04, -12.05)
         .see("Read about the film", "https://ars.electronica.art/newdigitaldeal/?p=6134"),
         Exhibit::sound(
             "The pututu",
             "Chavín de Huántar, Peru",
             "Conch shells cut for blowing. Each of Chavín's holds one steady note, and two played near in pitch beat against each other.",
-        )
+        ).at(-77.18, -9.59)
         .see("Read the acoustics study", "https://ccrma.stanford.edu/groups/chavin/pututus.html"),
         Exhibit::real(
             "The chasquis",
             "Guaman Poma, Nueva corónica, 1615",
             "He drew the runner with a white feather on his head, so the next could see him from far off, and a conch to call him.",
-        )
+        ).here()
         .see("See his drawing", "https://poma.kb.dk/permalink/2006/poma/352/en/text/"),
         Exhibit::place(
             "The Qhapaq Ñan",

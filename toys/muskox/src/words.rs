@@ -27,19 +27,19 @@ pub fn museum() -> Vec<Exhibit> {
             "En dukkedrøm (A Doll's Dream)",
             "Ivo Caprino, Norway, 1950",
             "Norway's first 35 mm colour film. His first puppets moved in front of the running camera, on strings from a keyboard played like an accordion.",
-        )
+        ).at(10.75, 59.91)
         .see("Read about Caprino", "https://snl.no/Ivo_Caprino"),
         Exhibit::sound(
             "The Hardanger fiddle",
             "Hardanger, Norway, the oldest known from 1651",
             "Four strings are bowed; the strings under them ring in sympathy. Here it plays the herd, and an accordion a friend.",
-        )
+        ).at(6.15, 60.37)
         .see("Read about it", "https://en.wikipedia.org/wiki/Hardanger_fiddle"),
         Exhibit::real(
             "Muskox: circle defense",
             "U.S. National Park Service, Gates of the Arctic",
             "Against a pack they form a tight circle facing out, calves inside. Now and then one charges, and quickly rejoins the others.",
-        )
+        ).at(-153.30, 67.78)
         .see(
             "Read the page",
             "https://www.nps.gov/gaar/learn/nature/muskox-circle-defense.htm",

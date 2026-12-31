@@ -62,19 +62,19 @@ pub fn museum() -> Vec<Exhibit> {
             "The Phasmatrope",
             "Henry Renno Heyl, Academy of Music, Philadelphia, February 5, 1870",
             "Posed photographs on wet plates, printed on thin glass and brought one by one into a lantern's beam. Heyl waltzed in it.",
-        )
+        ).at(-75.16, 39.95)
         .see("Read Heyl's account", "https://en.wikisource.org/wiki/Page:Popular_Science_Monthly_Volume_53.djvu/440"),
         Exhibit::sound(
             "The ratchet and pawl",
             "Heyl's wheel, with an orchestra playing the waltz",
             "A bar moved the wheel a picture at a time and worked the shutter. Here the click is the wheel's, and the music is the work.",
-        )
+        ).at(-75.16, 39.95)
         .see("Read about the shutter", "https://en.wikisource.org/wiki/Page:Popular_Science_Monthly_Volume_53.djvu/441"),
         Exhibit::real(
             "Raising the Barn",
             "Victor C. Dieffenbach, near Jonestown, Pennsylvania, 1955",
             "A dozen men lift the bent, the pikers push it up on twelve-foot poles, ropes keep it from going over. Then the plumb line.",
-        )
+        ).at(-76.48, 40.41)
         .see("Read his notes", "https://digitalcommons.ursinus.edu/shoemaker_documents/233"),
         Exhibit::place(
             "Lancaster County, Pennsylvania",

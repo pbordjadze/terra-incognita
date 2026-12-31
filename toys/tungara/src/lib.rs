@@ -443,26 +443,27 @@ impl Toy for Tungara {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+/// The museum card (`Toy::museum`), free so a host reads it without opening the toy (Terra's wings).
+pub fn museum() -> Vec<info::Exhibit> {
     use toy_kit::info::Exhibit;
     vec![
         Exhibit::look(
             "Quicker'n a Wink",
             "Harold Edgerton with Pete Smith, MGM, 1940",
             "An open shutter in a dark room and a stroboscope firing again and again: each flash adds one instant to the same picture.",
-        )
+        ).at(-71.09, 42.36)
         .see("Read about the film", "https://en.wikipedia.org/wiki/Quicker%27n_a_Wink"),
         Exhibit::sound(
             "The Voder",
             "Homer Dudley, Bell Labs, 1939",
             "A buzz or a hiss through ten filters, each opened by a key, the pitch on a foot pedal. Here each frog has one.",
-        )
+        ).at(-74.01, 40.74)
         .see("Read about the Voder", "https://en.wikipedia.org/wiki/Voder"),
         Exhibit::real(
             "Female preferences for more elaborate signals",
             "Luke Larter and Michael Ryan, 2023",
             "In bigger choruses a rival's whine covers more chucks. Females then prefer calls with more of them.",
-        )
+        ).here()
         .see("Read the paper", "https://par.nsf.gov/servlets/purl/10554926"),
         Exhibit::place(
             "Gamboa, Panama",

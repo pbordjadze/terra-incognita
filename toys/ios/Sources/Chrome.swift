@@ -77,6 +77,13 @@ struct Chrome: Decodable, Equatable {
     /// the room's state ("alone", "opening", "open", "lost" or "full"), its code, and how many are in it.
     struct Together: Decodable, Equatable { let game: String; let most: Int; let state: String; let code: String?; let here: Int }
     let together: Together?
+    /// The museum's wings as Earths of their own (Halls.swift), while the switch between them shows.
+    struct Halls: Decodable, Equatable {
+        struct Wing: Decodable, Equatable { let kind: String; let name: String }
+        let shown: String
+        let wings: [Wing]
+    }
+    let halls: Halls?
 }
 
 /// What the socket to the relay should do ("open" a path, "send" a text, "close").

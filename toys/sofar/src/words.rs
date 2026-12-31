@@ -35,7 +35,7 @@ pub fn museum() -> Vec<Exhibit> {
             "The Photography of Sound Waves",
             "R. W. Wood, University of Wisconsin, 1900",
             "A spark cracks, and a second spark lights it a moment later through a big lens and a knife edge. The crack's wave shows as a ring of light and shade.",
-        )
+        ).at(-89.40, 43.07)
         .see(
             "Read his article",
             "https://en.wikisource.org/wiki/Popular_Science_Monthly/Volume_57/August_1900/The_Photography_of_Sound_Waves",
@@ -44,13 +44,13 @@ pub fn museum() -> Vec<Exhibit> {
             "The siren",
             "Charles Cagniard de la Tour, 1819",
             "A disc of holes turning over a jet of air. The faster it turns, the higher it sings. Let it run down and the note falls, like a whale's call.",
-        )
+        ).at(2.35, 48.86)
         .see("Read about the siren", "https://en.wikipedia.org/wiki/Siren_(alarm)"),
         Exhibit::real(
             "The SOFAR channel",
             "Maurice Ewing and J. Lamar Worzel, 1944",
             "A hydrophone hung deep from the Saluda heard small charges set off up to 900 miles away. Each ended so sharply no one could miss it.",
-        )
+        ).at(-70.67, 41.52)
         .see(
             "Read the history",
             "https://dosits.org/science/movement/sofar-channel/history-of-the-sofar-channel/",

@@ -24,6 +24,7 @@ fn together_first() -> Vec<Door> {
             tint: [0.98, 0.86, 0.52],
             degree: 1,
             open: rooms::open::<lighthouses::Lighthouses>,
+            museum: lighthouses::museum,
         },
         Door {
             id: "tides",
@@ -34,6 +35,7 @@ fn together_first() -> Vec<Door> {
             tint: [0.62, 0.78, 0.86],
             degree: 3,
             open: rooms::open::<tides::Tides>,
+            museum: tides::museum,
         },
         Door {
             id: "pteroptyx",
@@ -44,6 +46,7 @@ fn together_first() -> Vec<Door> {
             tint: [0.78, 0.98, 0.40],
             degree: 5,
             open: rooms::open::<pteroptyx::Pteroptyx>,
+            museum: pteroptyx::museum,
         },
         Door {
             id: "wrens",
@@ -54,6 +57,7 @@ fn together_first() -> Vec<Door> {
             tint: [0.90, 0.62, 0.40],
             degree: 7,
             open: rooms::open::<wrens::Wrens>,
+            museum: wrens::museum,
         },
         Door {
             id: "silbo",
@@ -64,6 +68,7 @@ fn together_first() -> Vec<Door> {
             tint: [0.96, 0.80, 0.60],
             degree: 2,
             open: rooms::open::<silbo::Silbo>,
+            museum: silbo::museum,
         },
         Door {
             id: "tungara",
@@ -74,6 +79,7 @@ fn together_first() -> Vec<Door> {
             tint: [0.60, 0.90, 0.66],
             degree: 4,
             open: rooms::open::<tungara::Tungara>,
+            museum: tungara::museum,
         },
         Door {
             id: "spawning",
@@ -84,6 +90,7 @@ fn together_first() -> Vec<Door> {
             tint: [0.98, 0.56, 0.66],
             degree: 6,
             open: rooms::open::<spawning::Spawning>,
+            museum: spawning::words::museum,
         },
         Door {
             id: "sofar",
@@ -94,6 +101,7 @@ fn together_first() -> Vec<Door> {
             tint: [0.74, 0.82, 0.94],
             degree: 8,
             open: rooms::open::<sofar::Sofar>,
+            museum: sofar::words::museum,
         },
     ]
 }
@@ -111,6 +119,7 @@ fn together_second() -> Vec<Door> {
             tint: [0.96, 0.74, 0.30],
             degree: 1,
             open: rooms::open::<honeyguide::Honeyguide>,
+            museum: honeyguide::museum,
         },
         Door {
             id: "muskox",
@@ -121,6 +130,7 @@ fn together_second() -> Vec<Door> {
             tint: [0.80, 0.70, 0.58],
             degree: 3,
             open: rooms::open::<muskox::Muskox>,
+            museum: muskox::words::museum,
         },
         Door {
             id: "chasqui",
@@ -131,6 +141,7 @@ fn together_second() -> Vec<Door> {
             tint: [0.94, 0.50, 0.36],
             degree: 5,
             open: rooms::open::<chasqui::Chasqui>,
+            museum: chasqui::museum,
         },
         Door {
             id: "chappe",
@@ -141,6 +152,7 @@ fn together_second() -> Vec<Door> {
             tint: [0.70, 0.74, 0.96],
             degree: 7,
             open: rooms::open::<chappe::Chappe>,
+            museum: chappe::museum::museum,
         },
         Door {
             id: "carousel",
@@ -151,6 +163,7 @@ fn together_second() -> Vec<Door> {
             tint: [0.86, 0.90, 0.98],
             degree: 2,
             open: rooms::open::<carousel::Carousel>,
+            museum: carousel::words::museum,
         },
         Door {
             id: "weavers",
@@ -161,6 +174,7 @@ fn together_second() -> Vec<Door> {
             tint: [0.90, 0.80, 0.46],
             degree: 4,
             open: rooms::open::<weavers::Weavers>,
+            museum: weavers::museum,
         },
         Door {
             id: "seine",
@@ -171,6 +185,7 @@ fn together_second() -> Vec<Door> {
             tint: [0.40, 0.78, 0.88],
             degree: 6,
             open: rooms::open::<seine::Seine>,
+            museum: seine::words::museum,
         },
         Door {
             id: "barnraising",
@@ -181,6 +196,7 @@ fn together_second() -> Vec<Door> {
             tint: [0.90, 0.38, 0.40],
             degree: 8,
             open: rooms::open::<barnraising::Barn>,
+            museum: barnraising::words::museum,
         },
     ]
 }

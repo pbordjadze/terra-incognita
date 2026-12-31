@@ -509,14 +509,15 @@ impl Toy for Pteroptyx {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+/// The museum card (`Toy::museum`), free so a host reads it without opening the toy (Terra's wings).
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "Amazing Incidents",
             "Payut Ngaokrachang, Bangkok, 1955",
             "A silent 16 mm short of a Bangkok street, drawn by hand, 24 cels a second. For cels, Payut tried discarded hospital X-ray film.",
-        )
+        ).at(100.50, 13.75)
         .see(
             "Read about Payut Ngaokrachang",
             "https://artsandculture.google.com/story/sAXhQtVXnGgZWQ",
@@ -525,13 +526,13 @@ fn museum() -> Vec<info::Exhibit> {
             "The piphat ensemble",
             "Thailand",
             "Xylophones and gongs led by the ranat ek, its time kept by the small ching cymbals.",
-        )
+        ).at(100.50, 13.75)
         .see("Read about the piphat", "https://en.wikipedia.org/wiki/Piphat"),
         Exhibit::real(
             "Fireflies that flash as one",
             "Pteroptyx, the Selangor River",
             "Males gather on the trees and flash up to four times a second. They can fall into step within two or three flashes.",
-        )
+        ).here()
         .see(
             "Read a firefly cameraman's account",
             "https://www.sma.org.sg/sma_news/3104/news/3104n12.html",

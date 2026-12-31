@@ -33,25 +33,25 @@ pub fn museum() -> Vec<Exhibit> {
             "Light paintings",
             "Bill Ham, the Avalon Ballroom, San Francisco, 1966",
             "Coloured liquids on an overhead projector, moved by his own hands while the band played.",
-        )
+        ).at(-122.42, 37.77)
         .see("Read about Bill Ham", "https://billhamlights.com/?p=81"),
         Exhibit::sound(
             "Light Sound Dimension",
             "Bill Ham, Fred Marshall and Jerry Granelli, San Francisco, 1967",
             "His light and their experimental jazz, a bass and drums, in one show.",
-        )
+        ).at(-122.42, 37.77)
         .see("Read about Fred Marshall", "https://encyclopediaofarkansas.net/entries/fred-calvin-marshall-3759"),
         Exhibit::real(
             "Mass coral spawning",
             "The Great Barrier Reef, first described in 1984",
             "Colonies release bundles of eggs and sperm after dark. The bundles float up and open, and eggs meet another colony's sperm.",
-        )
+        ).here()
         .see("Read the explainer", "https://theconversation.com/explainer-mass-coral-spawning-a-wonder-of-the-natural-world-87253"),
         Exhibit::real(
             "Waiting for moonrise",
             "Lin, Takahashi, Mulla and Nozawa, PNAS, 2021",
             "After the full moon the moon rises about 48 minutes later each night. The corals they studied spawned in the dark before it.",
-        )
+        ).at(121.61, 25.04)
         .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC8403928"),
         Exhibit::place(
             "Heron Island, Queensland",

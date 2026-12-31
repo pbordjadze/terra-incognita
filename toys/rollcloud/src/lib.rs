@@ -400,33 +400,7 @@ impl Toy for RollCloud {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Visual simulation of clouds",
-                "Geoffrey Y. Gardner, Grumman Aerospace, SIGGRAPH 1985",
-                "Clouds for flight simulators: ellipsoids whose shading and edges are thinned by a sum of sine waves.",
-            )
-            .see("Read Grumman's Computer and Image (Computer History Museum)", "https://tcm.computerhistory.org/CHMfiles/Grumman%20Aerospace,%20Computer%20and%20Image,%201984.pdf"),
-            Exhibit::sound(
-                "The audio variometer",
-                "A glider's climb rate, as a tone",
-                "The faster the glider climbs, the higher and quicker the beeps, so the pilot keeps their eyes outside.",
-            )
-            .see("Read about variometers", "https://en.wikipedia.org/wiki/Variometer"),
-            Exhibit::real(
-                "The Morning Glory",
-                "R. K. Smith, Burketown expeditions from 1979",
-                "Sea breezes from both coasts of Cape York meet overnight. The bore they set off rolls up cloud by dawn.",
-            )
-            .see("Read Smith's project page", "https://www.meteo.physik.uni-muenchen.de/~roger/AustralianProjects/TheMorningGlory/TheMorningGlory.html"),
-            Exhibit::place(
-                "Burketown, Queensland",
-                "Late September to mid-October, before dawn",
-                "Glider pilots gather here each spring to soar the roll cloud's lift.",
-            )
-            .see("Read Gliding Australia's account", "https://www.magazine.glidingaustralia.org/features/riding-the-morning-glory"),
-        ]
+        crate::museum()
     }
 
     fn style(&self) -> Option<info::Style> {
@@ -463,6 +437,37 @@ impl Toy for RollCloud {
 const _: () = assert!(TRAIN.len() == 4);
 
 toy_kit::ios_shell!(RollCloud);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Visual simulation of clouds",
+            "Geoffrey Y. Gardner, Grumman Aerospace, SIGGRAPH 1985",
+            "Clouds for flight simulators: ellipsoids whose shading and edges are thinned by a sum of sine waves.",
+        ).at(-73.48, 40.75)
+        .see("Read Grumman's Computer and Image (Computer History Museum)", "https://tcm.computerhistory.org/CHMfiles/Grumman%20Aerospace,%20Computer%20and%20Image,%201984.pdf"),
+        Exhibit::sound(
+            "The audio variometer",
+            "A glider's climb rate, as a tone",
+            "The faster the glider climbs, the higher and quicker the beeps, so the pilot keeps their eyes outside.",
+        ).here()
+        .see("Read about variometers", "https://en.wikipedia.org/wiki/Variometer"),
+        Exhibit::real(
+            "The Morning Glory",
+            "R. K. Smith, Burketown expeditions from 1979",
+            "Sea breezes from both coasts of Cape York meet overnight. The bore they set off rolls up cloud by dawn.",
+        ).here()
+        .see("Read Smith's project page", "https://www.meteo.physik.uni-muenchen.de/~roger/AustralianProjects/TheMorningGlory/TheMorningGlory.html"),
+        Exhibit::place(
+            "Burketown, Queensland",
+            "Late September to mid-October, before dawn",
+            "Glider pilots gather here each spring to soar the roll cloud's lift.",
+        )
+        .see("Read Gliding Australia's account", "https://www.magazine.glidingaustralia.org/features/riding-the-morning-glory"),
+    ]
+}
 
 #[cfg(test)]
 mod tests {

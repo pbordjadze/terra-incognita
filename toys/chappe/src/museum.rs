@@ -14,19 +14,19 @@ pub fn museum() -> Vec<Exhibit> {
             "The Diorama",
             "Louis Daguerre and Charles-Marie Bouton, Paris, 1822",
             "One cloth painted on both faces. Lit from the front it was day; as the light moved behind, night came through.",
-        )
+        ).at(2.35, 48.86)
         .see("Read Daguerre's own account", "https://archive.org/details/historiqueetdesc00dagu"),
         Exhibit::sound(
             "The serinette",
             "a small barrel organ, eastern France, from the first half of the 1700s",
             "A crank turns a pinned barrel and ten small pipes play, to teach canaries their tunes. Here each signal is two of its notes.",
-        )
+        ).at(6.13, 48.30)
         .see("Read about the serinette", "https://en.wikipedia.org/wiki/Serinette"),
         Exhibit::real(
             "The Chappe telegraph",
             "Lille to Paris, 1794",
             "About fifteen towers over 230 km. On 15 August 1794 it brought Paris the news that Le Quesnoy was retaken, about an hour after.",
-        )
+        ).here()
         .see("Read about the telegraph", "https://en.wikipedia.org/wiki/Chappe_telegraph"),
         Exhibit::place(
             "Montmartre",

@@ -473,33 +473,7 @@ impl Toy for JellyfishLake {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "The zoopraxiscope's discs",
-                "Eadweard Muybridge, San Francisco, 1880",
-                "Figures stretched long and painted as black silhouettes round a 16-inch glass disc, spun in a projector to move on a screen.",
-            )
-            .see("See the zoopraxiscope at Kingston Museum", "https://muybridgeinkingston.co.uk/highlights/"),
-            Exhibit::sound(
-                "The Symphonion",
-                "The Symphonion company, Leipzig, 1885",
-                "The first musical box to play a disc. A turning steel disc plucks a tuned steel comb.",
-            )
-            .see("See one at the Science Museum Group", "https://collection.sciencemuseumgroup.org.uk/objects/co5909"),
-            Exhibit::real(
-                "The golden jellyfish's migration",
-                "Mastigias in Ongeim'l Tketau, Palau, studied by Dawson and Hamner",
-                "At dawn they swim east toward the rising sun. They stop where the shore trees' shadows begin.",
-            )
-            .see("Read about it at UC Merced", "https://marinelakes.ucmerced.edu/Lakes/OTMigrate.html"),
-            Exhibit::place(
-                "Jellyfish Lake, Mecherchar, Palau",
-                "A 45-minute boat ride from Koror, on a tour",
-                "You need a Koror State permit ($100). Snorkel only, no scuba: the deep water has no oxygen.",
-            )
-            .see("Plan a visit with Koror State", "https://kororstategov.com/tourist.html"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -536,3 +510,34 @@ impl Toy for JellyfishLake {
 }
 
 toy_kit::ios_shell!(JellyfishLake);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "The zoopraxiscope's discs",
+            "Eadweard Muybridge, San Francisco, 1880",
+            "Figures stretched long and painted as black silhouettes round a 16-inch glass disc, spun in a projector to move on a screen.",
+        ).at(-122.42, 37.77)
+        .see("See the zoopraxiscope at Kingston Museum", "https://muybridgeinkingston.co.uk/highlights/"),
+        Exhibit::sound(
+            "The Symphonion",
+            "The Symphonion company, Leipzig, 1885",
+            "The first musical box to play a disc. A turning steel disc plucks a tuned steel comb.",
+        ).at(12.37, 51.34)
+        .see("See one at the Science Museum Group", "https://collection.sciencemuseumgroup.org.uk/objects/co5909"),
+        Exhibit::real(
+            "The golden jellyfish's migration",
+            "Mastigias in Ongeim'l Tketau, Palau, studied by Dawson and Hamner",
+            "At dawn they swim east toward the rising sun. They stop where the shore trees' shadows begin.",
+        ).here()
+        .see("Read about it at UC Merced", "https://marinelakes.ucmerced.edu/Lakes/OTMigrate.html"),
+        Exhibit::place(
+            "Jellyfish Lake, Mecherchar, Palau",
+            "A 45-minute boat ride from Koror, on a tour",
+            "You need a Koror State permit ($100). Snorkel only, no scuba: the deep water has no oxygen.",
+        )
+        .see("Plan a visit with Koror State", "https://kororstategov.com/tourist.html"),
+    ]
+}

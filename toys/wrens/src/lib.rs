@@ -516,42 +516,7 @@ impl Toy for Wrens {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Symphonie Diagonale",
-                "Viking Eggeling with Erna Niemeyer, Berlin, 1924",
-                "Paper cut-outs and tin foil figures, photographed a frame at a time: white shapes on black. Silent.",
-            )
-            .see(
-                "See it at the Museo Reina Sofía",
-                "https://www.museoreinasofia.es/en/collection/artwork/symphonie-diagonale-diagonal-symphony",
-            ),
-            Exhibit::sound(
-                "The theremin",
-                "Lev Termen, Petrograd, 1920",
-                "Played without a touch: one hand near an antenna sets the pitch, the other the loudness. Here two of them sing the wrens.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Theremin"),
-            Exhibit::real(
-                "Antiphonal four-part synchronized chorusing in a Neotropical wren",
-                "Mann, Dingess and Slater, Biology Letters, 2006",
-                "He sings A and C, she B and D, with no overlap, again and again for up to two minutes.",
-            )
-            .see(
-                "Read the paper",
-                "https://pmc.ncbi.nlm.nih.gov/articles/PMC1617190",
-            ),
-            Exhibit::place(
-                "Yanayacu Biological Station, Napo, Ecuador",
-                "Just west of Cosanga, 2,163 m up the Andes' eastern slope",
-                "Cloud forest, with bamboo where the wrens live. Listen there for one song from two birds.",
-            )
-            .see(
-                "Read about the station",
-                "https://www.uoguelph.ca/nadsfly/Tach/WorldTachs/TachPhylo/PhyloexpeditionEcuador2012.html",
-            ),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -566,3 +531,43 @@ impl Toy for Wrens {
 }
 
 toy_kit::ios_shell!(Wrens);
+
+/// The museum card (`Toy::museum`), free so a host reads it without opening the toy (Terra's wings).
+pub fn museum() -> Vec<info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Symphonie Diagonale",
+            "Viking Eggeling with Erna Niemeyer, Berlin, 1924",
+            "Paper cut-outs and tin foil figures, photographed a frame at a time: white shapes on black. Silent.",
+        ).at(13.40, 52.52)
+        .see(
+            "See it at the Museo Reina Sofía",
+            "https://www.museoreinasofia.es/en/collection/artwork/symphonie-diagonale-diagonal-symphony",
+        ),
+        Exhibit::sound(
+            "The theremin",
+            "Lev Termen, Petrograd, 1920",
+            "Played without a touch: one hand near an antenna sets the pitch, the other the loudness. Here two of them sing the wrens.",
+        ).at(30.32, 59.94)
+        .see("Read about it", "https://en.wikipedia.org/wiki/Theremin"),
+        Exhibit::real(
+            "Antiphonal four-part synchronized chorusing in a Neotropical wren",
+            "Mann, Dingess and Slater, Biology Letters, 2006",
+            "He sings A and C, she B and D, with no overlap, again and again for up to two minutes.",
+        ).here()
+        .see(
+            "Read the paper",
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC1617190",
+        ),
+        Exhibit::place(
+            "Yanayacu Biological Station, Napo, Ecuador",
+            "Just west of Cosanga, 2,163 m up the Andes' eastern slope",
+            "Cloud forest, with bamboo where the wrens live. Listen there for one song from two birds.",
+        )
+        .see(
+            "Read about the station",
+            "https://www.uoguelph.ca/nadsfly/Tach/WorldTachs/TachPhylo/PhyloexpeditionEcuador2012.html",
+        ),
+    ]
+}

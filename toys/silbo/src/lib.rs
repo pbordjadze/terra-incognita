@@ -460,39 +460,7 @@ impl Toy for Silbo {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Garbancito de la Mancha",
-                "Arturo Moreno and José María Blay, Balet y Blay, Barcelona, 1945",
-                "Europe's first cel-animated feature, and the first animated film in colour shot outside the United States, on Dufay's colour film.",
-            )
-            .see("Read about it", "https://es.wikipedia.org/wiki/Garbancito_de_la_Mancha"),
-            Exhibit::sound(
-                "Jacinto Guerrero",
-                "Composer of zarzuelas, Ajofrín 1895 to Madrid 1951",
-                "He scored Garbancito. Here a guitar, goats' bells and the whistles come off a 1940s optical sound track instead.",
-            )
-            .see("Read about him", "https://es.wikipedia.org/wiki/Jacinto_Guerrero"),
-            Exhibit::real(
-                "Neural processing of a whistled language",
-                "M. Carreiras and others, Nature, 2005",
-                "Five whistlers lay in a scanner and heard Silbo. Their brains took it in where they take in speech.",
-            )
-            .see(
-                "Read about the study",
-                "https://www.washington.edu/news/2005/01/05/shepherds-whistle-while-they-work-and-brains-process-sounds-as-language/",
-            ),
-            Exhibit::place(
-                "Silbo Gomero, La Gomera, Canary Islands",
-                "On UNESCO's list since 2009",
-                "Taught in the island's schools since 1999. Listen for it at a fiesta.",
-            )
-            .see(
-                "Read UNESCO's page",
-                "https://ich.unesco.org/en/RL/whistled-language-of-the-island-of-la-gomera-canary-islands-the-silbo-gomero-00172",
-            ),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -507,3 +475,40 @@ impl Toy for Silbo {
 }
 
 toy_kit::ios_shell!(Silbo);
+
+/// The museum card (`Toy::museum`), free so a host reads it without opening the toy (Terra's wings).
+pub fn museum() -> Vec<info::Exhibit> {
+    use info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Garbancito de la Mancha",
+            "Arturo Moreno and José María Blay, Balet y Blay, Barcelona, 1945",
+            "Europe's first cel-animated feature, and the first animated film in colour shot outside the United States, on Dufay's colour film.",
+        ).at(2.17, 41.39)
+        .see("Read about it", "https://es.wikipedia.org/wiki/Garbancito_de_la_Mancha"),
+        Exhibit::sound(
+            "Jacinto Guerrero",
+            "Composer of zarzuelas, Ajofrín 1895 to Madrid 1951",
+            "He scored Garbancito. Here a guitar, goats' bells and the whistles come off a 1940s optical sound track instead.",
+        ).at(-3.70, 40.42)
+        .see("Read about him", "https://es.wikipedia.org/wiki/Jacinto_Guerrero"),
+        Exhibit::real(
+            "Neural processing of a whistled language",
+            "M. Carreiras and others, Nature, 2005",
+            "Five whistlers lay in a scanner and heard Silbo. Their brains took it in where they take in speech.",
+        ).here()
+        .see(
+            "Read about the study",
+            "https://www.washington.edu/news/2005/01/05/shepherds-whistle-while-they-work-and-brains-process-sounds-as-language/",
+        ),
+        Exhibit::place(
+            "Silbo Gomero, La Gomera, Canary Islands",
+            "On UNESCO's list since 2009",
+            "Taught in the island's schools since 1999. Listen for it at a fiesta.",
+        )
+        .see(
+            "Read UNESCO's page",
+            "https://ich.unesco.org/en/RL/whistled-language-of-the-island-of-la-gomera-canary-islands-the-silbo-gomero-00172",
+        ),
+    ]
+}
