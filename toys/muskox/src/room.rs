@@ -126,11 +126,14 @@ impl Room {
         for n in line.take_news() {
             self.news(n, w);
         }
+        // the keeper is the lowest seat here: only its world and its echoes are taken
+        let keeper_seat = line.here().first().map(|s| *s as usize);
         for m in line.take() {
             let Some(msg) = Msg::read(&m.text) else {
                 continue;
             };
-            self.message(m.from as usize, msg, w, now);
+            let from = m.from as usize;
+            self.message(from, Some(from) == keeper_seat, msg, w, now);
         }
         for (q, s) in self.echo.drain(..) {
             line.send(Msg::Echo { q, s }.text());
@@ -257,9 +260,9 @@ impl Room {
         }
     }
 
-    fn message(&mut self, from: usize, msg: Msg, w: &mut World, now: f64) {
+    fn message(&mut self, from: usize, by_keeper: bool, msg: Msg, w: &mut World, now: f64) {
         match msg {
-            Msg::World(s) => self.adopt(&s, w, now),
+            Msg::World(s) if by_keeper => self.adopt(&s, w, now),
             Msg::Aim { h } if self.keeper && from < SEATS => {
                 let k = slot_of(from);
                 w.steer[k].aim = h.map(|h| (from_mr(h), w.t + 0.8));
@@ -448,6 +451,31 @@ mod tests {
         r.adopt(&Snap::of(&keeper, &r.seats), &mut mine, 1.1);
         assert!(!mine.oxen[k].home());
         assert!(r.predicted.is_none());
+    }
+
+    #[test]
+    fn only_the_keepers_world_is_taken() {
+        use toy_kit::together::{Ask, Together};
+        let g = Together::new("muskox", SEATS as u8);
+        let mut line = Line::default();
+        line.ask(Ask::Join("BCDF".into()), Some(&g));
+        line.ask(Ask::Got(r#"{"you":2,"here":[0,1,2]}"#.into()), Some(&g));
+        let mut w = World::new(3);
+        let mut r = Room::new();
+        r.run(&mut line, &mut w, 0.0, 1.0 / 60.0);
+        assert!(!r.keeper && !r.heard);
+        let theirs = World::new(9);
+        let text = Msg::World(Snap::of(&theirs, &r.seats)).text();
+        let hand = |line: &mut Line, from: u8| {
+            let raw = serde_json::json!({ "from": from, "m": text }).to_string();
+            line.ask(Ask::Got(raw), None);
+        };
+        hand(&mut line, 1);
+        r.run(&mut line, &mut w, 0.1, 1.0 / 60.0);
+        assert!(!r.heard, "a world from seat 1, not the keeper, was taken");
+        hand(&mut line, 0);
+        r.run(&mut line, &mut w, 0.2, 1.0 / 60.0);
+        assert!(r.heard, "the keeper's world was not taken");
     }
 
     #[test]
