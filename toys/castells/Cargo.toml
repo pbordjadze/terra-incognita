@@ -1,0 +1,23 @@
+[package]
+name = "castells"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Castells (a working title): a human tower at the Concurs in Tarragona's old bullring, for many fingers at once; every finger is a pair of hands in the pinya. Jointed dolls posed a crank-turn at a time, as Segundo de Chomón animated them for Pathé (1909)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "castells-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
