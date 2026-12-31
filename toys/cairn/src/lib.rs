@@ -138,12 +138,16 @@ impl Cairn {
         let start = toy_kit::work_clock();
         while self.built < stones::walkers().len() || self.settling > 0 {
             if self.settling == 0 {
+                self.heap.clear_foot();
                 self.heap.walker(self.built);
                 self.built += 1;
                 self.settling = 260;
             }
             self.heap.step_on(false);
             self.settling -= 1;
+            if self.settling == 0 && self.built == stones::walkers().len() {
+                self.heap.clear_foot();
+            }
             if self.built == stones::walkers().len()
                 && self.settling == 0
                 && self.extra < 20
@@ -352,9 +356,6 @@ impl Cairn {
     /// then the one in the hand.
     fn stones(&mut self) {
         let today = self.day_now();
-        let glint = self.passage.as_ref().map_or(0.0, |p| {
-            (1.0 - (p.clock - passage::DEVELOP - 1.0).abs() / 1.5).max(0.0)
-        });
         self.order.clear();
         self.order
             .extend((0..self.heap.metas.len()).filter(|&i| self.heap.metas[i].who == Who::Hill));
@@ -366,12 +367,8 @@ impl Cairn {
         self.drawn.clear();
         for &i in &self.order {
             let (b, m) = (&self.heap.world.bodies[i], &self.heap.metas[i]);
-            self.drawn.push(drawn(
-                b,
-                m.seed,
-                (today - m.day as f64) / 365.25,
-                if m.who == Who::Sender { glint } else { 0.0 },
-            ));
+            self.drawn
+                .push(drawn(b, m.seed, (today - m.day as f64) / 365.25, 0.0));
         }
         if let Some(h) = &self.hand {
             // (held up in the full light, out of the cairn's shade)
@@ -417,7 +414,7 @@ impl Toy for Cairn {
             layout: Layout::new(size, ctx.ppp),
             still: ctx.reduce_motion,
             hand: None,
-            next: 1843,
+            next: stones::handy(1843),
             rng: Rng::new(0xCA12),
             ask: false,
             arrow: 0.0,

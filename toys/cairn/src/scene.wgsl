@@ -8,7 +8,7 @@
 struct Stone {
   // centre x, y (m), turn (rad), reach (m)
   a: vec4<f32>,
-  // corners, seed 0..1, age in years, a glint 0..1 (the stone a friend left, as the print comes up)
+  // corners, seed 0..1, age in years, a glint 0..1 (the stone in the hand, held up in the light)
   b: vec4<f32>,
   v: array<vec4<f32>, 5>,
 };

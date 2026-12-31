@@ -19,6 +19,9 @@ const GROUND_DRAG: f64 = 4.0;
 pub const EPOCH_2026: f64 = 1_767_225_600.0;
 const Y_LO: f64 = -1.5;
 const Y_HI: f64 = 3.5;
+/// How far out from the cairn's middle (m) the hill's walkers' stones are left lying: inside a phone's
+/// picture.
+const FOOT: f64 = 1.22;
 
 #[derive(Clone, Debug)]
 pub struct Heap {
@@ -104,15 +107,15 @@ impl Heap {
         self.step_on(true)
     }
 
-    /// One step; `ground`: the snow and the flank take a moving stone's speed (not while the hill's own
-    /// walkers' stones are first laid, which settle as they always have).
-    pub fn step_on(&mut self, ground: bool) -> bool {
+    /// One step; `wedged`: the stones at rest are held by the ones round them (`World::wedged`; not while
+    /// the hill's own walkers' stones are first laid, which jostle into place).
+    pub fn step_on(&mut self, wedged: bool) -> bool {
         // a stone come down off the cairn onto the summit's snow and gravel: they take its speed (it
         // ploughs in and stops within a stride or two of the foot, instead of skating away down the hill)
         let held = (-physics::STEP * GROUND_DRAG).exp();
         let tumble = (-physics::STEP * 2.5).exp();
         for i in 0..self.metas.len() {
-            if !ground || matches!(self.metas[i].who, Who::Hill | Who::Ground) {
+            if matches!(self.metas[i].who, Who::Hill | Who::Ground) {
                 continue;
             }
             let b = &mut self.world.bodies[i];
@@ -127,6 +130,7 @@ impl Heap {
                 b.w *= tumble;
             }
         }
+        self.world.wedged = wedged;
         self.world.step();
         self.world.listen();
         let gone: Vec<usize> = self
@@ -160,6 +164,22 @@ impl Heap {
         };
         self.put(m, p, a, 0.25);
         true
+    }
+
+    /// The hill's own walkers' stones that rolled off the cairn out to the picture's edge, taken away (a
+    /// walker puts a fallen stone back up, or it lies out of sight down the slope): what is left of them
+    /// is on the cairn or at its foot.
+    pub fn clear_foot(&mut self) {
+        let off: Vec<usize> = self
+            .loose()
+            .filter(|&i| {
+                let b = &self.world.bodies[i];
+                self.metas[i].who == Who::Walker && b.p[0].abs() + b.shape.r > FOOT
+            })
+            .collect();
+        for &i in off.iter().rev() {
+            self.remove(i);
+        }
     }
 
     /// Which loose stones have nothing resting on them: the ones the wind can reach.

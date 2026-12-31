@@ -110,20 +110,28 @@ fn through_paper(uv: vec2<f32>, px: vec2<f32>, seen: vec2<f32>) -> f32 {
   let across = vec2<f32>(-along.y, along.x);
   var soft = 0.0;
   var wide = 0.0;
+  var halo = 0.0;
   for (var j = 0; j < 8; j++) {
     let t = f32(j) * 0.785398 + 0.4;
-    let o = (along * cos(t) * 3.2 + across * sin(t) * 1.6) * k;
+    let o = (along * cos(t) * 4.2 + across * sin(t) * 2.2) * k;
     soft += textureSampleLevel(neg, samp, uv + o * texel, 0.0).r;
     let o2 = vec2<f32>(cos(t + 0.39), sin(t + 0.39)) * 7.0 * k;
     wide += textureSampleLevel(neg, samp, uv + o2 * texel, 0.0).r;
+    let o3 = vec2<f32>(cos(t + 0.2), sin(t + 0.2)) * 15.0 * k;
+    halo += textureSampleLevel(neg, samp, uv + o3 * texel, 0.0).r;
   }
   soft /= 8.0;
   wide /= 8.0;
+  halo /= 8.0;
   // (where the lens has already spread it wider, the fibres add nothing)
-  let diffused = mix(sharp, soft, 0.6 * smoothstep(5.0, 2.0, seen.y / k));
+  let diffused = mix(sharp, soft, 0.75 * smoothstep(5.0, 2.0, seen.y / k));
   // (the bleed: only light spilling into what is darker than it)
   let bleed = max(wide - diffused, 0.0) * smoothstep(0.55, 1.05, wide);
-  return diffused + 0.45 * bleed;
+  // halation: the sky's light scattered back through the negative's paper, a faint glow a few millimetres
+  // wide where the bright sky meets a dark mass, lifting the edge of the dark and the sky beside it
+  let glow = max(halo - diffused, 0.0) * smoothstep(0.7, 1.1, halo);
+  let edge = smoothstep(0.02, 0.3, max(halo - min(diffused, wide), 0.0) + max(diffused - halo, 0.0));
+  return diffused + 0.45 * bleed + 0.18 * glow + 0.04 * edge * smoothstep(0.6, 1.0, diffused);
 }
 
 // the salted paper's browns, from its white to its deepest, as measured from the Met's scans (SOURCES.md):

@@ -81,6 +81,15 @@ pub fn stone(seed: u16) -> (Shape, f64) {
         .unwrap_or_else(|| outline(&mut Rng::new(1), 0.12, 0.09, 0.0).unwrap())
 }
 
+/// The first seed from `seed` on whose stone is one a walker carries up in a hand (a fist to a small
+/// head): the stone waiting at the cairn's foot. (The hill's own walkers' and a link's stones are any.)
+pub fn handy(seed: u16) -> u16 {
+    (0..=u16::MAX)
+        .map(|k| seed.wrapping_add(k))
+        .find(|&s| (0.08..0.13).contains(&stone(s).0.r))
+        .unwrap_or(seed)
+}
+
 /// A frost-split stone `w` by `h` half-sizes, its faces' angles jittered by `jag`, and its depth.
 fn outline(r: &mut Rng, w: f64, h: f64, jag: f64) -> Option<(Shape, f64)> {
     weathered(r, w, h, jag)
@@ -283,7 +292,8 @@ impl Hill {
         // the boulder field's bigger stones, half sunk, away from the cairn
         for k in 0..9 {
             let side = if k % 2 == 0 { -1.0 } else { 1.0 };
-            let x = side * r.range(CORE_HALF + 0.35, REACH - 0.2);
+            // (out past the picture's edges on a phone: one cut by the frame looks put there by accident)
+            let x = side * r.range(1.95, REACH - 0.2);
             let m = old(&mut r);
             let (w, h) = (r.range(0.18, 0.38), r.range(0.1, 0.2));
             if let Some((s, _)) = outline(&mut Rng::new(m.seed as u64), w, h, 0.12) {
@@ -464,8 +474,9 @@ pub fn walkers() -> Vec<(Meta, f64, f64)> {
         .map(|k| {
             let m = Meta {
                 seed: (r.u64() & 0xffff) as u16,
-                // laid between 1985 and late 2026, the newest last
-                day: ((35.0 + 41.8 * (k as f64 / 15.0).powf(0.6)) * 365.25) as u16,
+                // laid between 1985 and the summer of 2025, the newest last (none of them as new as a
+                // friend's)
+                day: ((35.0 + 40.5 * (k as f64 / 15.0).powf(0.6)) * 365.25) as u16,
                 who: Who::Walker,
             };
             let x = r.range(-0.75, 0.75) * (1.0 - 0.5 * (k as f64 / 15.0));

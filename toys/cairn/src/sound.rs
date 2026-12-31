@@ -275,7 +275,7 @@ impl Synth for Voice {
                         + thud * (1.2 + 6.0 * c.size) * fall(c.age, 0.025 + 0.12 * c.size);
                 }
                 // (a knock heard clearly over the harp and the wind, its crack the loudest of it)
-                let v = rest(v * c.vel * 2.1);
+                let v = rest(v * c.vel * 1.3);
                 l += v * (0.5 - 0.5 * c.pan);
                 r += v * (0.5 + 0.5 * c.pan);
                 if c.age > 0.6 {
@@ -288,11 +288,12 @@ impl Synth for Voice {
     }
 }
 
-/// The bus's last guard: untouched below 0.6, then bent so nothing passes 0.71 (-3 dBFS: many stones
-/// knocking at once can sum past it, and a hard knock's crack would clip on a phone's speaker).
+/// The bus's last guard: untouched below 0.4, then bent so nothing passes 0.5 (-6 dBFS: many stones
+/// knocking at once can sum past it, a hard knock's crack would clip on a phone's speaker, and a film's
+/// encoding overshoots a peak by a decibel or so).
 fn limit(x: f32) -> f32 {
-    const KNEE: f32 = 0.6;
-    const ROOM: f32 = 0.708 - KNEE;
+    const KNEE: f32 = 0.4;
+    const ROOM: f32 = 0.5 - KNEE;
     let a = x.abs();
     if !a.is_finite() {
         0.0

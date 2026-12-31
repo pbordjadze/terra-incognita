@@ -62,7 +62,8 @@ fn cairn_shadow(X: f32, Z: f32) -> f32 {
     let d = f32(k) * 0.35;
     let at = vec2<f32>(X, Z - 5.1) + dir * d;
     let top = core_top(length(at)) * tall * step(length(at), 0.98);
-    s = max(s, smoothstep(0.0, 0.1, top - d * rise));
+    // (soft: the sun's disc and the snow's own scatter blur its edge, more the further it runs)
+    s = max(s, smoothstep(-0.04 * d, 0.1 + 0.05 * d, top - d * rise));
   }
   return s;
 }
@@ -101,8 +102,10 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
   // far off, the blocks too small to tell: their mean
   tone = mix(tone, mix(0.3, 0.95, smoothstep(0.0, 0.01, s)), smoothstep(12.0, 26.0, dist) * 0.7);
   // the cairn's long shadow, and any stone's near it
-  let sh = cairn_shadow(g.x, g.y);
-  return tone * (1.0 - 0.58 * sh);
+  // (on the snow the sky's light fills it: lighter than the shade inside the cairn, its far end lost in
+  // the glare off the snow beyond)
+  let sh = cairn_shadow(g.x, g.y) * smoothstep(9.0, 4.5, dist);
+  return tone * (1.0 - 0.4 * sh);
 }
 
 // snow banked against the cairn's foot by the wind, an uneven drift (0..1 how far a point is under it)
@@ -147,8 +150,16 @@ fn on_snow(px: vec2<f32>, w: vec2<f32>) -> f32 {
   // (not inside the cairn's own dark, which has its own)
   if (abs(w.x) < 0.98 && w.y < core_top(w.x) && w.y > ground(w.x) - 0.05) { return 1.0; }
   let thrown = shade_over(px, 0.0, 0.14);
-  let foot = max(step(0.5, mask_at(px, vec2<f32>(0.0, 0.008))), 0.6 * step(0.5, mask_at(px, vec2<f32>(0.0, 0.02))));
-  return (1.0 - 0.42 * thrown) * (1.0 - 0.35 * foot);
+  // (the snow pressed down and shaded close round where it sits, fading out over a few centimetres)
+  var foot = 0.0;
+  for (var k = 1; k <= 5; k++) {
+    let up = f32(k) * 0.009;
+    let near = 1.0 - f32(k - 1) * 0.18;
+    foot = max(foot, near * step(0.5, mask_at(px, vec2<f32>(0.0, up))));
+    foot = max(foot, 0.6 * near * step(0.5, mask_at(px, vec2<f32>(up * 1.4, up * 0.6))));
+    foot = max(foot, 0.4 * near * step(0.5, mask_at(px, vec2<f32>(-up * 1.4, up * 0.6))));
+  }
+  return (1.0 - 0.48 * thrown) * (1.0 - 0.4 * foot);
 }
 
 @fragment fn fs_back(i: VO) -> @location(0) vec4<f32> {
@@ -252,6 +263,8 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
   let out = s.a.y < ground(s.a.x) - 0.1;
   let near = select(1.0 / 4.2, (u.view.w - s.a.y) / (4.2 * u.view.w), out);
   let cap = snow_on(s, o, i.w);
+  // a stone laid in the last months: clean, no frost grown on it yet (the newest on the cairn, a friend's)
+  let fresh = 1.0 - smoothstep(0.0, 0.5, s.b.z);
   if (d > 0.5 * px) {
     // the snow on its top stands up off it, a pillow, lumpy, its upper side lit by the sky and the sun
     if (cap > 0.003 && d < cap) {
@@ -260,7 +273,7 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
       let white = (0.98 + 0.12 * up - 0.08 * o.fr.x * sign(u.sun.x) + 0.04 * noise(i.w * 90.0)) * (1.0 - 0.45 * shade(i.pos.xy, own));
       return vec4<f32>(white * k, 0.0, near * k, k);
     }
-    let fe = feathers(s, o, i.w, d);
+    let fe = feathers(s, o, i.w, d) * vec2<f32>(1.0 - 0.8 * fresh, 1.0);
     if (fe.x < 0.01) { discard; }
     let ice = fe.y * (1.0 - 0.35 * shade(i.pos.xy, own));
     return vec4<f32>(ice * fe.x, 0.0, near * fe.x, fe.x);
@@ -281,7 +294,8 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
   // hoar frost on its upper side, in a winter's cold: a pale bloom of fine grains where the air reached it
   let cold = smoothstep(0.0, 0.01, u.weather.x + u.weather.y);
   let hoar = cold * smoothstep(0.6, 0.9, nrm.y) * smoothstep(0.4, 0.7, fbm(q * 8.0 + seed * 13.0));
-  alb = mix(alb, 0.7, 0.3 * hoar);
+  alb = mix(alb, 0.7, 0.3 * hoar * (1.0 - fresh));
+  alb += 0.03 * fresh;
   let sun = normalize(u.sun.xyz);
   let lit = max(dot(nrm, sun), 0.0) * (1.0 - 0.92 * dark) * cloud(i.w);
   // the sky's light: most on what faces up, falling off over the body's turn, little under it
@@ -306,7 +320,7 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
   }
   // the rime's crust on its windward faces, where the wind reaches them (no stone just to windward), lumpy
   let windward = step(mask_at(i.pos.xy, vec2<f32>(-0.05, 0.0)), 0.5);
-  let crust = min(u.weather.y, 0.03) * smoothstep(0.2, 0.8, -o.fr.x) * windward
+  let crust = min(u.weather.y, 0.03) * smoothstep(0.2, 0.8, -o.fr.x) * windward * (1.0 - 0.8 * fresh)
     * smoothstep(0.3, 0.7, fbm(q * 25.0 + seed * 50.0)) * 1.6;
   if (crust > 0.002) {
     let rough = 0.8 + 0.3 * noise(q * 140.0);
@@ -320,9 +334,11 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
   // a stone lying out on the snow in front (the next one, waiting): its foot sunk a little in it, the
   // snow's edge uneven along it
   if (out && u.weather.x > 0.002 && s.b.w < 0.3) {
-    let sunk = 0.006 + 0.014 * fbm(vec2<f32>(i.w.x * 40.0, seed * 7.0));
+    // (deeper on its windward side, where the wind has banked the snow against it)
+    let sunk = 0.006 + 0.014 * fbm(vec2<f32>(i.w.x * 40.0, seed * 7.0)) + 0.025 * smoothstep(0.0, r, s.a.x - i.w.x);
     let bare = step(0.5, abs(mask_at(i.pos.xy, vec2<f32>(0.0, -sunk)) - own));
-    e = mix(e, 0.9 + 0.05 * noise(i.w * 60.0), bare * smoothstep(0.0, 0.01, u.weather.x));
+    // (the snow over its foot in the same shade as the snow pressed round it, not a pale lip)
+    e = mix(e, 0.62 + 0.05 * noise(i.w * 60.0), bare * smoothstep(0.0, 0.01, u.weather.x));
   }
   let a = clamp(-d / (1.3 * px) + 0.5, 0.0, 1.0);
   // (green: what of the scene is the ground and sky behind, for the exposure's spindrift)
