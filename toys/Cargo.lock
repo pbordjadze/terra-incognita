@@ -679,6 +679,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "go"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "gpu-allocator"
 version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1933,6 +1945,7 @@ dependencies = [
  "frost",
  "gates",
  "glowworms",
+ "go",
  "grunion",
  "hatchlings",
  "hoh",

@@ -27,6 +27,7 @@ mod halls;
 mod keep;
 mod mixer;
 pub mod notes;
+mod opening;
 mod passage;
 pub mod rooms;
 #[cfg(test)]
@@ -47,32 +48,10 @@ use rooms::{Room, Shared};
 use veil::Veil;
 
 pub use clock::first_land;
+pub use opening::opening_zoom;
 
-/// The Earth mark: bottom left, as the toy's own mark is bottom right (toy-kit info.rs).
-fn earth_spot(points: [f64; 2]) -> [f64; 2] {
-    let m = toy_kit::info::Info::mark_scale(points);
-    [26.0 * m, points[1] - 34.0 * m]
-}
-const EARTH_REACH: f64 = 24.0;
 /// The way back from a toy, in words (the screen reader's, the frame's back button).
 const BACK: &str = "Back to the Earth";
-/// The opening's zoom: on a tall phone the Earth a little wider than the screen, so its lights are large
-/// (1.4, its height well inside); on a squarer screen (the iPad) the Earth just the screen's width, so no
-/// light opens cut by the frame or hidden past it (painting-company row 246: at 1.4 the 13-inch iPad's
-/// Earth ran off all four sides). The kit's disc radius is (short side / 2 - 14) x zoom.
-pub fn opening_zoom(points: [f64; 2]) -> f64 {
-    let (w, h) = (points[0].min(points[1]), points[0].max(points[1]));
-    if points[0] > points[1] && w > 600.0 {
-        // on its side (a laptop's browser, however wide; a landscape iPad): the whole Earth inside the
-        // height, lights and all (a phone on its side keeps the phone's)
-        return (w * 0.45) / (w / 2.0 - 14.0);
-    }
-    if h / w > 1.8 {
-        return 1.4;
-    }
-    // (never under 1: a frame's first layout can be 0 by 0, and a zoom of 0 became the Earth's home)
-    ((w * 0.53) / (w / 2.0 - 14.0).max(40.0)).clamp(1.0, 1.4)
-}
 
 enum State {
     /// The Earth and its lights, and a toy's card if one is up.
@@ -510,7 +489,7 @@ impl Toy for Terra {
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         if self.inside() {
             let mut a = self.room.as_ref().map(|r| r.anchors()).unwrap_or_default();
-            a.push(("earth".into(), earth_spot(self.globe_points())));
+            a.push(("earth".into(), earth::earth_spot(self.globe_points())));
             return a;
         }
         // each toy's light by its id (a gathered one's at its gathering; one under the card is out of
@@ -589,7 +568,7 @@ impl Toy for Terra {
             if ctx.native_chrome {
                 return Vec::new();
             }
-            return vec![(BACK.into(), earth_spot(ctx.points()))];
+            return vec![(BACK.into(), earth::earth_spot(ctx.points()))];
         }
         self.button_list(ctx)
             .into_iter()

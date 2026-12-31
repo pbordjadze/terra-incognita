@@ -38,7 +38,11 @@ pub fn company(id: &str) -> Company {
         | "spawning" | "honeyguide" | "muskox" | "chasqui" | "chappe" | "carousel" | "seine"
         | "barnraising"
         // left for a friend
-        | "bottle" | "barrel" | "cairn" => Company::Two,
+        | "bottle" | "barrel" | "cairn"
+        // games people play the world over
+        | "chess" | "nardi" | "oware" | "xiangqi" | "go" | "ur" | "checkers" | "shogi" | "carrom" | "beigoma" => {
+            Company::Two
+        }
         // three or more on one phone
         "kecak" | "castells" | "ringing" | "swarm" | "fiddlers" | "applause" | "pebbles"
         | "antbridge" | "vacancy" | "laguna"

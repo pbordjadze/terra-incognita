@@ -91,6 +91,7 @@ carousel = { path = "../carousel" }
 weavers = { path = "../weavers" }
 seine = { path = "../seine" }
 barnraising = { path = "../barnraising" }
+go = { path = "../go" }
 bottle = { path = "../bottle" }
 barrel = { path = "../barrel" }
 quebrada = { path = "../quebrada" }
