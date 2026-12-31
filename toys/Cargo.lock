@@ -118,6 +118,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "barrel"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "bats"
 version = "0.1.0"
 dependencies = [
@@ -203,6 +214,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "bottle"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "bowers"
 version = "0.1.0"
 dependencies = [
@@ -271,6 +293,16 @@ name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+
+[[package]]
+name = "cairn"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
 
 [[package]]
 name = "calving"
@@ -1468,6 +1500,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "quebrada"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1819,10 +1861,12 @@ dependencies = [
  "ararat",
  "atacama",
  "aurora",
+ "barrel",
  "bats",
  "batumi",
  "biobay",
  "bore",
+ "bottle",
  "bowers",
  "brocken",
  "bubblers",
@@ -1866,6 +1910,7 @@ dependencies = [
  "paradise",
  "pillars",
  "quake",
+ "quebrada",
  "rams",
  "rollcloud",
  "rut",
@@ -1880,6 +1925,7 @@ dependencies = [
  "skyglow",
  "strokkur",
  "throats",
+ "tigerfish",
  "toy-kit",
  "uluru",
  "uyuni",
@@ -1961,6 +2007,16 @@ dependencies = [
  "anyhow",
  "bytemuck",
  "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "tigerfish"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
  "toy-kit",
  "wgpu",
 ]

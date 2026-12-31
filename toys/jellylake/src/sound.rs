@@ -11,6 +11,7 @@
 //! (partials at 1, 6.27 and 17.55 times the note), the case a wooden box's two resonances.
 
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 /// The comb: D major from A3 up, 29 teeth.
@@ -136,8 +137,9 @@ fn svf(s: &mut [f32; 2], x: f32, f: f32, q: f32) -> f32 {
     let low = s[1] + f * s[0];
     let high = x - low - q * s[0];
     let band = f * high + s[0];
-    s[0] = band;
-    s[1] = low;
+    // (its state comes to rest at zero: a filter fed silence would otherwise ring on in subnormal numbers)
+    s[0] = rest(band);
+    s[1] = rest(low);
     band
 }
 
@@ -258,7 +260,7 @@ impl Synth for Voice {
                 for k in 0..3 {
                     t.phase[k] = (t.phase[k] + t.hz * PARTIALS[k].0 * dt).fract();
                     s += (tau * t.phase[k]).sin() * t.amp[k];
-                    t.amp[k] *= 1.0 - dt / t.decay[k];
+                    t.amp[k] = rest(t.amp[k] * (1.0 - dt / t.decay[k]));
                 }
                 if t.click > 0.0 {
                     s += noise * 0.25 * t.amp[0].min(0.6) * (t.click / 0.004);
@@ -321,5 +323,19 @@ mod tests {
         }
         let t = chord_tooth(10.0, 0);
         assert!([0, 2, 4].contains(&((t as i32 + 4).rem_euclid(7))));
+    }
+
+    /// A filter rung once and fed silence comes to rest at exactly zero, never ringing on in subnormal
+    /// numbers every sample is then slow with (the listening monkey's seed 9 found the case's stuck).
+    #[test]
+    fn a_filter_fed_silence_comes_to_rest_at_zero() {
+        let f = 2.0 * (std::f32::consts::PI * 260.0 / 48_000.0f32).sin();
+        let mut s = [0.0f32; 2];
+        svf(&mut s, 1.0, f, 0.35);
+        for _ in 0..48_000 * 60 {
+            svf(&mut s, 0.0, f, 0.35);
+        }
+        assert!(s.iter().all(|x| !x.is_subnormal()), "{s:?}");
+        assert_eq!(s[0], 0.0, "the band rings on: {s:?}");
     }
 }
