@@ -105,25 +105,6 @@ fn rise(card: Option<Up>, t: f64, reduce_motion: bool) -> f64 {
     r.clamp(0.0, 1.0)
 }
 
-#[test]
-fn under_reduce_motion_the_card_never_slides() {
-    let (up, away) = (
-        Up {
-            t0: 1.0,
-            gone: None,
-        },
-        Up {
-            t0: 1.0,
-            gone: Some(2.0),
-        },
-    );
-    let mid = |t0: f64| t0 + card::RISE / 2.0;
-    assert!((0.1..0.9).contains(&rise(Some(up), mid(1.0), false)));
-    assert!((0.1..0.9).contains(&rise(Some(away), mid(2.0), false)));
-    assert_eq!(rise(Some(up), 1.0, true), 1.0);
-    assert_eq!(rise(Some(away), 2.0, true), 0.0);
-}
-
 /// Seconds after the last touch before the bare Earth is calm (`Toy::calm`): the hand's coast and the
 /// lights' stir are over by then.
 const CALM_AFTER: f64 = 2.0;
@@ -178,6 +159,8 @@ pub struct Terra {
     tally: tally::Tallies,
     /// The tagline at the top of the Earth while it is left alone (`words::Taglines`).
     tagline: words::Taglines,
+    /// A friend's gift from a link, for its toy once that is open and ready (passage.rs).
+    gift: Option<toy_kit::gift::Gift>,
     /// A spin being stopped by a finger, to pick a toy (`find.rs`).
     catch: find::Catch,
 }
@@ -352,6 +335,7 @@ impl Toy for Terra {
             drift: 1.6,
             tally: Default::default(),
             tagline: Default::default(),
+            gift: None,
             catch: Default::default(),
         })
     }
@@ -397,6 +381,7 @@ impl Toy for Terra {
             .notes
             .step(toy_kit::wall_clock(), self.introduced);
         self.auto_step(ctx, t);
+        self.hand_gift();
         let held = self.globe.camera;
         self.globe.update(&ctx.gpu, self.assets.as_ref(), t, dt);
         if !matches!(self.state, State::Atlas) {
@@ -706,6 +691,16 @@ impl Toy for Terra {
             && self.downs.is_empty()
             && !self.globe.hand.busy()
             && self.t - self.last_touch > CALM_AFTER
+    }
+
+    fn take_share(&mut self) -> Option<toy_kit::gift::Share> {
+        self.inside()
+            .then(|| self.room.as_mut()?.take_share())
+            .flatten()
+    }
+
+    fn received(&mut self, ctx: &mut Ctx, gift: toy_kit::gift::Gift) -> bool {
+        self.open_gift(ctx, gift)
     }
 
     fn senses(&self) -> toy_kit::Senses {

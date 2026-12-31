@@ -1,0 +1,23 @@
+[package]
+name = "cairn"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Cairn (a working title): the summit cairn on Cairn Gorm, in the Cairngorms, passed from friend to friend by a link; each adds a stone, balanced where its weight finds support, and finds it weathered by the real days and season since. Photographed as Hill and Adamson made their calotypes (Edinburgh, 1843-47)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "cairn-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
