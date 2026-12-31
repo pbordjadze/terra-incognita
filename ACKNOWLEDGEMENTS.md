@@ -12,6 +12,7 @@ Terra Forma is built on other people's work: open data about the Earth, a typefa
 - **OpenStreetMap.** Shibuya Crossing (The Scramble) and Flagstaff's streets and lights (Dark Sky): © OpenStreetMap contributors, ODbL 1.0. openstreetmap.org/copyright
 - **ISPRA and EMODnet Physics.** The Lido tide gauge, Venice, November 2019 (Acqua Alta), CC BY-SA 4.0.
 - **Libertinus Serif.** The type. SIL Open Font License 1.1; its licence follows below.
+- **Yuji Syuku.** The shogi pieces' names, written in it (Kinuta Font Factory). Copyright 2021 The Yuji Project Authors (github.com/Kinutafontfactory/Yuji). SIL Open Font License 1.1.
 
 ## Code
 
