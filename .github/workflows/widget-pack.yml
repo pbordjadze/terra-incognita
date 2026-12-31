@@ -8,6 +8,7 @@ on:
 permissions: { contents: read }
 jobs:
   testflight:
+    if: ${{ !contains(github.event.head_commit.message, '[testers]') }}
     runs-on: macos-26-intel  # Apple silicon Macs were full for hours on Dec 30
     timeout-minutes: 30
     env:
@@ -54,3 +55,14 @@ jobs:
       - name: Testers
         if: steps.register.outputs.record == 'yes'
         run: '"$RUNNER_TEMP/venv/bin/python" ci/connect.py testers'
+  testers:
+    # The testers alone, for the build that is already there.
+    if: contains(github.event.head_commit.message, '[testers]')
+    runs-on: ubuntu-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install --quiet 'pyjwt[crypto]' && python3 ci/connect.py testers

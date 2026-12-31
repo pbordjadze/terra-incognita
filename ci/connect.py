@@ -17,6 +17,10 @@ token = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": now, "exp": now +
                    key, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"]})
 
 
+class Refused(Exception):
+    pass
+
+
 def call(method, path, data=None):
     request = urllib.request.Request(API + path, method=method, data=data and json.dumps({"data": data}).encode(),
                                      headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
@@ -24,7 +28,8 @@ def call(method, path, data=None):
         with urllib.request.urlopen(request, timeout=60) as reply:
             return json.loads(reply.read() or b"{}").get("data")
     except urllib.error.HTTPError as error:
-        raise SystemExit(f"{method} {path}: {error.code} {error.read().decode()}")
+        # Never an address: these logs can be public.
+        raise Refused(re.sub(r'[^ "=]+(@|%40)[^ "&]+', "<email>", f"{method} {path}: {error.code} {error.read().decode()}")) from None
 
 
 def register():
@@ -53,15 +58,30 @@ def testers():
     group = next((g for g in groups if g["attributes"]["isInternalGroup"]), None) or call("POST", "/betaGroups", {
         "type": "betaGroups", "attributes": {"name": "Team", "isInternalGroup": True, "hasAccessToAllBuilds": True},
         "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}}}})
-    present = {(t["attributes"].get("email") or "").lower() for t in call("GET", f"/betaGroups/{group['id']}/betaTesters?limit=200")}
+    print("Builds:", [(b["attributes"]["version"], b["attributes"]["processingState"])
+                      for b in call("GET", f"/builds?filter[app]={app['id']}&limit=10")])
+    link = f"/betaGroups/{group['id']}/relationships/betaTesters"
     for user in call("GET", "/users?limit=200"):
         person = user["attributes"]
-        if person["username"].lower() not in present:
-            call("POST", "/betaTesters", {
-                "type": "betaTesters", "attributes": {"email": person["username"], "firstName": person.get("firstName") or "",
-                                                      "lastName": person.get("lastName") or ""},
-                "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": group["id"]}]}}})
-    print("The internal group has the team")  # never their addresses: these logs can be public
+        email = urllib.parse.quote(person["username"])
+        known = [{"type": "betaTesters", "id": t["id"]} for t in call("GET", f"/betaTesters?filter[email]={email}")]
+        if any(t in call("GET", link + "?limit=200") for t in known):
+            continue
+        # A tester of another app of the team is added as they are; a new one is made.
+        ways = [lambda t=t: call("POST", link, [t]) for t in known] or [lambda: call("POST", "/betaTesters", {
+            "type": "betaTesters", "attributes": {"email": person["username"], "firstName": person.get("firstName") or "",
+                                                  "lastName": person.get("lastName") or ""},
+            "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": group["id"]}]}}})]
+        for way in ways:
+            try:
+                way()
+                break
+            except Refused as error:
+                print("::warning::" + " ".join(str(error).split()))
+    count = len(call("GET", link + "?limit=200"))
+    print("Testers in the internal group:", count)
+    if not count:
+        raise SystemExit("Nobody can install it yet")
 
 
 {"register": register, "testers": testers}[sys.argv[1]]()
