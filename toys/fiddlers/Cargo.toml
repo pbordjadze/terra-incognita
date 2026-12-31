@@ -1,0 +1,25 @@
+[package]
+name = "fiddlers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Fiddlers (a working title): fiddler crabs on the mud at East Point, Darwin, waving their yellow claws; a female walks to the male who waves first; a party game for three or more round one phone or iPad, shot as the Cantrills shot their three-colour separations."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "fiddlers-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
