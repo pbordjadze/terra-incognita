@@ -10,8 +10,15 @@ use toy_kit::{Assets, Ctx, Globe, LonLat};
 
 use crate::rooms::Room;
 
+mod crowd;
+mod dozen;
+pub use dozen::OPEN_AT;
+mod fan;
 mod fresh;
+pub use fan::FAN_AT;
+mod kept;
 mod places;
+pub mod play;
 pub use places::doors;
 
 pub type Opener = fn(&Ctx, &Arc<dyn Assets>) -> anyhow::Result<Box<dyn Room>>;
@@ -30,6 +37,9 @@ pub struct Door {
     /// Its note when touched (a pentatonic degree).
     pub degree: i32,
     pub open: Opener,
+    /// Its toy's museum card (`<toy>::museum`, as `Toy::museum` gives it), for the wings' globes: each label
+    /// says where its work comes from (`Exhibit::at`), and in that wing the light stands there.
+    pub museum: fn() -> Vec<toy_kit::info::Exhibit>,
 }
 
 /// Lights that would come closer than this many of their sizes gather into one.
@@ -56,6 +66,9 @@ pub enum Hit {
 /// Lights closer than this many degrees of arc stay gathered even at the nearest the Earth comes (a toy's
 /// light 15 km from another's), so their gathering hands out their cards in turn instead of coming nearer.
 const NEIGHBOURS: f64 = 1.0;
+/// In a wing of the museum, lights this close are one city's (a film studio's, a lab's, a city's makers): their
+/// gathering hands out its cards in turn as the toys of one place do, never parting however near the Earth comes.
+const ONE_CITY: f64 = 2.5;
 
 /// The lights' life: their glints, a touch's stir, a bare tap's ring.
 pub struct Life {
@@ -70,6 +83,28 @@ pub struct Life {
     new: Vec<bool>,
     /// Toys known before, which this build's map no longer holds (kept in the saved list).
     away: Vec<String>,
+    /// The museum's wing shown, and each light's place in every wing (`Kind::ALL`'s order) and now.
+    pub halls: crate::halls::Halls,
+    pub wings: Vec<[[f64; 2]; 4]>,
+    now: Vec<[f64; 2]>,
+    /// Each light's card's words in every wing (`halls::words`).
+    words: Vec<[[&'static str; 3]; 4]>,
+    /// Who each toy is for (`play.rs`): its light shows it.
+    pub company: Vec<play::Company>,
+    /// The day's bright dozen (`dozen.rs`).
+    dozen: Option<Vec<bool>>,
+    /// The day it is for.
+    day: Option<u64>,
+    /// A spin stopped (`find.rs`): where the fingers stopped it, the light it picked, and when: a thread of
+    /// that light's colour runs from each finger to it, and fades.
+    pub thread: Option<(Vec<LonLat>, usize, f64)>,
+    /// The reader's own constellation (`kept.rs`): the toys they loved or kept coming back to, in the order
+    /// its gold line joins them.
+    pub kept: Vec<usize>,
+    /// The new lights wearing the gold mark now: a few at a time, spread round the Earth (`fresh.rs`).
+    ringed: Vec<bool>,
+    /// A crowd of one place fanned out round it (`fan.rs`).
+    pub fan: Option<fan::Fan>,
 }
 
 impl Default for Life {
@@ -83,11 +118,39 @@ fn smooth(a: f64, b: f64, x: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// Each light's place and card words in every wing of the museum (`Kind::ALL`'s order), from its toy's labels.
+type Wings = (Vec<[[f64; 2]; 4]>, Vec<[[&'static str; 3]; 4]>);
+fn in_every_wing(doors: &[Door]) -> Wings {
+    doors
+        .iter()
+        .map(|d| {
+            let m = (d.museum)();
+            let all = toy_kit::info::Kind::ALL;
+            (
+                all.map(|k| crate::halls::spot(d, &m, k)),
+                all.map(|k| crate::halls::words(d, &m, k)),
+            )
+        })
+        .unzip()
+}
+
 impl Life {
     pub fn new() -> Life {
         let doors = doors();
         let n = doors.len();
-        Life {
+        let (wings, words) = in_every_wing(&doors);
+        let mut life = Life {
+            company: doors.iter().map(|d| play::company(d.id)).collect(),
+            dozen: None,
+            day: None,
+            thread: None,
+            kept: Vec::new(),
+            ringed: vec![false; n],
+            fan: None,
+            words,
+            now: doors.iter().map(|d| d.at).collect(),
+            halls: Default::default(),
+            wings,
             doors,
             glint_at: (0..n).map(|i| 1.5 + i as f64 * 1.37).collect(),
             stir_at: vec![-100.0; n],
@@ -95,11 +158,35 @@ impl Life {
             beckon: None,
             new: vec![false; n],
             away: Vec::new(),
-        }
+        };
+        life.pick_dozen();
+        life
     }
 
-    pub fn update(&mut self, t: f64, _dt: f64) {
+    /// The lights' own lists made to fit `doors` again (a test that adds lights: `scale_tests.rs`).
+    #[cfg(test)]
+    pub(crate) fn fit(&mut self) {
+        let n = self.doors.len();
+        self.glint_at = (0..n).map(|i| 1.5 + i as f64 * 1.37).collect();
+        self.stir_at = vec![-100.0; n];
+        self.new = vec![false; n];
+        self.ringed = vec![false; n];
+        self.kept.clear();
+        self.fan = None;
+        self.company = self.doors.iter().map(|d| play::company(d.id)).collect();
+        (self.wings, self.words) = in_every_wing(&self.doors);
+        self.now = self.doors.iter().map(|d| d.at).collect();
+        self.pick_dozen();
+    }
+
+    pub fn update(&mut self, t: f64, dt: f64) {
         self.rings.retain(|r| t - r.1 < 1.6);
+        self.fan_step(dt);
+        self.dozen_step();
+        let n = self.doors.len();
+        for (i, w) in self.wings.iter().enumerate() {
+            self.now[i] = self.halls.now(t, i, n, w);
+        }
         for (i, g) in self.glint_at.iter_mut().enumerate() {
             if t > *g + 1.4 {
                 *g = t + 8.0 + (i as f64 * 1.9) % 5.0;
@@ -119,10 +206,33 @@ impl Life {
         self.rings.push((at, t));
     }
 
+    /// Where light `i` is on the Earth now (longitude, latitude): its toy's place, or in a wing of the museum
+    /// where its label there comes from (`halls`), or on its way between.
+    pub fn at(&self, i: usize) -> [f64; 2] {
+        self.now[i]
+    }
+
+    /// How close lights are to stay gathered however near the Earth comes (`NEIGHBOURS`; `ONE_CITY` in a wing).
+    fn neighbours(&self) -> f64 {
+        if self.halls.kind == toy_kit::info::Kind::Place {
+            NEIGHBOURS
+        } else {
+            ONE_CITY
+        }
+    }
+
+    /// Light `i`'s card's words in the wing shown (its name, place and line in Place).
+    pub fn words(&self, i: usize) -> [&'static str; 3] {
+        let w = toy_kit::info::Kind::ALL
+            .iter()
+            .position(|&k| k == self.halls.kind);
+        self.words[i][w.unwrap_or(3)]
+    }
+
     /// Where light `i` is on screen (points) and how far it faces the reader.
     pub fn spot(&self, globe: &Globe, i: usize) -> ([f64; 2], f64) {
-        let d = &self.doors[i];
-        globe.project(LonLat::new(d.at[0], d.at[1]))
+        let d = self.at(i);
+        globe.project(LonLat::new(d[0], d[1]))
     }
 
     /// The light's size, points: grows a little as the reader comes closer, and with the screen (the reading
@@ -146,7 +256,11 @@ impl Life {
                 let (p, f) = self.spot(globe, i);
                 (i, p, f)
             })
-            .filter(|&(_, _, f)| f > 0.3)
+            .filter(|&(i, _, f)| {
+                f > 0.3
+                    && !self.fan.as_ref().is_some_and(|w| w.doors.contains(&i))
+                    && !self.faint(globe, i)
+            })
             .collect();
         let dist = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
         lit.sort_by(|a, b| dist(a.1, mid).total_cmp(&dist(b.1, mid)));
@@ -170,6 +284,7 @@ impl Life {
                 }),
             }
         }
+        out.extend(self.fan_shown(globe));
         out
     }
 
@@ -192,7 +307,7 @@ impl Life {
             return Some(Hit::Door(s.doors[0]));
         }
         let arc = |a: usize, b: usize| {
-            let (p, q) = (&self.doors[a].at, &self.doors[b].at);
+            let (p, q) = (self.at(a), self.at(b));
             let (p, q) = (
                 LonLat::new(p[0], p[1]).to_xyz(),
                 LonLat::new(q[0], q[1]).to_xyz(),
@@ -204,7 +319,7 @@ impl Life {
         };
         if s.doors
             .iter()
-            .all(|&a| s.doors.iter().all(|&b| arc(a, b) < NEIGHBOURS))
+            .all(|&a| s.doors.iter().all(|&b| arc(a, b) < self.neighbours()))
         {
             let mut all = s.doors.clone();
             all.sort_unstable();
@@ -254,6 +369,9 @@ impl Life {
                 );
             }
         }
+        self.paint_kept(p, globe, k, fade);
+        self.paint_fan(p, globe, k, fade);
+        self.paint_thread(p, globe, t, k, fade);
         let view = globe.view();
         let [sw, sh] = [view.width as f64 / view.ppp, view.height as f64 / view.ppp];
         for s in self.shown(globe) {
@@ -266,6 +384,10 @@ impl Life {
             let a = vis as f32;
             if s.doors.len() > 1 {
                 self.paint_many(p, &s.doors, c, r, k, a);
+                // (a new toy gathered in it: the gathering wears the mark, so it is counted from afar)
+                if let Some(&i) = s.doors.iter().find(|&&i| self.marked_new(i)) {
+                    self.paint_new(p, i, c, r * 1.3, k, t, a, reduce_motion);
+                }
                 continue;
             }
             let i = s.doors[0];
@@ -283,6 +405,8 @@ impl Life {
                 );
             }
             Self::paint_light(p, c, r, k, tint, a, globe.night);
+            let mark = self.company[i];
+            mark.paint(p, c, r, k, tint, a, t, i, reduce_motion, chosen == Some(i));
             if chosen == Some(i) {
                 p.ring(
                     c,
@@ -316,6 +440,55 @@ impl Life {
                 );
             }
         }
+        // (the pinpricks over every light's halo, so none is smudged by a neighbour's)
+        self.paint_faint(p, globe, k, fade);
+    }
+
+    /// A stopped spin's thread from the finger to the light it picked: drawn out over a quarter second, held,
+    /// then fading by a second and a half.
+    fn paint_thread(&self, p: &mut Painter, globe: &Globe, t: f64, k: f64, fade: f64) {
+        let Some((froms, i, t0)) = self.thread.as_ref() else {
+            return;
+        };
+        let u = t - t0;
+        let (b, fb) = self.spot(globe, *i);
+        if !(0.0..1.5).contains(&u) || fb <= 0.0 {
+            return;
+        }
+        for &from in froms {
+            self.paint_one_thread(p, globe.project(from), b, *i, u, k, fade);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)] // a drawing call: each argument is one thing it draws with
+    fn paint_one_thread(
+        &self,
+        p: &mut Painter,
+        (a, fa): ([f64; 2], f64),
+        b: [f64; 2],
+        i: usize,
+        u: f64,
+        k: f64,
+        fade: f64,
+    ) {
+        if fa <= 0.0 {
+            return;
+        }
+        let grow = smooth(0.0, 0.25, u);
+        let end = [a[0] + (b[0] - a[0]) * grow, a[1] + (b[1] - a[1]) * grow];
+        let al = ((1.0 - smooth(0.8, 1.5, u)) * fade) as f32;
+        let c = self.doors[i].tint;
+        let px = |q: [f64; 2]| [(q[0] * k) as f32, (q[1] * k) as f32];
+        // (its colour laid over the ground, so it reads on pale ice as on the sea, with a soft glow along it)
+        let kf = k as f32;
+        p.line(px(a), px(end), 1.3 * kf, 0.8, [c[0], c[1], c[2], 0.95 * al]);
+        p.glow(
+            px(a),
+            px(end),
+            2.0 * kf,
+            3.0 * kf,
+            [c[0], c[1], c[2], 0.35 * al],
+        );
     }
 
     /// One plain light: a soft pale halo so it reads from across the Earth, its colour, a white rim.

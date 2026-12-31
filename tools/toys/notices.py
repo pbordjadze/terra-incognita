@@ -8,7 +8,7 @@ licences ask to travel with the app (MIT and BSD ask for theirs in every copy; C
 
 Run it whenever Cargo.lock changes or a toy brings data with a licence that asks for credit (add its line to
 DATA). ACKNOWLEDGEMENTS.md is the page the owner's site serves for the store listing; the Settings bundle is
-the same text in the iPhone's own Settings app (Settings › Apps › Terraforma › Acknowledgements), the
+the same text in the iPhone's own Settings app (Settings › Apps › Terra Forma › Acknowledgements), the
 canonical place for it, which toys/ios/build.sh copies into the app.
 """
 import json
@@ -102,11 +102,11 @@ def build():
     for name, version, lic, texts in cs:
         groups.setdefault(chosen(name, lic, texts, apache), []).append(f'{name} {version} ({lic})')
     font = (ROOT / 'Globe' / 'fonts' / 'OFL-Libertinus.txt').read_text().strip()
-    md = ['# Terraforma: Acknowledgements', '',
-          ('Terraforma is built on other people\'s work: open data about the Earth, a typeface, and open-source '
+    md = ['# Terra Forma: Acknowledgements', '',
+          ('Terra Forma is built on other people\'s work: open data about the Earth, a typeface, and open-source '
           'code. Thank you to all of them.'), '', '## Data and type', '']
     md += [f'- **{n}.** {d}' for n, d in DATA]
-    md += ['', '## Code', '', (f'Terraforma is written in Rust and links these {len(cs)} open-source crates. '
+    md += ['', '## Code', '', (f'Terra Forma is written in Rust and links these {len(cs)} open-source crates. '
            'Each is used under the MIT licence where it offers one; the notices their licences ask for follow, '
            'grouped where crates share the same text.'), '']
     for text, names in sorted(groups.items(), key=lambda g: g[1][0]):
