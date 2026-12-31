@@ -79,6 +79,22 @@ bottle = { path = "../bottle" }
 barrel = { path = "../barrel" }
 quebrada = { path = "../quebrada" }
 tigerfish = { path = "../tigerfish" }
+flamingos = { path = "../flamingos" }
+kerguelen = { path = "../kerguelen" }
+denison = { path = "../denison" }
+peritomoreno = { path = "../peritomoreno" }
+bruny = { path = "../bruny" }
+brooks = { path = "../brooks" }
+hustai = { path = "../hustai" }
+taymyr = { path = "../taymyr" }
+abusimbel = { path = "../abusimbel" }
+stickchart = { path = "../stickchart" }
+lencois = { path = "../lencois" }
+iguacu = { path = "../iguacu" }
+sthelena = { path = "../sthelena" }
+madagascar = { path = "../madagascar" }
+argan = { path = "../argan" }
+erebus = { path = "../erebus" }
 
 [[bin]]
 name = "terra-check"

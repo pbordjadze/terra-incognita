@@ -1,0 +1,3 @@
+{ "_": "A finger drags the big bear along the lip to the left, and later back; it walks there and fishes where it stands.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 24,
+  "events": [ { "t": 1.0, "drag": ["bear", "lip-left"], "for": 1.5 }, { "t": 7.0, "drag": ["lip-left", [280, 330]], "for": 1.5 } ],
+  "film": {"from": 0.0, "to": 12.0, "every": 0.0833, "fingers": true}, "shots": [0.9, 2.0, 4.0, 8.0, 11.5], "audio": true }

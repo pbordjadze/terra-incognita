@@ -1,0 +1,23 @@
+[package]
+name = "taymyr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Taymyr (a working title): wild reindeer of the Taymyr herd swimming the Kheta in autumn, each following the one in front; drag to lead them."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "taymyr-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

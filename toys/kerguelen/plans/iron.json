@@ -1,0 +1,3 @@
+{ "_": "Taps put iron into the blue, iron-poor water downstream: a rust ring and stipple at once with a flute note and a plop, then the patch greens over the next seconds and is carried off and wound out by the eddies. A held finger drips more.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24,
+  "events": [ { "t": 1.0, "tap": "open" }, { "t": 2.2, "tap": "far" }, { "t": 3.4, "hold": "plateau", "for": 2.0 } ],
+  "film": {"from": 0.0, "to": 16.0, "every": 0.0833, "fingers": true}, "shots": [0.9, 1.6, 4.0, 8.0, 15.5], "audio": true }

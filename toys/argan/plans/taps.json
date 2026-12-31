@@ -1,0 +1,4 @@
+{ "_": "The main gesture: a finger taps a branch's end and its fruit ripens there, small olives lit by the sky; the nearest goats come for it, leaping up and along the branches out to it. Then the other side, then a tap on a goat, which bleats.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 24,
+  "events": [{"t": 1.0, "tap": "tree"}, {"t": 5.5, "tap": "tree-left"}, {"t": 10.5, "tap": "goat"}],
+  "film": { "from": 0.0, "to": 14.0, "every": 0.041666667, "fingers": true },
+  "shots": [0.9, 1.4, 2.5, 4.0, 6.0, 8.5, 11.0], "audio": true }
