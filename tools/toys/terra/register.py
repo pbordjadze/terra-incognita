@@ -7,7 +7,7 @@
 
 It adds the crate to toys/Cargo.toml's members and toys/terra/Cargo.toml, its name to tools/toys/terra/manifest.py's HELD (then rewrites
 manifest.json), its Door to toys/terra/src/doors/places.rs (in the group fn `--group`, made and called from
-doors() if new), its id to the `known` list in every Terra plan's restore (or Terra opens turned toward the
+doors() if new; its museum card is the crate's `pub fn museum()`), its id to the `known` list in every Terra plan's restore (or Terra opens turned toward the
 new light and those plans fail), and a plan toys/terra/plans/<id>.json that opens it from its light: `--taps`
 taps on the light before the card comes up (1 when it stands alone; more where lights gather and part).
 Running it twice changes nothing the second time.
@@ -74,6 +74,7 @@ def door(a: argparse.Namespace) -> None:
              f'            place: {place},\n            line: {line},\n'
              f'            at: [{a.crate}::PLACE.0, {a.crate}::PLACE.1],\n'
              f'            tint: [{r:.2f}, {g:.2f}, {b:.2f}],\n            degree: {a.degree},\n'
+             f'            museum: {a.crate}::museum,\n'
              f'            open: rooms::open::<{a.crate}::{a.struct}>,\n        }},\n')
     head = f'fn {a.group}() -> Vec<Door> {{\n    vec![\n'
     compact = f'fn {a.group}() -> Vec<Door> {{\n    vec![Door {{\n'
@@ -83,9 +84,11 @@ def door(a: argparse.Namespace) -> None:
         text = text[:end] + '    },\n' + entry + '    ]\n}' + text[end + len('    }]\n}'):]
     else:
         if head not in text:
-            if '    all\n}\n' not in text:
-                sys.exit('places.rs: no `all` at the end of doors() to call a new group from')
-            text = text.replace('    all\n}\n', f'    all.extend({a.group}());\n    all\n}}\n', 1)
+            calls = list(re.finditer(r'^    all\.extend\(\w+\(\)\);\n', text, re.MULTILINE))
+            if not calls:
+                sys.exit('places.rs: no `all.extend(<group>());` in doors() to call a new group after')
+            at = calls[-1].end()  # after the last group, before the crowd's study (which reads `all`)
+            text = text[:at] + f'    all.extend({a.group}());\n' + text[at:]
             text = text.rstrip('\n') + f'\n\n/// {a.doc}\n{head}    ]\n}}\n'
         start = text.index(head) + len(head)
         end = text.index('    ]\n}', start)

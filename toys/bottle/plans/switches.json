@@ -1,0 +1,4 @@
+{ "_": "The rules' switches: with the currents off, every bottle's drift is worked again from its throw and only the eddies move them, so they gather back by their capes within seconds; on again, they spread out along the Gulf Stream; with the shore off, the ones washed up are afloat again.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 16,
+  "events": [ { "t": 2.0, "tap": "switches" }, { "t": 2.3, "switch": [0, false] }, { "t": 3.0, "tap": [196, 60], "inert": true },
+              { "t": 8.0, "tap": "switches" }, { "t": 8.3, "switch": [0, true] }, { "t": 8.6, "switch": [2, false] }, { "t": 9.3, "tap": [196, 60], "inert": true } ],
+  "shots": [ { "t": 1.9, "name": "before" }, { "t": 2.2, "name": "open" }, { "t": 6.0, "name": "still" }, { "t": 8.5, "name": "again" }, { "t": 15.5, "name": "no-shore" } ] }

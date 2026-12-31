@@ -25,11 +25,14 @@ pub mod field;
 pub mod film;
 mod first;
 pub mod frame;
+pub mod gift;
 #[cfg(feature = "globe")]
 pub mod globe;
 pub mod gpu;
 pub mod heap;
 pub mod info;
+mod label;
+pub use label::Label;
 #[cfg(test)]
 mod invariants;
 #[doc(hidden)]
@@ -58,6 +61,8 @@ pub use above::{Above, Sheet};
 pub use assets::{not_yet, Arriving, Assets, DirAssets, MemoryAssets, NotYet};
 pub use audio_file::AudioFile;
 pub use chrome::{About, Feel, Haptic, Reaction, Senses};
+#[cfg(not(target_arch = "wasm32"))]
+pub use clock::is_check;
 #[cfg(target_arch = "wasm32")]
 pub use clock::{set_wall_clock, set_work_clock};
 pub use clock::{wall_clock, work_clock};
@@ -370,6 +375,12 @@ pub trait Toy: 'static {
     }
     /// The reader changed it in the frame's control.
     fn react(&mut self, _r: Reaction) {}
+    /// The museum's wings as Earths of their own, while the frame should offer its switch between them (Terra's).
+    fn halls(&self) -> Option<chrome::Halls> {
+        None
+    }
+    /// The reader picked wing `kind`'s Earth in the frame's switch.
+    fn hall(&mut self, _kind: info::Kind) {}
     /// The times in a toy that ended since the last call (`chrome::Visit`), forgetting them.
     fn take_visits(&mut self) -> Vec<chrome::Visit> {
         Vec::new()
@@ -392,37 +403,16 @@ pub trait Toy: 'static {
     fn stranger(&self, _seat: u8, _keeper: bool, _roll: u64) -> Option<String> {
         None
     }
-}
-
-/// Words a toy places (`Toy::label`): a box in points (left, top, width, height), how shown it is (0..1),
-/// and its lines: the first a heading, the second quieter, the rest plain; dark ink (on a light ground)
-/// or light.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
-pub struct Label {
-    pub at: [f64; 4],
-    pub alpha: f64,
-    pub dark: bool,
-    pub lines: Vec<String>,
-}
-
-impl Label {
-    /// As the shell takes it: the box, the alpha and the ink (1 dark) on a first line, tab-separated, then
-    /// a line each.
-    pub fn text(&self) -> String {
-        let mut t = format!(
-            "{:.1}\t{:.1}\t{:.1}\t{:.1}\t{:.3}\t{}\n",
-            self.at[0],
-            self.at[1],
-            self.at[2],
-            self.at[3],
-            self.alpha.clamp(0.0, 1.0),
-            self.dark as u8
-        );
-        for l in &self.lines {
-            t.push_str(&l.replace(['\n', '\0'], " "));
-            t.push('\n');
-        }
-        t
+    /// A gift the toy asks the frame to share now (`gift::Share`: the reader made one for a friend), asked once
+    /// a frame: return it once per ask. None (the default): nothing to share.
+    fn take_share(&mut self) -> Option<gift::Share> {
+        None
+    }
+    /// A friend's gift, opened from a link (`gift::Gift`: the toy's id and its bytes, unchecked: anyone can
+    /// write a link). False if the toy can't read it (the kit logs it). The default: no
+    /// gifts.
+    fn received(&mut self, _ctx: &mut Ctx, _gift: gift::Gift) -> bool {
+        false
     }
 }
 

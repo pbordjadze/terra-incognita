@@ -56,6 +56,10 @@ pub struct Event {
     pub switch: Option<(usize, bool)>,
     /// One of the sheet's buttons pressed: "demo", "origins" or a museum wing ("place"; info.rs).
     pub show: Option<String>,
+    /// A friend's link opened (`gift.rs`): its part after `#`, or `"last"` for the last one this run shared.
+    pub gift: Option<String>,
+    /// The day moves on to this many days after the check's own (`gift::now`).
+    pub days_later: Option<f64>,
     /// The event is meant to change nothing on screen (the touch check leaves it alone).
     pub inert: bool,
     /// Playing together (check_together.rs): "start", "join" (the other phone's code), "leave", "drop".
@@ -139,6 +143,8 @@ struct RawEvent {
     open: Option<String>,
     switch: Option<(usize, bool)>,
     show: Option<String>,
+    gift: Option<String>,
+    days_later: Option<f64>,
     inert: bool,
     together: Option<String>,
 }
@@ -172,6 +178,8 @@ impl From<RawEvent> for Event {
             open: r.open,
             switch: r.switch,
             show: r.show,
+            gift: r.gift,
+            days_later: r.days_later,
             inert: r.inert,
             together: r.together,
             places: Places {

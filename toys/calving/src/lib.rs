@@ -659,17 +659,7 @@ impl Toy for Calving {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look("Vynález zkázy (The Fabulous World of Jules Verne)", "Karel Zeman, Gottwaldov, 1958", "Actors, cut-outs and painted glass, every one lined like the wood engravings in Verne's first editions.")
-                .see("See it at the Karel Zeman Museum", "https://muzeumkarlazemana.cz/vynalez-zkazy/"),
-            Exhibit::sound("Zdeněk Liška's film music", "Zdeněk Liška, Prague, 1950s–60s", "Zeman's composer built his scores in the studio from instruments, tape and made sounds.")
-                .see("Hear him on Czech Radio", "https://english.radio.cz/zdenek-liska-genius-czech-film-music-8746366"),
-            Exhibit::real("Sermeq Kujalleq calving", "Ilulissat Icefjord, Greenland", "The fastest glacier on Earth breaks into the fjord. A slab taller than it is wide rolls over as it floats.")
-                .see("Read about it at Kangia", "https://kangia.gl/en/fakta-om-isfjorden/sermeq-kujalleq-verdens-hurtigste-gletsjer"),
-            Exhibit::place("Ilulissat Icefjord", "Western Greenland; bergs all year", "Walk out from the Icefjord Centre. At the fjord's mouth, bergs lie stranded on the sill.")
-                .see("Visit the Icefjord Centre", "https://kangia.gl/en/besoeg-isfjorden/isfjordscenteret"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {
@@ -692,3 +682,18 @@ impl Toy for Calving {
 }
 
 toy_kit::ios_shell!(Calving);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look("Vynález zkázy (The Fabulous World of Jules Verne)", "Karel Zeman, Gottwaldov, 1958", "Actors, cut-outs and painted glass, every one lined like the wood engravings in Verne's first editions.").at(17.67, 49.22)
+            .see("See it at the Karel Zeman Museum", "https://muzeumkarlazemana.cz/vynalez-zkazy/"),
+        Exhibit::sound("Zdeněk Liška's film music", "Zdeněk Liška, Prague, 1950s–60s", "Zeman's composer built his scores in the studio from instruments, tape and made sounds.").at(14.42, 50.09)
+            .see("Hear him on Czech Radio", "https://english.radio.cz/zdenek-liska-genius-czech-film-music-8746366"),
+        Exhibit::real("Sermeq Kujalleq calving", "Ilulissat Icefjord, Greenland", "The fastest glacier on Earth breaks into the fjord. A slab taller than it is wide rolls over as it floats.").here()
+            .see("Read about it at Kangia", "https://kangia.gl/en/fakta-om-isfjorden/sermeq-kujalleq-verdens-hurtigste-gletsjer"),
+        Exhibit::place("Ilulissat Icefjord", "Western Greenland; bergs all year", "Walk out from the Icefjord Centre. At the fjord's mouth, bergs lie stranded on the sill.")
+            .see("Visit the Icefjord Centre", "https://kangia.gl/en/besoeg-isfjorden/isfjordscenteret"),
+    ]
+}

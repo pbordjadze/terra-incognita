@@ -22,7 +22,8 @@ pub fn museum() -> Vec<info::Exhibit> {
         .see(
             "Read Shapurjee's history",
             "https://hdl.handle.net/10539/7121",
-        ),
+        )
+        .at(28.05, -26.20),
         Exhibit::sound(
             "Penny whistle jive",
             "Johannesburg's street corners, 1950s",
@@ -31,7 +32,8 @@ pub fn museum() -> Vec<info::Exhibit> {
         .see(
             "Read about tin whistle jive",
             "https://electricjive.blogspot.com/2014/11/tin-whistle-jive-and-roots-of-kwela.html",
-        ),
+        )
+        .at(28.05, -26.20),
         Exhibit::real(
             "The large communal nests of sociable weavers",
             "Lowney, Bolopo, Krochuk and Thomson, Frontiers in Ecology and Evolution, 2020",
@@ -40,7 +42,8 @@ pub fn museum() -> Vec<info::Exhibit> {
         .see(
             "Read the paper",
             "https://www.frontiersin.org/articles/10.3389/fevo.2020.570006",
-        ),
+        )
+        .at(22.47, -27.25),
         Exhibit::place(
             "Kgalagadi Transfrontier Park, Northern Cape",
             "South Africa and Botswana, along the dry Auob and Nossob riverbeds",

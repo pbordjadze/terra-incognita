@@ -244,6 +244,10 @@ fn message(r: &mut Rng, t: f64) -> String {
             let scale = [r.range(0.0, 3.0), -1.0, 0.0, 1e300, -1e300][r.below(5)];
             format!(r#"{{"text": {{"scale": {scale:e}}}}}"#)
         }
+        11 => {
+            let k = ["look", "sound", "real", "place", "nowhere"][r.below(5)];
+            format!(r#"{{"hall": {{"kind": "{k}"}}}}"#)
+        }
         13 => {
             let feel = ["\"love\"", "\"meh\"", "null", "\"adore\""][r.below(4)];
             format!(
@@ -271,7 +275,7 @@ fn message(r: &mut Rng, t: f64) -> String {
 }
 
 /// Where a `null` may stand in the chrome's JSON (an absent optional part); anywhere else is a number lost.
-const NULLABLE: [&str; 15] = [
+const NULLABLE: [&str; 16] = [
     ".about",
     ".sheet",
     ".caption",
@@ -284,6 +288,7 @@ const NULLABLE: [&str; 15] = [
     ".events",
     ".reaction",
     ".reaction.feel",
+    ".halls",
     ".together",
     ".together.code",
     ".world",

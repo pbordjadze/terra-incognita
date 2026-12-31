@@ -13,6 +13,7 @@
 pub mod birds;
 pub mod cel;
 pub mod crowd;
+pub use crowd::museum;
 pub mod day;
 pub mod falcon;
 pub mod hub;

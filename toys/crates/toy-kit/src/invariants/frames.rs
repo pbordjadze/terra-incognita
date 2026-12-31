@@ -15,8 +15,8 @@
 //!   where it reads it (`kotlin.rs` places each read): a key of the same name elsewhere doesn't answer for it.
 
 use crate::chrome::{
-    About, Button, Chrome, Credit, Feel, In, Mark, MarkKind, Out, Page, Reaction, Senses, Sheet,
-    Visit, Wing,
+    About, Button, Chrome, Credit, Feel, Halls, In, Mark, MarkKind, Out, Page, Reaction, Senses,
+    Sheet, Visit, Wing,
 };
 use crate::info::Exhibit;
 use crate::museum::Kind;
@@ -26,7 +26,7 @@ use crate::{Haptic, Label};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-const SWIFT: [(&str, &str); 5] = [
+const SWIFT: [(&str, &str); 6] = [
     (
         "Chrome.swift",
         include_str!("../../../../ios/Sources/Chrome.swift"),
@@ -47,6 +47,10 @@ const SWIFT: [(&str, &str); 5] = [
         "Reactions.swift",
         include_str!("../../../../ios/Sources/Reactions.swift"),
     ),
+    (
+        "Halls.swift",
+        include_str!("../../../../ios/Sources/Halls.swift"),
+    ),
 ];
 const KOTLIN: &str =
     include_str!("../../../../android/app/src/main/java/com/pbordjadze/terraincognita/Chrome.kt");
@@ -65,6 +69,7 @@ fn value_for(key: &str) -> Value {
         "scale" => json!(1.25),
         "join" => json!("BKTW"),
         "got" => json!(r#"{"you":1,"here":[0,1]}"#),
+        "link" => json!("bottle/~AQID"),
         _ => panic!("a frame sends `{key}`, which this test has no value for: add it to value_for"),
     }
 }
@@ -335,6 +340,7 @@ fn full_chrome() -> Chrome {
             here: 2,
         }),
         world: Some("3 others here".into()),
+        halls: Some(Halls::all(Kind::Sound)),
     }
 }
 
@@ -363,6 +369,7 @@ fn events() -> Vec<Out> {
         | Out::File
         | Out::Visit { .. }
         | Out::Note { .. }
+        | Out::Share { .. }
         | Out::Together { .. } => (),
     };
     out.extend([
@@ -371,6 +378,11 @@ fn events() -> Vec<Out> {
             visit: visit(Some(Feel::Love)),
         },
         Out::Visit { visit: visit(None) },
+        Out::Share {
+            url: "https://paulbordjadze.com/terraforma/#bottle/~AQID".into(),
+            link: "bottle/~AQID".into(),
+            words: "A bottle, thrown for you".into(),
+        },
         Out::Note {
             note: crate::play::Note::Trouble {
                 toy: "monarchs".into(),

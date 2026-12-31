@@ -22,6 +22,7 @@ pub mod sound;
 pub mod world;
 
 mod words;
+pub use words::museum;
 
 use birds::{Bird, Rules, Wild};
 use film::Film;

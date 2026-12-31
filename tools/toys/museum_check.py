@@ -6,7 +6,10 @@ is bundled). Fails, naming the toy, when one of the toys Terra's doors open (toy
 no `fn museum`, no `Exhibit::real(` or `Exhibit::place(` with a `.see(` link (nor `Exhibit::look(`, for a toy with
 `fn style`), or a link that is not https. A sound
 label (`Exhibit::sound(`) is asked of every toy whose sound follows a period voice once it is revoiced: when
-tools/toys/voices_check.py is present, a toy off its REVOICING list needs one too. Run by ci/lint.sh.
+tools/toys/voices_check.py is present, a toy off its REVOICING list needs one too. Every look, sound and real label
+says where on the Earth its work comes from, for that wing's globe in Terra (toys/terra/src/halls): `.at(lon, lat)`
+(where the film was made, the instrument or machine came from, the study was done) or `.here()` (the label names
+nowhere else: the toy's own place). Run by ci/lint.sh.
 
     python3 tools/toys/museum_check.py
 """
@@ -68,6 +71,12 @@ def problems() -> list[str]:
                 out.append(f'{name}: its `Exhibit::{kind}(` label has no `.see(` link to the original')
         if unvoiced is not None and name not in unvoiced and not labels(source, 'sound'):
             out.append(f'{name}: revoiced, but no `Exhibit::sound(` label for its voice')
+        for kind in ('look', 'sound', 'real'):
+            for found in labels(source, kind):
+                if not re.search(r'\.at\(|\.here\(\)', found):
+                    title = re.match(r'\s*"((?:[^"\\]|\\.)*)"', found)
+                    what = f' "{title.group(1)}"' if title else ''
+                    out.append(f'{name}: its `Exhibit::{kind}(` label{what} says nowhere: add `.at(lon, lat)` where it comes from, or `.here()`')
         for url in SEE.findall(source):
             if not url.startswith('https://'):
                 out.append(f'{name}: a museum link is not https: {url}')

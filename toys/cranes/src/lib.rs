@@ -568,36 +568,7 @@ impl Toy for Cranes {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Bobby Bumps Starts a Lodge",
-                "Earl Hurd, Bray Studios, New York, 1916",
-                "Made with Hurd's own cel process: the still scene painted once on grey paper, the moving figures on celluloid over it.",
-            )
-            .see("Read Hurd's patent", "https://patents.google.com/patent/US1143542A/en"),
-            Exhibit::sound(
-                "The photoplayer",
-                "American Photo Player Company and others, 1910–28",
-                "A piano and pipes played from rolls, and cords the operator pulled for the picture's sounds: a bird's chirp, the wind, a drum roll.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/American_Fotoplayer"),
-            Exhibit::real(
-                "Assessing Sandhill Crane Roosting Habitat along the Platte River",
-                "P. J. Kinzel, J. M. Nelson and R. S. Parker, USGS, 2005",
-                "Flown over at night with a thermal camera: the cranes stand in water under 40 cm deep, from an hour after sunset until before sunrise.",
-            )
-            .see(
-                "Read the fact sheet",
-                "https://pubs.usgs.gov/fs/2005/3029/pdf/fs2005-3029.pdf",
-            ),
-            Exhibit::place(
-                "Rowe Sanctuary, Gibbon, Nebraska",
-                "Audubon, on the Platte River",
-                "In crane season, mid-February to early April, its blinds stand by the old roosts. Go at dusk or dawn.",
-            )
-            .see("Plan a visit", "https://www.audubon.org/rowe"),
-        ]
+        museum()
     }
 
     fn together(&self) -> Option<toy_kit::together::Together> {
@@ -626,3 +597,40 @@ impl Toy for Cranes {
 }
 
 toy_kit::ios_shell!(Cranes);
+
+/// The museum card (Terra's card reads it before the toy opens).
+pub fn museum() -> Vec<info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Bobby Bumps Starts a Lodge",
+            "Earl Hurd, Bray Studios, New York, 1916",
+            "Made with Hurd's own cel process: the still scene painted once on grey paper, the moving figures on celluloid over it.",
+        )
+        .see("Read Hurd's patent", "https://patents.google.com/patent/US1143542A/en")
+        .at(-74.00, 40.71),
+        Exhibit::sound(
+            "The photoplayer",
+            "American Photo Player Company and others, 1910–28",
+            "A piano and pipes played from rolls, and cords the operator pulled for the picture's sounds: a bird's chirp, the wind, a drum roll.",
+        )
+        .see("Read about it", "https://en.wikipedia.org/wiki/American_Fotoplayer")
+        .at(-122.27, 37.87),
+        Exhibit::real(
+            "Assessing Sandhill Crane Roosting Habitat along the Platte River",
+            "P. J. Kinzel, J. M. Nelson and R. S. Parker, USGS, 2005",
+            "Flown over at night with a thermal camera: the cranes stand in water under 40 cm deep, from an hour after sunset until before sunrise.",
+        )
+        .see(
+            "Read the fact sheet",
+            "https://pubs.usgs.gov/fs/2005/3029/pdf/fs2005-3029.pdf",
+        )
+        .here(),
+        Exhibit::place(
+            "Rowe Sanctuary, Gibbon, Nebraska",
+            "Audubon, on the Platte River",
+            "In crane season, mid-February to early April, its blinds stand by the old roosts. Go at dusk or dawn.",
+        )
+        .see("Plan a visit", "https://www.audubon.org/rowe"),
+    ]
+}

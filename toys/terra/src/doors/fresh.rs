@@ -2,8 +2,14 @@
 //! row 342). Terra keeps, with its camera, the toys it already knew (`known`); a light whose toy is not among
 //! them wears a thin ring of deep gold, a second ring breathing out of it, until it is touched and its toy
 //! opens. A first launch knows every toy it holds (nothing is new to someone who has seen none of them).
+//!
+//! An update that brings many toys at once (Dec 28 2026: about a hundred) would ring most of the Earth, and a
+//! mark on everything marks nothing: at most `AT_ONCE` new lights wear it at a time, spread as far apart round
+//! the Earth as they can be, so wherever the reader looks there is about one; each one opened hands its mark
+//! to the next.
 
 use toy_kit::paint::Painter;
+use toy_kit::LonLat;
 
 use super::Life;
 
@@ -16,6 +22,14 @@ const GOLD: [f32; 3] = [0.95, 0.74, 0.32];
 
 /// The ring's beat (s).
 const BEAT: f64 = 3.2;
+
+/// The most new lights marked at once.
+pub const AT_ONCE: usize = 6;
+/// The face of the Earth round the first new light (degrees of arc) its fellows are marked within first.
+const FACE: f64 = 60.0;
+/// The least arc (degrees) between two marked lights while any new light farther from the others is left: two
+/// rings closer than this read as one mark.
+const APART: f64 = 12.0;
 
 impl Life {
     /// The toys no longer new (to keep with the camera).
@@ -61,7 +75,11 @@ impl Life {
             .cloned()
             .collect();
         let brought = |i: usize| mapped.is_none_or(|m| !m.iter().any(|id| id == self.doors[i].id));
-        let first = (0..self.new.len()).find(|&i| self.new[i] && brought(i))?;
+        let first = (0..self.new.len()).find(|&i| self.new[i] && brought(i));
+        self.ringed = vec![false; self.new.len()];
+        self.spread_new(first);
+        self.pick_dozen();
+        let first = first?;
         // the light that beckons is the new one the Earth opens turned toward
         self.beckon = Some(first);
         Some(self.doors[first].at)
@@ -70,8 +88,80 @@ impl Life {
     /// Light `i`'s toy was opened: it is new no longer.
     pub fn tried(&mut self, i: usize) {
         if let Some(n) = self.new.get_mut(i) {
-            *n = false;
+            if std::mem::take(n) {
+                self.spread_new(None);
+                self.pick_dozen();
+            }
         }
+    }
+
+    /// Which new lights wear the mark: those already marked keep it (a mark never hops while it is looked
+    /// for), then, from `first` if given (the one the Earth opens turned toward), each time the new light
+    /// farthest from every one marked, among those on the face of the Earth the first one is on (within
+    /// `FACE` degrees of it, so the launch's first look counts them all) before any beyond, and never within
+    /// `APART` of another while a light farther off is left, until `AT_ONCE` are.
+    fn spread_new(&mut self, first: Option<usize>) {
+        let n = self.new.len();
+        self.ringed.resize(n, false);
+        for i in 0..n {
+            self.ringed[i] &= self.new[i];
+        }
+        if let Some(f) = first {
+            self.ringed[f] = true;
+        }
+        let xyz = |i: usize| LonLat::new(self.doors[i].at[0], self.doors[i].at[1]).to_xyz();
+        while self.ringed.iter().filter(|&&r| r).count() < AT_ONCE {
+            let marked: Vec<[f64; 3]> = (0..n).filter(|&i| self.ringed[i]).map(xyz).collect();
+            let face = first.map(xyz);
+            let near_face = |i: usize| {
+                face.is_none_or(|f| {
+                    let p = xyz(i);
+                    (p[0] * f[0] + p[1] * f[1] + p[2] * f[2]) > FACE.to_radians().cos()
+                })
+            };
+            let apart = |i: usize| {
+                let p = xyz(i);
+                marked
+                    .iter()
+                    .all(|q| p[0] * q[0] + p[1] * q[1] + p[2] * q[2] < APART.to_radians().cos())
+            };
+            let open: Vec<usize> = (0..n).filter(|&i| self.new[i] && !self.ringed[i]).collect();
+            // on the first face and apart, then apart anywhere, then whatever is left
+            let pool: Vec<usize> = [
+                &(|i: usize| near_face(i) && apart(i)) as &dyn Fn(usize) -> bool,
+                &apart,
+                &|_| true,
+            ]
+            .into_iter()
+            .map(|keep| {
+                open.iter()
+                    .copied()
+                    .filter(|&i| keep(i))
+                    .collect::<Vec<_>>()
+            })
+            .find(|p| !p.is_empty())
+            .unwrap_or_default();
+            let far = pool
+                .into_iter()
+                .map(|i| {
+                    let p = xyz(i);
+                    let near = marked
+                        .iter()
+                        .map(|q| p[0] * q[0] + p[1] * q[1] + p[2] * q[2])
+                        .fold(-1.0f64, f64::max);
+                    (i, near)
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1));
+            match far {
+                Some((i, _)) => self.ringed[i] = true,
+                None => break,
+            }
+        }
+    }
+
+    /// Whether light `i` wears the new mark now.
+    pub fn marked_new(&self, i: usize) -> bool {
+        self.ringed.get(i).copied().unwrap_or(false)
     }
 
     /// The new mark round light `i` (pixels: centre `c`, the light's size `r` points, `k` pixels a point,
@@ -89,7 +179,7 @@ impl Life {
         a: f32,
         still: bool,
     ) {
-        if !self.new.get(i).copied().unwrap_or(false) || a <= 0.01 {
+        if !self.marked_new(i) || a <= 0.01 {
             return;
         }
         let kf = k as f32;
@@ -163,6 +253,96 @@ mod tests {
                 .iter()
                 .filter(|id| ids.iter().any(|d| d == *id))
                 .count()
+        );
+    }
+
+    /// An update of many toys marks a few at a time, spread round the Earth, and each one opened hands its mark
+    /// to another (Dec 28 2026: about a hundred toys coming in one update).
+    #[test]
+    fn many_new_toys_are_marked_a_few_at_a_time_far_apart() {
+        let mut life = Life::new();
+        let ids: Vec<String> = life.doors.iter().map(|d| d.id.to_string()).collect();
+        // everything but the first five is new
+        life.know(Some(&ids[..5]), Some(&ids[..5]));
+        let marked = |l: &Life| {
+            (0..l.doors.len())
+                .filter(|&i| l.marked_new(i))
+                .collect::<Vec<_>>()
+        };
+        let m = marked(&life);
+        assert_eq!(m.len(), AT_ONCE);
+        assert!(
+            life.beckon.is_some_and(|b| m.contains(&b)),
+            "the one the Earth turns to is marked"
+        );
+        let arc = |a: usize, b: usize| {
+            let (p, q) = (
+                LonLat::new(life.doors[a].at[0], life.doors[a].at[1]).to_xyz(),
+                LonLat::new(life.doors[b].at[0], life.doors[b].at[1]).to_xyz(),
+            );
+            (p[0] * q[0] + p[1] * q[1] + p[2] * q[2])
+                .clamp(-1.0, 1.0)
+                .acos()
+                .to_degrees()
+        };
+        let closest = m
+            .iter()
+            .flat_map(|&a| m.iter().filter(move |&&b| b != a).map(move |&b| (a, b)))
+            .map(|(a, b)| arc(a, b))
+            .fold(f64::MAX, f64::min);
+        assert!(
+            closest > APART,
+            "spread round the Earth: two only {closest:.0} degrees apart"
+        );
+        // one opened: its mark goes to another new one; the others keep theirs
+        life.tried(m[1]);
+        let after = marked(&life);
+        assert_eq!(after.len(), AT_ONCE);
+        assert!(!after.contains(&m[1]));
+        assert!(m.iter().filter(|&&i| i != m[1]).all(|i| after.contains(i)));
+        // a handful new: every one marked
+        let mut few = Life::new();
+        few.know(Some(&ids[3..]), Some(&ids[3..]));
+        assert_eq!(marked(&few), vec![0, 1, 2]);
+    }
+
+    /// The first marks of a launch go on the face of the Earth it opens turned toward, where they are seen at
+    /// once, before any beyond (53fd4b6: they went round the far side, out of the first look).
+    #[test]
+    fn a_launchs_first_marks_are_on_the_face_it_opens_on() {
+        let mut life = Life::new();
+        let ids: Vec<String> = life.doors.iter().map(|d| d.id.to_string()).collect();
+        life.know(Some(&ids[..5]), Some(&ids[..5]));
+        let first = life.beckon.expect("a new light beckons");
+        let xyz = |i: usize| LonLat::new(life.doors[i].at[0], life.doors[i].at[1]).to_xyz();
+        let arc = |a: usize, b: usize| {
+            let (p, q) = (xyz(a), xyz(b));
+            (p[0] * q[0] + p[1] * q[1] + p[2] * q[2])
+                .clamp(-1.0, 1.0)
+                .acos()
+                .to_degrees()
+        };
+        let marked: Vec<usize> = (0..life.doors.len())
+            .filter(|&i| life.marked_new(i))
+            .collect();
+        assert_eq!(marked.len(), AT_ONCE);
+        let off: Vec<usize> = marked
+            .iter()
+            .copied()
+            .filter(|&i| arc(i, first) >= FACE)
+            .collect();
+        // a mark beyond the face only once every new light on it is marked or beside a mark
+        for i in (0..life.doors.len()).filter(|&i| life.new[i] && arc(i, first) < FACE) {
+            assert!(
+                off.is_empty() || marked.iter().any(|&m| m == i || arc(m, i) < APART),
+                "{} on the first face left unmarked while {} beyond it is marked",
+                life.doors[i].id,
+                life.doors[off[0]].id
+            );
+        }
+        assert!(
+            marked.iter().filter(|&&i| arc(i, first) < FACE).count() >= 3,
+            "the face's new lights marked"
         );
     }
 }

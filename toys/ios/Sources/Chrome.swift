@@ -80,6 +80,13 @@ struct Chrome: Decodable, Equatable {
     /// A world everyone shares is open (toy-kit's world mode): the quiet count of the others there ("3 others
     /// here"), nil while there are none. No control: the kit joins and leaves by itself (Together.swift).
     let world: String?
+    /// The museum's wings as Earths of their own (Halls.swift), while the switch between them shows.
+    struct Halls: Decodable, Equatable {
+        struct Wing: Decodable, Equatable { let kind: String; let name: String }
+        let shown: String
+        let wings: [Wing]
+    }
+    let halls: Halls?
 }
 
 /// What the socket to the relay should do ("open" a path, "send" a text, "close").
@@ -87,10 +94,14 @@ struct TogetherOp: Decodable { let op: String; let path: String?; let text: Stri
 
 /// What the toy asks of the frame, once.
 struct ToyEvent: Decodable {
-    /// "haptic", "file", "visit", "note" or "together" (a visit's or a note's object is sent on as it is: `takeEvents`)
+    /// "haptic", "file", "visit", "note", "share" or "together" (a visit's or a note's object is sent on as it is:
+    /// `takeEvents`)
     let event: String
     /// "tick", "soft", "firm" or "thud", for a haptic
     let haptic: String?
+    /// A gift's link and its few words, to share (Gift.swift)
+    let url: String?
+    let words: String?
     /// The socket to friends (Together.swift)
     let together: TogetherOp?
 }
@@ -123,6 +134,7 @@ extension ToyView {
             case "visit", "note":
                 if i < raw.count, let v = raw[i][e.event] as? [String: Any] { Visits.send(v) }
             case "together": if let op = e.together { together(op) }
+            case "share": if let u = e.url { share(u, words: e.words ?? "") }
             default: break
             }
         }

@@ -378,6 +378,7 @@ fn run<T: Toy>(
         k.move_fingers();
         k.feel(dt);
         k.sheet(dt);
+        k.gifts(dt);
         k.host.update(k.t);
         beat();
         let cost = start.elapsed().as_secs_f64() * 1000.0;

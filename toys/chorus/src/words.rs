@@ -36,7 +36,8 @@ pub fn museum() -> Vec<info::Exhibit> {
         .see(
             "See the models in Bradford",
             "https://collection.sciencemuseumgroup.org.uk/objects/co18503/two-models-demonstrating-urban-smith-kinemacolor-system",
-        ),
+        )
+        .at(-0.17, 50.83),
         Exhibit::sound(
             "The first recorded birdsong",
             "Ludwig Koch, a white-rumped shama, 1889",
@@ -45,13 +46,15 @@ pub fn museum() -> Vec<info::Exhibit> {
         .see(
             "Read about Ludwig Koch",
             "https://en.wikipedia.org/wiki/Ludwig_Koch_(sound_recordist)",
-        ),
+        )
+        .at(8.68, 50.11),
         Exhibit::real(
             "Eye size and the dawn chorus",
             "Thomas and others, Proceedings of the Royal Society B, 2002",
             "Songbirds with bigger eyes start singing in less light, so earlier.",
         )
-        .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC1690967"),
+        .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC1690967")
+        .at(-2.59, 51.45),
         Exhibit::place(
             "Selborne, Hampshire",
             "Gilbert White's House and gardens",

@@ -319,39 +319,7 @@ impl Toy for Elkmont {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Blinkity Blank",
-                "Norman McLaren, National Film Board of Canada, Montreal, 1955",
-                "Cut by hand into black film, a frame at a time; many frames left blank.",
-            )
-            .see(
-                "Watch it at the NFB",
-                "https://www.nfb.ca/film/blinkity-blank/",
-            ),
-            Exhibit::sound(
-                "Dots",
-                "Norman McLaren, National Film Board of Canada, 1940",
-                "Pen and ink drawn straight onto the soundtrack. Light reads it as the film runs.",
-            )
-            .see("Hear it at the NFB", "https://www.nfb.ca/film/dots/"),
-            Exhibit::real(
-                "Synchronous fireflies",
-                "Photinus carolinus, Elkmont, Great Smoky Mountains",
-                "Each June the males flash together in bursts, then all go dark at once.",
-            )
-            .see(
-                "See it in the park",
-                "https://www.nps.gov/grsm/learn/nature/fireflies.htm",
-            ),
-            Exhibit::place(
-                "Elkmont, Great Smoky Mountains",
-                "Late May or early June, after dark",
-                "In those weeks, night visits are by lottery. Use red light only, and stay on the trail.",
-            )
-            .see("Plan a visit at the National Park Service", "https://www.nps.gov/grsm/learn/nature/fireflies.htm"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {
@@ -400,4 +368,41 @@ toy_kit::ios_shell!(Elkmont);
 /// How much of the dye's brushful lands, frame by frame (0..1).
 fn engraved_h(d: u32) -> f32 {
     ((d.wrapping_mul(2_654_435_761) >> 8) & 0xFFFF) as f32 / 65_536.0
+}
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Blinkity Blank",
+            "Norman McLaren, National Film Board of Canada, Montreal, 1955",
+            "Cut by hand into black film, a frame at a time; many frames left blank.",
+        ).at(-73.57, 45.50)
+        .see(
+            "Watch it at the NFB",
+            "https://www.nfb.ca/film/blinkity-blank/",
+        ),
+        Exhibit::sound(
+            "Dots",
+            "Norman McLaren, National Film Board of Canada, 1940",
+            "Pen and ink drawn straight onto the soundtrack. Light reads it as the film runs.",
+        ).at(-75.70, 45.42)
+        .see("Hear it at the NFB", "https://www.nfb.ca/film/dots/"),
+        Exhibit::real(
+            "Synchronous fireflies",
+            "Photinus carolinus, Elkmont, Great Smoky Mountains",
+            "Each June the males flash together in bursts, then all go dark at once.",
+        ).here()
+        .see(
+            "See it in the park",
+            "https://www.nps.gov/grsm/learn/nature/fireflies.htm",
+        ),
+        Exhibit::place(
+            "Elkmont, Great Smoky Mountains",
+            "Late May or early June, after dark",
+            "In those weeks, night visits are by lottery. Use red light only, and stay on the trail.",
+        )
+        .see("Plan a visit at the National Park Service", "https://www.nps.gov/grsm/learn/nature/fireflies.htm"),
+    ]
 }

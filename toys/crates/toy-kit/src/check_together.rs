@@ -295,3 +295,20 @@ pub(super) fn events<T: Toy>(
     }
     Ok(())
 }
+
+/// The touches to check (none unless asked for; none with a friend, whose answers a touch's shadow, played
+/// without the friend, would lack).
+pub(super) fn touch_checks(
+    plan: &Plan,
+    opts: &Options,
+    fps: f64,
+    frames: usize,
+    paired: bool,
+) -> Vec<Touch> {
+    let asked = opts.tap_check || opts.strict_taps || plan.strict_taps;
+    if asked && !paired {
+        touches(&plan.events, fps, frames)
+    } else {
+        Vec::new()
+    }
+}

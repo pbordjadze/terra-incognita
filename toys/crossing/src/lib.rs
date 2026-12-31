@@ -468,7 +468,8 @@ impl Toy for Crossing {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+/// The museum card (Terra's card reads it before the toy opens).
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
@@ -476,19 +477,22 @@ fn museum() -> Vec<info::Exhibit> {
             "Ezra Wube, 2011",
             "A dog, a donkey and a goat share a taxi, from an Ethiopian folktale. Stop motion in acrylic, every frame painted over the last on one canvas.",
         )
-        .see("See it at Stoptrik", "https://www.stoptrik.com/2021-retrospective/hisab"),
+        .see("See it at Stoptrik", "https://www.stoptrik.com/2021-retrospective/hisab")
+        .at(-74.00, 40.71),
         Exhibit::sound(
             "At the same moment",
             "Ezra Wube, 2013",
             "He painted his commute on one canvas, and cut in the sounds he collected in the places he painted.",
         )
-        .see("Read about it", "https://www.vdb.org/product/3415"),
+        .see("Read about it", "https://www.vdb.org/product/3415")
+        .at(-74.00, 40.71),
         Exhibit::real(
             "Annual mass drownings of the Serengeti wildebeest migration",
             "A. Subalusky, C. Dutton, E. Rosi and D. Post, PNAS, 2017",
             "They counted the carcasses: in 13 of 15 years more than a hundred drowned at once, about 6,250 a year.",
         )
-        .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5530641"),
+        .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5530641")
+        .here(),
         Exhibit::place(
             "The Mara River, Maasai Mara, Kenya",
             "The Mara Triangle, July to October",
