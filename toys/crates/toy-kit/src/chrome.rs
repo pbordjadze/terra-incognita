@@ -44,9 +44,37 @@ pub struct Chrome {
     pub music: bool,
     /// The senses the toy reads now (`Toy::senses`): the frame keeps the rest off, for the battery.
     pub senses: Senses,
+    /// Nothing on screen moves fast (`Toy::calm`): the frame draws at most 60 frames a second, for the battery.
+    pub calm: bool,
     /// The reader's reaction to what is open, while one can be given (`Toy::reaction`): a small control of the
     /// frame's own, by the mark, and `In::React` when it changes. None: no such control now.
     pub reaction: Option<Reaction>,
+    /// The museum's wings as Earths of their own (Terra's halls, `Toy::halls`): the frame's small switch between
+    /// them, and `In::Hall` when the reader picks one. None: no such switch now.
+    pub halls: Option<Halls>,
+}
+
+/// The wing whose Earth shows, and every wing the switch offers, in `Kind::ALL`'s order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Halls {
+    pub shown: Kind,
+    pub wings: Vec<Wing>,
+}
+
+impl Halls {
+    /// Every wing, `shown` showing.
+    pub fn all(shown: Kind) -> Halls {
+        Halls {
+            shown,
+            wings: Kind::ALL
+                .into_iter()
+                .map(|kind| Wing {
+                    kind,
+                    name: kind.wing(),
+                })
+                .collect(),
+        }
+    }
 }
 
 /// The reader's own word on a toy, for deciding which toys stay (Nov 30 2026: little reaction buttons in
@@ -75,6 +103,17 @@ pub struct Visit {
     pub returning: bool,
     #[serde(flatten)]
     pub reaction: Reaction,
+    /// How it ended (Terra: the way back, a pinch out, the app put away).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<crate::play::Left>,
+    /// Milliseconds from the touch that asked to go in to the toy open (its making, and the card growing).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait_ms: Option<u32>,
+    /// The screen's kind (`play::screen`), and how it was played (`play::Play`): the host fills both in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<String>,
+    #[serde(flatten)]
+    pub play: crate::play::Play,
 }
 
 /// What is on screen, in words (`Toy::about`).
@@ -229,6 +268,8 @@ pub enum Out {
     File,
     /// A time in a toy ended (`Toy::take_visits`).
     Visit { visit: Visit },
+    /// Something else a host notes for where the toys are weighed (`Toy::take_notes`).
+    Note { note: crate::play::Note },
 }
 
 /// The wings a museum has labels in, in `Kind::ALL`'s order.
@@ -273,6 +314,8 @@ pub enum In {
     Reader { on: bool },
     /// The reader's reaction to what is open changed in the frame's control (`Chrome::reaction`).
     React(Reaction),
+    /// The reader picked a wing's Earth in the frame's switch (`Chrome::halls`).
+    Hall { kind: Kind },
 }
 
 impl In {
@@ -288,6 +331,7 @@ impl In {
             | In::Reader { .. }
             | In::Text { .. }
             | In::Wing { .. }
+            | In::Hall { .. }
             | In::React(_) => None,
         }
     }
@@ -368,6 +412,8 @@ impl<T: Toy> Host<T> {
             .filter(|_| label.as_ref().is_none_or(|l| l.alpha < 0.05))
             .map(str::to_string)
             .or_else(|| self.toy.notice());
+        // (not while the sheet or a demo shows: a finger's demonstration, the sheet's own motion)
+        let calm = self.toy.calm() && sheet.is_none() && caption.is_none();
         Chrome {
             about: self.toy.about(&self.ctx),
             mark: Mark {
@@ -388,7 +434,9 @@ impl<T: Toy> Host<T> {
             back_shown: self.toy.back_shown(&self.ctx),
             music: self.toy.plays_music(),
             senses: self.toy.senses(),
+            calm,
             reaction: self.toy.reaction(),
+            halls: self.toy.halls(),
         }
     }
 
@@ -408,8 +456,8 @@ impl<T: Toy> Host<T> {
             .collect()
     }
 
-    /// What the reader did in the frame's controls.
-    pub fn send(&mut self, e: In) {
+    /// What the reader did in the frame's controls (`send`, which measures it: play.rs).
+    pub(crate) fn apply(&mut self, e: In) {
         match e {
             In::Frame { native_chrome } => {
                 self.ctx.native_chrome = native_chrome;
@@ -452,6 +500,7 @@ impl<T: Toy> Host<T> {
             In::Text { scale } => self.set_text_scale(scale),
             In::Reader { on } => self.reader = on,
             In::React(r) => self.toy.react(r),
+            In::Hall { kind } => self.toy.hall(kind),
         }
     }
 
@@ -489,12 +538,16 @@ impl<T: Toy> Host<T> {
         if self.toy.wants_file() {
             out.push(Out::File);
         }
-        out.extend(
-            self.toy
-                .take_visits()
-                .into_iter()
-                .map(|visit| Out::Visit { visit }),
-        );
+        for visit in self.toy.take_visits() {
+            out.push(Out::Visit {
+                visit: self.measured(visit),
+            });
+        }
+        for note in self.toy.take_notes() {
+            out.push(Out::Note {
+                note: self.noted(note),
+            });
+        }
         out
     }
 }
@@ -544,6 +597,17 @@ mod tests {
     }
 
     #[test]
+    fn a_hall_is_picked_by_its_kind() {
+        let i: In = serde_json::from_str(r#"{"hall":{"kind":"sound"}}"#).unwrap();
+        assert_eq!(i, In::Hall { kind: Kind::Sound });
+        let h = serde_json::to_string(&Halls::all(Kind::Place)).unwrap();
+        assert!(
+            h.starts_with(r#"{"shown":"place","wings":[{"kind":"look","name":"Animation"}"#),
+            "{h}"
+        );
+    }
+
+    #[test]
     fn a_visit_reads_flat() {
         let v = Out::Visit {
             visit: Visit {
@@ -554,11 +618,19 @@ mod tests {
                     feel: Some(Feel::Meh),
                     laggy: true,
                 },
+                left: Some(crate::play::Left::Away),
+                wait_ms: None,
+                screen: Some("small".into()),
+                play: crate::play::Play {
+                    touches: 7,
+                    fps: Some(60),
+                    ..Default::default()
+                },
             },
         };
         assert_eq!(
             serde_json::to_string(&v).unwrap(),
-            r#"{"event":"visit","visit":{"toy":"bats","seconds":42,"returning":true,"feel":"meh","laggy":true}}"#
+            r#"{"event":"visit","visit":{"toy":"bats","seconds":42,"returning":true,"feel":"meh","laggy":true,"left":"away","screen":"small","touches":7,"fps":60}}"#
         );
     }
 

@@ -1,11 +1,10 @@
 {
-  "_": "Terra's own data (the globe's, and the ground round its scenes) and every file the toys Terra holds load (their manifests merged: no name differs), by the names their code uses (tools/toys/assets.py assembles them; the IPA bundles them as data/). Written by tools/toys/terra/manifest.py; never hand-edit.",
+  "_": "Terra's own data (the globe's) and every file the toys Terra holds load (their manifests merged: no name differs), by the names their code uses (tools/toys/assets.py assembles them; the IPA bundles them as data/). Written by tools/toys/terra/manifest.py; never hand-edit.",
   "files": {
-    "beni.jpg": "toys/terra/data/beni.jpg",
+    "aral.json": "toys/aral/data/aral.json",
+    "aral.png": "toys/aral/data/aral.png",
     "floor.png": "Globe/ground/floor.png",
     "geo.png": "Globe/geo.png",
-    "hamwall-near.jpg": "toys/terra/data/hamwall-near.jpg",
-    "hamwall.jpg": "toys/terra/data/hamwall.jpg",
     "ice-01.png": "Globe/ground/ice-01.png",
     "ice-02.png": "Globe/ground/ice-02.png",
     "ice-03.png": "Globe/ground/ice-03.png",

@@ -50,6 +50,9 @@ struct Box_ {
     rising: Option<Rise>,
     /// up on the GPU: the lanterns', the scenery's, the washi's
     up: Vec<Texture>,
+    /// the plates' files, read in `Toy::new` (so a toy whose data hasn't come yet, on the web, isn't opened:
+    /// toy_kit::Arriving), each taken as its plate is opened
+    files: Vec<Vec<u8>>,
 }
 
 /// The plates in the order they come out: name, channels, sRGB.
@@ -73,7 +76,11 @@ impl Box_ {
             return Ok(false);
         }
         if self.open.is_none() {
-            self.open = Some(Unpack::open(ctx.assets.read(name)?, ch)?);
+            let bytes = match self.files.get_mut(self.up.len()) {
+                Some(f) => std::mem::take(f),
+                None => ctx.assets.read(name)?,
+            };
+            self.open = Some(Unpack::open(bytes, ch)?);
         }
         if let Some(p) = self.open.as_mut().map(Unpack::step).transpose()?.flatten() {
             anyhow::ensure!(
@@ -232,7 +239,13 @@ impl Toy for Lanterns {
             show: None,
             building: None,
             plates: None,
-            unpacked: Box_::default(),
+            unpacked: Box_ {
+                files: PLATES
+                    .iter()
+                    .map(|p| ctx.assets.read(p.0))
+                    .collect::<anyhow::Result<_>>()?,
+                ..Box_::default()
+            },
             failed: false,
             sound: Sound::default(),
             t: 0.0,
@@ -341,33 +354,7 @@ impl Toy for Lanterns {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Utsushi-e",
-                "Edo, from the early 1800s",
-                "Painted glass slides thrown from hand-held wooden furo onto a washi screen.",
-            )
-            .see("See the National Theatre's furo and slides", "https://artexhibition.jp/topics/features/20250226-AEJ2587923/"),
-            Exhibit::sound(
-                "The shamisen",
-                "Edo theatre and storytelling",
-                "Three silk strings, struck with a plectrum over a skin: the voice of kabuki.",
-            )
-            .see("Read about the shamisen", "https://en.wikipedia.org/wiki/Shamisen"),
-            Exhibit::real(
-                "How a sky lantern rises",
-                "A small hot-air balloon of paper",
-                "It rises once its flame makes the air inside light enough to outweigh paper, bamboo and fuel.",
-            )
-            .see("Read about sky lanterns", "https://en.wikipedia.org/wiki/Sky_lantern"),
-            Exhibit::place(
-                "Pingxi Sky Lantern Festival, Shifen, New Taipei",
-                "The Lantern Festival night, the first full moon of the lunar year",
-                "Lanterns go up all year on Shifen's old railway street. On the festival night, thousands at once.",
-            )
-            .see("See the festival", "https://newtaipei.travel/en/news/detail/3199"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -390,3 +377,34 @@ impl Toy for Lanterns {
 }
 
 toy_kit::ios_shell!(Lanterns);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Utsushi-e",
+            "Edo, from the early 1800s",
+            "Painted glass slides thrown from hand-held wooden furo onto a washi screen.",
+        ).at(139.69, 35.69)
+        .see("See the National Theatre's furo and slides", "https://artexhibition.jp/topics/features/20250226-AEJ2587923/"),
+        Exhibit::sound(
+            "The shamisen",
+            "Edo theatre and storytelling",
+            "Three silk strings, struck with a plectrum over a skin: the voice of kabuki.",
+        ).at(139.69, 35.69)
+        .see("Read about the shamisen", "https://en.wikipedia.org/wiki/Shamisen"),
+        Exhibit::real(
+            "How a sky lantern rises",
+            "A small hot-air balloon of paper",
+            "It rises once its flame makes the air inside light enough to outweigh paper, bamboo and fuel.",
+        ).here()
+        .see("Read about sky lanterns", "https://en.wikipedia.org/wiki/Sky_lantern"),
+        Exhibit::place(
+            "Pingxi Sky Lantern Festival, Shifen, New Taipei",
+            "The Lantern Festival night, the first full moon of the lunar year",
+            "Lanterns go up all year on Shifen's old railway street. On the festival night, thousands at once.",
+        )
+        .see("See the festival", "https://newtaipei.travel/en/news/detail/3199"),
+    ]
+}

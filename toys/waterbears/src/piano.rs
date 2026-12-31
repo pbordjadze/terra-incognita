@@ -7,6 +7,8 @@
 //! key is let go, unless the sustain pedal is down, and here the pedal is the water: wet moss, pedal down.
 //! The hall answers with its reverberation.
 
+use toy_kit::voice::rest;
+
 /// How a key is played: struck by its hammer, its string plucked by a fingernail inside the case, or the key
 /// pressed down so softly the hammer never reaches the string (only the key's thud on its bed).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -237,8 +239,10 @@ impl Hall {
                 let i = ch * 4 + k;
                 let at = self.comb_at[i];
                 let y = self.combs[i][at];
-                self.comb_lp[i] += 0.45 * (y - self.comb_lp[i]);
-                self.combs[i][at] = x + self.comb_lp[i] * 0.83;
+                // (each write comes to rest at zero: a hall fed silence would otherwise ring on in
+                // subnormal numbers, every sample slow with them)
+                self.comb_lp[i] = rest(self.comb_lp[i] + 0.45 * (y - self.comb_lp[i]));
+                self.combs[i][at] = rest(x + self.comb_lp[i] * 0.83);
                 self.comb_at[i] = (at + 1) % self.comb_len[i];
                 sum += y;
             }
@@ -247,7 +251,7 @@ impl Hall {
                 let i = ch * 2 + k;
                 let at = self.all_at[i];
                 let b = self.all[i][at];
-                let v = y + b * 0.5;
+                let v = rest(y + b * 0.5);
                 self.all[i][at] = v;
                 y = b - v * 0.5;
                 self.all_at[i] = (at + 1) % self.all_len[i];
@@ -376,5 +380,40 @@ mod tests {
         }
         assert!(peak > 0.05, "{peak}");
         assert!(late < peak * 0.05, "{late} {peak}");
+    }
+
+    /// A note left to die away leaves the hall at exactly nothing, never ringing on in subnormal numbers
+    /// (the listening monkey's seeds 4 and 9 found its quiet sixteen times its cost).
+    #[test]
+    fn the_hall_fed_silence_comes_to_rest_at_zero() {
+        let mut p = Piano::new();
+        let rate = 48_000.0;
+        p.play(
+            &Strike {
+                key: 48.0,
+                vel: 1.0,
+                hold: 0.2,
+                pan: 0.0,
+                delay: 0.0,
+                how: How::Hammer,
+            },
+            rate,
+        );
+        p.pedal = 0.0;
+        for i in 0..(rate as usize * 40) {
+            if i % 256 == 0 {
+                p.begin(rate);
+            }
+            p.frame(rate, 1.0 / rate);
+        }
+        let h = &p.hall;
+        let all = h
+            .combs
+            .iter()
+            .chain(h.all.iter())
+            .flatten()
+            .chain(h.comb_lp.iter());
+        let stuck = all.filter(|x| x.is_subnormal()).count();
+        assert_eq!(stuck, 0, "{stuck} of the hall's samples subnormal");
     }
 }

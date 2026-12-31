@@ -13,7 +13,8 @@ pub struct Texture {
 }
 
 /// An image's pixels as RGBA8 (grey and RGB widened; a one-channel image stays one channel when
-/// asked).
+/// asked, and two channels are its red and green alone: a data sheet whose shaders read only those, held in
+/// half the memory of RGBA).
 pub struct Pixels {
     pub width: u32,
     pub height: u32,
@@ -23,6 +24,55 @@ pub struct Pixels {
 
 pub fn decode(bytes: &[u8], channels: u32) -> anyhow::Result<Pixels> {
     Ok(widen(image::load_from_memory(bytes)?, channels))
+}
+
+/// How many of the globe's pictures are decoded at once: three took the Earth's from 0.61 s to 0.30 s here (four
+/// cores; two, 0.40). Each holds its picture as decoded (the largest 32 MB, RGBA at 4096 x 2048) until it is sent up,
+/// so at most four are held at once, ~130 MB for a moment at launch, against ~65 one after another.
+#[cfg(all(feature = "globe", not(target_arch = "wasm32")))]
+const DECODERS: usize = 3;
+
+/// Decodes each of `files` (its bytes, the channels wanted) and hands it to `each` with its index as it is done:
+/// `DECODERS` at a time on their own threads where there are threads, one after another on the web. (Only the
+/// globe reads them: a toy-kit without it has none to decode.)
+#[cfg(feature = "globe")]
+fn decode_all(
+    files: Vec<(Vec<u8>, u32)>,
+    mut each: impl FnMut(usize, Pixels) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        for (i, (bytes, channels)) in files.into_iter().enumerate() {
+            each(i, decode(&bytes, channels)?)?;
+        }
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let (files, next) = (&files, &AtomicUsize::new(0));
+        std::thread::scope(|s| {
+            // (handed over one at a time: a decoder waits while the last is sent up)
+            let (tx, rx) = std::sync::mpsc::sync_channel::<(usize, anyhow::Result<Pixels>)>(0);
+            for _ in 0..DECODERS {
+                let tx = tx.clone();
+                s.spawn(move || loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some((bytes, channels)) = files.get(i) else {
+                        break;
+                    };
+                    if tx.send((i, decode(bytes, *channels))).is_err() {
+                        break;
+                    }
+                });
+            }
+            drop(tx);
+            for (i, p) in rx {
+                each(i, p?)?;
+            }
+            Ok(())
+        })
+    }
 }
 
 /// Sends what was written so far and waits for it: wgpu keeps every `write_texture`'s copy of the
@@ -240,12 +290,23 @@ fn widen(img: image::DynamicImage, channels: u32) -> Pixels {
     let (width, height) = (img.width(), img.height());
     let data = match channels {
         1 => img.to_luma8().into_raw(),
+        2 => img
+            .to_rgba8()
+            .into_raw()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|t| [t[0], t[1]])
+            .collect(),
         _ => img.to_rgba8().into_raw(),
     };
     Pixels {
         width,
         height,
-        channels: if channels == 1 { 1 } else { 4 },
+        channels: match channels {
+            1 | 2 => channels,
+            _ => 4,
+        },
         data,
     }
 }
@@ -276,6 +337,7 @@ impl Texture {
     fn blank_mipped(gpu: &Gpu, label: &str, p: &Pixels, srgb: bool) -> (wgpu::Texture, u32) {
         let format = match (p.channels, srgb) {
             (1, _) => wgpu::TextureFormat::R8Unorm,
+            (2, _) => wgpu::TextureFormat::Rg8Unorm,
             (_, true) => wgpu::TextureFormat::Rgba8UnormSrgb,
             _ => wgpu::TextureFormat::Rgba8Unorm,
         };
@@ -299,10 +361,10 @@ impl Texture {
 
     /// A texture without mips (a data sheet read texel by texel).
     pub fn flat(gpu: &Gpu, label: &str, p: &Pixels) -> Texture {
-        let format = if p.channels == 1 {
-            wgpu::TextureFormat::R8Unorm
-        } else {
-            wgpu::TextureFormat::Rgba8Unorm
+        let format = match p.channels {
+            1 => wgpu::TextureFormat::R8Unorm,
+            2 => wgpu::TextureFormat::Rg8Unorm,
+            _ => wgpu::TextureFormat::Rgba8Unorm,
         };
         let texture = gpu.texture(&wgpu::TextureDescriptor {
             label: Some(label),
@@ -532,30 +594,55 @@ pub struct Textures {
 
 #[cfg(feature = "globe")]
 impl Textures {
-    pub fn load(gpu: &Gpu, assets: &dyn Assets, month: u32) -> anyhow::Result<Textures> {
-        let geo = Texture::from_pixels(gpu, "geo", &decode(&assets.read("geo.png")?, 4)?, false);
-        let terrain = Texture::from_pixels(
-            gpu,
-            "terrain",
-            &decode(&assets.read("terrain.png")?, 4)?,
-            false,
-        );
-        let floor =
-            Texture::from_pixels(gpu, "floor", &decode(&assets.read("floor.png")?, 1)?, false);
-        let mut ice_sheets = Vec::with_capacity(12);
-        for m in 1..=12 {
-            ice_sheets.push(decode(&assets.read(&format!("ice-{m:02}.png"))?, 1)?);
-        }
+    /// The globe's textures, its land on months `ma` and `mb` (0 = January: the two the date blends between).
+    pub fn load(gpu: &Gpu, assets: &dyn Assets, ma: u32, mb: u32) -> anyhow::Result<Textures> {
+        // (red and green only: every shader reads the coast's fine and coarse fields from geo, and the hills'
+        // shade and the height from terrain; their blue (borders, rivers) and alpha go unread, so the two
+        // textures take half what RGBA did, 45 MB of the Earth's 199, Dec 2026)
+        let (ma, mb) = (ma % 12, mb % 12);
+        // geo, terrain, the floor, twelve months of ice, the two months' land, the night: read, then decoded side
+        // by side (`decode_all`) and each sent up as it comes (one after another they were ~0.6 s of Terra's 0.8
+        // opening on CI's Linux, Dec 2026)
+        let mut names = vec![
+            ("geo.png".to_string(), 2),
+            ("terrain.png".to_string(), 2),
+            ("floor.png".to_string(), 1),
+        ];
+        names.extend((1..=12).map(|m| (format!("ice-{m:02}.png"), 1)));
+        names.extend([ma, mb].map(|m| (format!("land-{:02}.jpg", m + 1), 4)));
+        names.push(("night.jpg".to_string(), 1));
+        let files = names
+            .iter()
+            .map(|(n, c)| Ok((assets.read(n)?, *c)))
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        let mut up: Vec<Option<Texture>> = (0..names.len()).map(|_| None).collect();
+        let mut ice_sheets: Vec<Option<Pixels>> = (0..12).map(|_| None).collect();
+        decode_all(files, |i, p| {
+            match i {
+                3..=14 => ice_sheets[i - 3] = Some(p),
+                _ => {
+                    let label = match i {
+                        0 => "geo".to_string(),
+                        1 => "terrain".to_string(),
+                        2 => "floor".to_string(),
+                        15 => format!("land {}", ma + 1),
+                        16 => format!("land {}", mb + 1),
+                        _ => "lights".to_string(),
+                    };
+                    up[i] = Some(Texture::from_pixels(gpu, &label, &p, false));
+                }
+            }
+            Ok(())
+        })?;
+        let ice_sheets: Vec<Pixels> = ice_sheets.into_iter().flatten().collect();
         let ice = Texture::months(gpu, "ice", &ice_sheets);
-        let (ma, mb) = (month % 12, (month + 1) % 12);
-        let land_a = Self::land(gpu, assets, ma)?;
-        let land_b = Self::land(gpu, assets, mb)?;
-        let lights = Texture::from_pixels(
-            gpu,
-            "lights",
-            &decode(&assets.read("night.jpg")?, 1)?,
-            false,
-        );
+        let mut take = |i: usize| {
+            up[i]
+                .take()
+                .ok_or_else(|| anyhow::anyhow!("{} wasn't decoded", names[i].0))
+        };
+        let (geo, terrain, floor) = (take(0)?, take(1)?, take(2)?);
+        let (land_a, land_b, lights) = (take(15)?, take(16)?, take(17)?);
         let noise = Texture::noise_tile(gpu);
         let sampler = |label, u, v, filter| {
             gpu.device.create_sampler(&wgpu::SamplerDescriptor {
@@ -609,13 +696,15 @@ impl Textures {
         if self.land_months == (ma, mb) {
             return Ok(false);
         }
+        // (each read before anything changes: a month not there yet, on the web, leaves the two as they were,
+        // to be asked again)
+        let b = Self::land(gpu, assets, mb)?;
         if self.land_months.1 == ma {
             std::mem::swap(&mut self.land_a, &mut self.land_b);
-            self.land_b = Self::land(gpu, assets, mb)?;
         } else {
             self.land_a = Self::land(gpu, assets, ma)?;
-            self.land_b = Self::land(gpu, assets, mb)?;
         }
+        self.land_b = b;
         self.land_months = (ma, mb);
         Ok(true)
     }
@@ -654,7 +743,7 @@ mod tests {
     fn half_makes_the_same_bytes() {
         let mut seed = 0x9e37_79b9u32;
         for (width, height) in [(1, 1), (1, 7), (6, 1), (2, 2), (5, 3), (64, 33), (17, 128)] {
-            for channels in [1, 4] {
+            for channels in [1, 2, 4] {
                 let data = (0..width * height * channels)
                     .map(|_| {
                         seed ^= seed << 13;

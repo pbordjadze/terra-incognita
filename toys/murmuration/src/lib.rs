@@ -10,7 +10,7 @@
 mod count;
 pub mod flock;
 mod growth;
-mod museum;
+pub mod museum;
 mod opening;
 mod pipes;
 pub mod sky;

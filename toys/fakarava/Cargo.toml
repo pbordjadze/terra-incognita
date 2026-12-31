@@ -1,0 +1,23 @@
+[package]
+name = "fakarava"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Fakarava (a working title): the south pass of Fakarava atoll before dawn at June's full moon, camouflage groupers booming and rising to spawn while grey reef sharks hunt them in packs. Made as Man Ray made the rayograph passages of Le Retour à la raison (Paris, 1923): things laid on raw film and flashed, no camera."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "fakarava-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
