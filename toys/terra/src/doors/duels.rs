@@ -15,6 +15,7 @@ pub(super) fn first() -> Vec<Door> {
             tint: [0.98, 0.52, 0.30],
             degree: 2,
             open: rooms::open::<kites::Kites>,
+            museum: kites::words::museum,
         },
         Door {
             id: "bowers",
@@ -25,6 +26,7 @@ pub(super) fn first() -> Vec<Door> {
             tint: [0.32, 0.46, 0.96],
             degree: 5,
             open: rooms::open::<bowers::Bowers>,
+            museum: bowers::museum,
         },
         Door {
             id: "rut",
@@ -35,6 +37,7 @@ pub(super) fn first() -> Vec<Door> {
             tint: [0.78, 0.38, 0.26],
             degree: 0,
             open: rooms::open::<rut::Rut>,
+            museum: rut::museum,
         },
         Door {
             id: "lyrebirds",
@@ -45,6 +48,7 @@ pub(super) fn first() -> Vec<Door> {
             tint: [0.74, 0.62, 0.46],
             degree: 7,
             open: rooms::open::<lyrebirds::Lyrebirds>,
+            museum: lyrebirds::museum,
         },
         Door {
             id: "dungbeetles",
@@ -55,6 +59,7 @@ pub(super) fn first() -> Vec<Door> {
             tint: [0.86, 0.80, 0.56],
             degree: 3,
             open: rooms::open::<dungbeetles::DungBeetles>,
+            museum: dungbeetles::museum,
         },
     ]
 }
@@ -71,6 +76,7 @@ pub(super) fn second() -> Vec<Door> {
             tint: [0.60, 0.48, 0.36],
             degree: 6,
             open: rooms::open::<otters::Otters>,
+            museum: otters::museum,
         },
         Door {
             id: "rams",
@@ -81,6 +87,7 @@ pub(super) fn second() -> Vec<Door> {
             tint: [0.82, 0.70, 0.52],
             degree: 1,
             open: rooms::open::<rams::Rams>,
+            museum: rams::museum::labels,
         },
         Door {
             id: "sheepdogs",
@@ -91,6 +98,7 @@ pub(super) fn second() -> Vec<Door> {
             tint: [0.92, 0.92, 0.86],
             degree: 4,
             open: rooms::open::<sheepdogs::Sheepdogs>,
+            museum: sheepdogs::museum,
         },
         Door {
             id: "giraffes",
@@ -101,6 +109,7 @@ pub(super) fn second() -> Vec<Door> {
             tint: [0.97, 0.76, 0.12],
             degree: 8,
             open: rooms::open::<giraffes::Giraffes>,
+            museum: giraffes::museum,
         },
         Door {
             id: "mudskippers",
@@ -111,6 +120,7 @@ pub(super) fn second() -> Vec<Door> {
             tint: [0.56, 0.66, 0.52],
             degree: 9,
             open: rooms::open::<mudskippers::Mudskippers>,
+            museum: mudskippers::museum,
         },
     ]
 }

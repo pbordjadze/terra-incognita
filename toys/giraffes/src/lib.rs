@@ -16,6 +16,7 @@ pub mod game;
 mod pack;
 pub mod sound;
 mod words;
+pub use words::museum;
 
 use canvas::Canvas;
 use game::Game;

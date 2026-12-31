@@ -1,0 +1,26 @@
+{
+ "strict_taps": true,
+ "_": "Spin it, stop it (find.rs): a hard fling at 1.5 s spins the Earth on as a desk globe does, slowing over a few seconds; a finger put down on it at 3.4 s stops it dead (a knock, a ring of ink) and the light nearest the finger raises its card. Put away; spun again at 7 s and stopped at 8.6 s by two fingers at once: the nearest toy for two or more, if one faces the reader (none yet on this build's Earth: the nearest).",
+ "seconds": 11,
+ "fps": 30,
+ "events": [
+  {"t": 1.5, "drag": [[20, 470], [380, 470]], "for": 0.15},
+  {"t": 3.4, "tap": [210, 400]},
+  {"t": 6.0, "drag": [[195, 120], [195, 60]], "for": 0.2, "inert": true},
+  {"t": 6.6, "tap": [20, 820], "inert": true},
+  {"t": 7.0, "drag": [[380, 500], [20, 500]], "for": 0.15},
+  {"t": 8.6, "id": 7, "down": [170, 420]},
+  {"t": 8.62, "id": 8, "down": [230, 430]},
+  {"t": 8.7, "id": 7, "up": [170, 420]},
+  {"t": 8.72, "id": 8, "up": [230, 430]}
+ ],
+ "shots": [
+  {"t": 1.4, "name": "before"},
+  {"t": 2.2, "name": "spinning"},
+  {"t": 3.45, "name": "stopped"},
+  {"t": 3.85, "name": "thread"},
+  {"t": 4.6, "name": "card"},
+  {"t": 7.6, "name": "spinning-again"},
+  {"t": 9.1, "name": "two-fingers"}
+ ]
+}

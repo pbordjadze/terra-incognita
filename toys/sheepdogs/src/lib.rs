@@ -537,33 +537,7 @@ impl Toy for Sheepdogs {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Jerry the Troublesome Tyke",
-                "Sid Griffiths and Bert Bilby, Cardiff, 1925–27",
-                "The first animated series made in Wales: a cartoon dog in ink, about forty short films for Pathé Pictorial.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Jerry_the_Tyke"),
-            Exhibit::sound(
-                "The Capitol's organ",
-                "S. Dalladay of Hastings, the Capitol, Cardiff, 1921",
-                "Griffiths and Bilby were projectionists at the Capitol. Here, its organ plays the flock, a cinema organist following the cartoon.",
-            )
-            .see("Read about the Capitol", "https://www.cinematreasures.org/theaters/17594"),
-            Exhibit::real(
-                "Solving the shepherding problem",
-                "Strömbom and others, J. R. Soc. Interface, 2014",
-                "A dog with two moves, gather the strays or drive from behind, herds a flock that only flees and keeps together.",
-            )
-            .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4191104"),
-            Exhibit::place(
-                "Bala, Gwynedd, Wales",
-                "Garth Coch, about a mile from the town, 1873",
-                "Ten dogs ran, each on three Welsh mountain sheep. A Scot, Jamie Thomson, won with Tweed, a small black and tan dog.",
-            )
-            .see("Read about trials", "https://en.wikipedia.org/wiki/Sheepdog_trial"),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -578,3 +552,34 @@ impl Toy for Sheepdogs {
 }
 
 toy_kit::ios_shell!(Sheepdogs);
+
+/// The museum card (`Toy::museum`), for Terra's wings too.
+pub fn museum() -> Vec<info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Jerry the Troublesome Tyke",
+            "Sid Griffiths and Bert Bilby, Cardiff, 1925–27",
+            "The first animated series made in Wales: a cartoon dog in ink, about forty short films for Pathé Pictorial.",
+        ).at(-3.18, 51.48)
+        .see("Read about it", "https://en.wikipedia.org/wiki/Jerry_the_Tyke"),
+        Exhibit::sound(
+            "The Capitol's organ",
+            "S. Dalladay of Hastings, the Capitol, Cardiff, 1921",
+            "Griffiths and Bilby were projectionists at the Capitol. Here, its organ plays the flock, a cinema organist following the cartoon.",
+        ).at(-3.18, 51.48)
+        .see("Read about the Capitol", "https://www.cinematreasures.org/theaters/17594"),
+        Exhibit::real(
+            "Solving the shepherding problem",
+            "Strömbom and others, J. R. Soc. Interface, 2014",
+            "A dog with two moves, gather the strays or drive from behind, herds a flock that only flees and keeps together.",
+        ).here()
+        .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4191104"),
+        Exhibit::place(
+            "Bala, Gwynedd, Wales",
+            "Garth Coch, about a mile from the town, 1873",
+            "Ten dogs ran, each on three Welsh mountain sheep. A Scot, Jamie Thomson, won with Tweed, a small black and tan dog.",
+        )
+        .see("Read about trials", "https://en.wikipedia.org/wiki/Sheepdog_trial"),
+    ]
+}

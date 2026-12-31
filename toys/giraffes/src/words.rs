@@ -46,7 +46,7 @@ pub fn museum() -> Vec<Exhibit> {
             "Tingatinga painting",
             "Edward Saidi Tingatinga, Dar es Salaam, 1968",
             "Bicycle enamel on hardboard, cheap and glossy, laid on in layers of unmixed colour.",
-        )
+        ).at(39.28, -6.79)
         .see(
             "Read about Tingatinga painting",
             "https://en.wikipedia.org/wiki/Tingatinga_(painting)",
@@ -55,7 +55,7 @@ pub fn museum() -> Vec<Exhibit> {
             "Muziki wa dansi",
             "The dance bands of Dar es Salaam, 1960s–70s",
             "Electric guitars and electric bass, each band with a style named after a dance of its own.",
-        )
+        ).at(39.28, -6.79)
         .see(
             "Read about muziki wa dansi",
             "https://en.wikipedia.org/wiki/Muziki_wa_dansi",
@@ -64,7 +64,7 @@ pub fn museum() -> Vec<Exhibit> {
             "Necking",
             "Giraffe bulls",
             "Bulls spread their front legs and swing their necks. A blow's power is the skull's weight and the swing's arc.",
-        )
+        ).here()
         .see(
             "Read about necking",
             "https://en.wikipedia.org/wiki/Giraffe",

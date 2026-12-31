@@ -112,41 +112,7 @@ impl Toy for Otters {
     }
 
     fn museum(&self) -> Vec<Exhibit> {
-        vec![
-            Exhibit::look(
-                "ComiColor Cartoons",
-                "Ub Iwerks' studio, Beverly Hills, 1933–36",
-                "Inked and painted cels, shot in Cinecolor: two strips of film, printed in red-orange and blue-green.",
-            )
-            .see(
-                "Watch The Brave Tin Soldier at the Internet Archive",
-                "https://archive.org/details/comi-color-cartoons-1934x-02-the-brave-tin-soldier",
-            ),
-            Exhibit::sound(
-                "Carl Stalling's cartoon scores",
-                "The music for Iwerks' studio, early 1930s",
-                "A small band plays the picture. Every blow is a note, a theft the bulb horn, a dive bubbles.",
-            )
-            .see("Read about Carl Stalling", "https://en.wikipedia.org/wiki/Carl_Stalling"),
-            Exhibit::real(
-                "Tool use in southern sea otters",
-                "Law, Tinker, Fujii and others, Science, 2024",
-                "Of 196 tagged otters in California, those using stones, mostly females, opened bigger, harder shells and wore their teeth less.",
-            )
-            .see(
-                "Read the paper's record at the USGS",
-                "https://www.usgs.gov/publications/tool-use-increases-mechanical-foraging-success-and-tooth-health-southern-sea-otters",
-            ),
-            Exhibit::place(
-                "Elkhorn Slough, Moss Landing",
-                "Any time of year",
-                "Otters rest by the harbour at Moss Landing. Watch from shore, or by kayak from Kirby Park, and keep well back.",
-            )
-            .see(
-                "Plan a visit with the Elkhorn Slough Foundation",
-                "https://www.elkhornslough.org/visit/",
-            ),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<Switch> {
@@ -157,4 +123,43 @@ impl Toy for Otters {
         self.d.game.set(i, on);
         self.now = true;
     }
+}
+
+/// The museum card (`Toy::museum`), for Terra's wings too.
+pub fn museum() -> Vec<Exhibit> {
+    vec![
+        Exhibit::look(
+            "ComiColor Cartoons",
+            "Ub Iwerks' studio, Beverly Hills, 1933–36",
+            "Inked and painted cels, shot in Cinecolor: two strips of film, printed in red-orange and blue-green.",
+        ).at(-118.40, 34.07)
+        .see(
+            "Watch The Brave Tin Soldier at the Internet Archive",
+            "https://archive.org/details/comi-color-cartoons-1934x-02-the-brave-tin-soldier",
+        ),
+        Exhibit::sound(
+            "Carl Stalling's cartoon scores",
+            "The music for Iwerks' studio, early 1930s",
+            "A small band plays the picture. Every blow is a note, a theft the bulb horn, a dive bubbles.",
+        ).at(-118.40, 34.07)
+        .see("Read about Carl Stalling", "https://en.wikipedia.org/wiki/Carl_Stalling"),
+        Exhibit::real(
+            "Tool use in southern sea otters",
+            "Law, Tinker, Fujii and others, Science, 2024",
+            "Of 196 tagged otters in California, those using stones, mostly females, opened bigger, harder shells and wore their teeth less.",
+        ).here()
+        .see(
+            "Read the paper's record at the USGS",
+            "https://www.usgs.gov/publications/tool-use-increases-mechanical-foraging-success-and-tooth-health-southern-sea-otters",
+        ),
+        Exhibit::place(
+            "Elkhorn Slough, Moss Landing",
+            "Any time of year",
+            "Otters rest by the harbour at Moss Landing. Watch from shore, or by kayak from Kirby Park, and keep well back.",
+        )
+        .see(
+            "Plan a visit with the Elkhorn Slough Foundation",
+            "https://www.elkhornslough.org/visit/",
+        ),
+    ]
 }

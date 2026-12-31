@@ -1,6 +1,6 @@
-# Terraforma: Acknowledgements
+# Terra Forma: Acknowledgements
 
-Terraforma is built on other people's work: open data about the Earth, a typeface, and open-source code. Thank you to all of them.
+Terra Forma is built on other people's work: open data about the Earth, a typeface, and open-source code. Thank you to all of them.
 
 ## Data and type
 
@@ -15,7 +15,7 @@ Terraforma is built on other people's work: open data about the Earth, a typefac
 
 ## Code
 
-Terraforma is written in Rust and links these 85 open-source crates. Each is used under the MIT licence where it offers one; the notices their licences ask for follow, grouped where crates share the same text.
+Terra Forma is written in Rust and links these 85 open-source crates. Each is used under the MIT licence where it offers one; the notices their licences ask for follow, grouped where crates share the same text.
 
 ### adler2 2.0.1 (0BSD OR MIT OR Apache-2.0)
 

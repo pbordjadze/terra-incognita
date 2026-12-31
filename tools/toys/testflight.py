@@ -157,7 +157,7 @@ def register(client):
         print(f"The App ID {BUNDLE_ID} is registered.")
     else:
         client.call("POST", "/bundleIds", {"data": {"type": "bundleIds", "attributes": {
-            "identifier": BUNDLE_ID, "name": "Terraforma", "platform": "IOS"}}})
+            "identifier": BUNDLE_ID, "name": "Terra Forma", "platform": "IOS"}}})
         print(f"Registered the App ID {BUNDLE_ID}.")
     try:
         find_app(client)

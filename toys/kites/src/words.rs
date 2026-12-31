@@ -29,19 +29,19 @@ pub fn museum() -> Vec<Exhibit> {
             "Ek Anek Aur Ekta",
             "Bhimsain and Vijaya Mulay, Films Division, Bombay, 1974",
             "Drawn, inked and painted on cels over painted backgrounds, a cartoon unit a Disney animator trained, shot a frame at a time.",
-        )
+        ).at(72.88, 19.08)
         .see("Read about it", "https://en.wikipedia.org/wiki/Ek_Anek_Aur_Ekta"),
         Exhibit::sound(
             "The film's score",
             "Vasant Desai, Bombay, 1974",
             "Its music was Vasant Desai's. Here, a dholak's keherwa, the spools and the glass, and the roofs' shout, on one optical track.",
-        )
+        ).at(72.88, 19.08)
         .see("Read about him", "https://en.wikipedia.org/wiki/Vasant_Desai"),
         Exhibit::real(
             "Fighter kites",
             "Manja: cotton line coated with crushed glass and rice glue",
             "In a release fight both fliers let out line until one is cut. The winner calls out kai po chhe.",
-        )
+        ).here()
         .see("Read about it", "https://en.wikipedia.org/wiki/Fighter_kite"),
         Exhibit::place(
             "Uttarayan, Ahmedabad, Gujarat",

@@ -546,37 +546,42 @@ impl Toy for Rut {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use info::Exhibit;
-        vec![
-            Exhibit::look(
-                "A Phantasy",
-                "Norman McLaren, National Film Board of Canada, Montreal, 1952",
-                "One pastel drawing, changed a little between exposures, each state mixed into the next.",
-            )
-            .see("Read about it at the NFB", "https://www.nfb.ca/film/phantasy_a/"),
-            Exhibit::sound(
-                "Synchromy",
-                "Norman McLaren, NFB, 1971",
-                "A later McLaren film of the same craft: every note a striped card shot a frame at a time, and you see the cards as you hear them.",
-            )
-            .see("Watch it at the NFB", "https://www.nfb.ca/film/synchromy/"),
-            Exhibit::real(
-                "Red deer stags use formants as assessment cues",
-                "Reby, McComb, Cargnelutti, Darwin, Fitch and Clutton-Brock, 2005",
-                "They played the stags of Rùm roars with only the formants changed, and the stags judged a rival's size by them.",
-            )
-            .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC1564087/"),
-            Exhibit::place(
-                "Kilmory Glen, Isle of Rùm, Scotland",
-                "In the north of the island, a walk from Kinloch",
-                "The deer here have been watched one by one since 1972. Come in October to hear the rut.",
-            )
-            .see(
-                "Read about it",
-                "https://www.isleofrum.com/things-to-do/bird-wildlife-watching/",
-            ),
-        ]
+        museum()
     }
 }
 
 toy_kit::ios_shell!(Rut);
+
+/// The museum card (`Toy::museum`), for Terra's wings too.
+pub fn museum() -> Vec<info::Exhibit> {
+    use info::Exhibit;
+    vec![
+        Exhibit::look(
+            "A Phantasy",
+            "Norman McLaren, National Film Board of Canada, Montreal, 1952",
+            "One pastel drawing, changed a little between exposures, each state mixed into the next.",
+        ).at(-73.57, 45.50)
+        .see("Read about it at the NFB", "https://www.nfb.ca/film/phantasy_a/"),
+        Exhibit::sound(
+            "Synchromy",
+            "Norman McLaren, NFB, 1971",
+            "A later McLaren film of the same craft: every note a striped card shot a frame at a time, and you see the cards as you hear them.",
+        ).at(-73.57, 45.50)
+        .see("Watch it at the NFB", "https://www.nfb.ca/film/synchromy/"),
+        Exhibit::real(
+            "Red deer stags use formants as assessment cues",
+            "Reby, McComb, Cargnelutti, Darwin, Fitch and Clutton-Brock, 2005",
+            "They played the stags of Rùm roars with only the formants changed, and the stags judged a rival's size by them.",
+        ).here()
+        .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC1564087/"),
+        Exhibit::place(
+            "Kilmory Glen, Isle of Rùm, Scotland",
+            "In the north of the island, a walk from Kinloch",
+            "The deer here have been watched one by one since 1972. Come in October to hear the rut.",
+        )
+        .see(
+            "Read about it",
+            "https://www.isleofrum.com/things-to-do/bird-wildlife-watching/",
+        ),
+    ]
+}

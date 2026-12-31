@@ -389,42 +389,7 @@ impl Toy for Schumann {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Asteroids",
-                "Lyle Rains and Ed Logg, Atari, 1979",
-                "No pixels. A beam draws each line straight onto the glowing glass, and nothing else.",
-            )
-            .see("See it at the ZKM, Karlsruhe", "https://zkm.de/en/asteroids"),
-            Exhibit::sound(
-                "Natural radio",
-                "Stephen P. McGreevy, ground-based ELF-VLF recordings, 1991–2000",
-                "Lightning's radio, heard straight as sound. It clicks, it chirps, it falls in pitch.",
-            )
-            .see(
-                "Listen at the University of Iowa",
-                "https://space.physics.uiowa.edu/plasma-wave/mcgreevy",
-            ),
-            Exhibit::real(
-                "The Schumann resonances",
-                "The Earth–ionosphere cavity",
-                "The ground and the ionosphere make a cavity, and lightning keeps it ringing at 7.8, 14.3, 20.8 Hz and up.",
-            )
-            .see(
-                "Read NASA's study",
-                "https://ntrs.nasa.gov/api/citations/20120000051/downloads/20120000051.pdf",
-            ),
-            Exhibit::place(
-                "Kifuka, South Kivu",
-                "Democratic Republic of the Congo",
-                "The most lightning-struck ground in the satellite record. The UK advises against all travel there for now.",
-            )
-            .see(
-                "Read the travel advice",
-                "https://www.gov.uk/foreign-travel-advice/democratic-republic-of-the-congo",
-            ),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -453,3 +418,43 @@ impl Toy for Schumann {
 }
 
 toy_kit::ios_shell!(Schumann);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Asteroids",
+            "Lyle Rains and Ed Logg, Atari, 1979",
+            "No pixels. A beam draws each line straight onto the glowing glass, and nothing else.",
+        ).at(-122.03, 37.37)
+        .see("See it at the ZKM, Karlsruhe", "https://zkm.de/en/asteroids"),
+        Exhibit::sound(
+            "Natural radio",
+            "Stephen P. McGreevy, ground-based ELF-VLF recordings, 1991–2000",
+            "Lightning's radio, heard straight as sound. It clicks, it chirps, it falls in pitch.",
+        ).at(-118.06, 36.61)
+        .see(
+            "Listen at the University of Iowa",
+            "https://space.physics.uiowa.edu/plasma-wave/mcgreevy",
+        ),
+        Exhibit::real(
+            "The Schumann resonances",
+            "The Earth–ionosphere cavity",
+            "The ground and the ionosphere make a cavity, and lightning keeps it ringing at 7.8, 14.3, 20.8 Hz and up.",
+        ).here()
+        .see(
+            "Read NASA's study",
+            "https://ntrs.nasa.gov/api/citations/20120000051/downloads/20120000051.pdf",
+        ),
+        Exhibit::place(
+            "Kifuka, South Kivu",
+            "Democratic Republic of the Congo",
+            "The most lightning-struck ground in the satellite record. The UK advises against all travel there for now.",
+        )
+        .see(
+            "Read the travel advice",
+            "https://www.gov.uk/foreign-travel-advice/democratic-republic-of-the-congo",
+        ),
+    ]
+}

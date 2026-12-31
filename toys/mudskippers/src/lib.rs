@@ -320,14 +320,14 @@ impl Toy for Mudskippers {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "Wayang Kulit Siam",
             "The Kelantan shadow play, Malaysia",
             "Cowhide dried in the sun, punched with nails and a hammer, painted, and moved on sticks between a lamp and a white cloth.",
-        )
+        ).at(102.24, 6.13)
         .see(
             "Read about a puppet maker",
             "https://bernama.com/en/bfokus/news.php?id=2613594",
@@ -336,13 +336,13 @@ fn museum() -> Vec<info::Exhibit> {
             "Musical Instruments and Musicians of the Malay Shadow Puppet Theater",
             "Patricia Matusky, 1982",
             "The serunai's reed, the drums' dong, chap and ting, two gongs, two canang, the kesi, and the dalang's clapper for battles.",
-        )
+        ).at(102.24, 6.13)
         .see("Read the paper", "https://amis.mircat.org/jamis/1982_038.pdf"),
         Exhibit::real(
             "Boddart's goggle-eyed goby",
             "Boleophthalmus boddarti",
             "At low tide males fight for their burrows with dorsal fins raised, and leap into the air, fins up, to court.",
-        )
+        ).here()
         .see(
             "Read about it",
             "https://en.wikipedia.org/wiki/Boleophthalmus_boddarti",

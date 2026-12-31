@@ -616,42 +616,7 @@ impl Toy for Lyrebirds {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Kangaroo-Pouch Method of Synchronising & Playing 8 Oscillators",
-                "Percy Grainger and Burnett Cross, White Plains, 1952",
-                "Graphs of coloured paper, their edges cut into hills and dales, sewn to a roll of brown wrapping paper. Arms riding the edges turn the oscillators.",
-            )
-            .see(
-                "Watch it at the Grainger Museum",
-                "https://vimeo.com/237490377",
-            ),
-            Exhibit::sound(
-                "Free Music",
-                "Percy Grainger, 1935–61",
-                "Music gliding between pitches, free of scale and beat. Each call here is a one-valve oscillator, as on his machines.",
-            )
-            .see(
-                "Read about the machines",
-                "https://120years.net/the-free-music-machinepercy-grainger-burnett-crossusaaustralia1948-2/",
-            ),
-            Exhibit::real(
-                "Male superb lyrebirds mimic functionally distinct heterospecific vocalizations",
-                "Dalziell, Welbergen and Magrath, Animal Behaviour, 2022",
-                "They followed Sherbrooke's males through the winters of 2007 to 2009. Perched, other birds' songs; dancing, only their alarm calls.",
-            )
-            .see("Read the paper", "https://par.nsf.gov/servlets/purl/10378331"),
-            Exhibit::place(
-                "Sherbrooke Forest, Dandenong Ranges, Victoria",
-                "An hour east of Melbourne",
-                "A lyrebird here was the first wild bird recorded in Australia, on sound film, in June 1931. Walk to Sherbrooke Falls early on a winter morning.",
-            )
-            .see(
-                "Plan a visit with Parks Victoria",
-                "https://www.parks.vic.gov.au/places-to-see/parks/dandenong-ranges-national-park",
-            ),
-        ]
+        museum()
     }
 
     fn buttons(&self, _ctx: &Ctx) -> Vec<(String, [f64; 2])> {
@@ -699,3 +664,43 @@ impl Toy for Lyrebirds {
 }
 
 toy_kit::ios_shell!(Lyrebirds);
+
+/// The museum card (`Toy::museum`), for Terra's wings too.
+pub fn museum() -> Vec<info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Kangaroo-Pouch Method of Synchronising & Playing 8 Oscillators",
+            "Percy Grainger and Burnett Cross, White Plains, 1952",
+            "Graphs of coloured paper, their edges cut into hills and dales, sewn to a roll of brown wrapping paper. Arms riding the edges turn the oscillators.",
+        ).at(-73.76, 41.03)
+        .see(
+            "Watch it at the Grainger Museum",
+            "https://vimeo.com/237490377",
+        ),
+        Exhibit::sound(
+            "Free Music",
+            "Percy Grainger, 1935–61",
+            "Music gliding between pitches, free of scale and beat. Each call here is a one-valve oscillator, as on his machines.",
+        ).at(-73.76, 41.03)
+        .see(
+            "Read about the machines",
+            "https://120years.net/the-free-music-machinepercy-grainger-burnett-crossusaaustralia1948-2/",
+        ),
+        Exhibit::real(
+            "Male superb lyrebirds mimic functionally distinct heterospecific vocalizations",
+            "Dalziell, Welbergen and Magrath, Animal Behaviour, 2022",
+            "They followed Sherbrooke's males through the winters of 2007 to 2009. Perched, other birds' songs; dancing, only their alarm calls.",
+        ).here()
+        .see("Read the paper", "https://par.nsf.gov/servlets/purl/10378331"),
+        Exhibit::place(
+            "Sherbrooke Forest, Dandenong Ranges, Victoria",
+            "An hour east of Melbourne",
+            "A lyrebird here was the first wild bird recorded in Australia, on sound film, in June 1931. Walk to Sherbrooke Falls early on a winter morning.",
+        )
+        .see(
+            "Plan a visit with Parks Victoria",
+            "https://www.parks.vic.gov.au/places-to-see/parks/dandenong-ranges-national-park",
+        ),
+    ]
+}

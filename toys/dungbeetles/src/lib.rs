@@ -226,33 +226,7 @@ impl Toy for DungBeetles {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Cape Astrographic Zones",
-                "The Royal Observatory, Cape of Good Hope, 1897 to 1904",
-                "Each glass plate took three exposures, 6 minutes, 3 minutes and 20 seconds, moved north between them. Every star shows three times.",
-            )
-            .see("Read the Cape zone's own account", "https://archive.org/details/capeastrographic04capeuoft"),
-            Exhibit::sound(
-                "The astrograph's driving clock",
-                "The Royal Observatory, Cape of Good Hope",
-                "A clockwork drive turned the telescope with the sky while a plate was exposed. Its log notes when the clock drove badly.",
-            )
-            .see("Read how the telescope was driven", "https://archive.org/details/capeastrographic07capeuoft"),
-            Exhibit::real(
-                "Dung beetles steer by the Milky Way",
-                "Dacke and others, Current Biology, 2013",
-                "Scarabaeus satyrus rolls its ball straight under the stars, and with only the Milky Way. Under cloud it can't hold a line.",
-            )
-            .see("Read the study", "https://lup.lub.lu.se/record/3438257"),
-            Exhibit::place(
-                "Near Vryburg, North West, South Africa",
-                "A clear night with no moon",
-                "Go out on a clear night with no moon, far from town lights. Find the dung first, then look up.",
-            )
-            .see("Read about Vryburg", "https://en.wikipedia.org/wiki/Vryburg"),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<Switch> {
@@ -277,3 +251,34 @@ impl Toy for DungBeetles {
 }
 
 toy_kit::ios_shell!(DungBeetles);
+
+/// The museum card (`Toy::museum`), for Terra's wings too.
+pub fn museum() -> Vec<info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Cape Astrographic Zones",
+            "The Royal Observatory, Cape of Good Hope, 1897 to 1904",
+            "Each glass plate took three exposures, 6 minutes, 3 minutes and 20 seconds, moved north between them. Every star shows three times.",
+        ).at(18.48, -33.93)
+        .see("Read the Cape zone's own account", "https://archive.org/details/capeastrographic04capeuoft"),
+        Exhibit::sound(
+            "The astrograph's driving clock",
+            "The Royal Observatory, Cape of Good Hope",
+            "A clockwork drive turned the telescope with the sky while a plate was exposed. Its log notes when the clock drove badly.",
+        ).at(18.48, -33.93)
+        .see("Read how the telescope was driven", "https://archive.org/details/capeastrographic07capeuoft"),
+        Exhibit::real(
+            "Dung beetles steer by the Milky Way",
+            "Dacke and others, Current Biology, 2013",
+            "Scarabaeus satyrus rolls its ball straight under the stars, and with only the Milky Way. Under cloud it can't hold a line.",
+        ).here()
+        .see("Read the study", "https://lup.lub.lu.se/record/3438257"),
+        Exhibit::place(
+            "Near Vryburg, North West, South Africa",
+            "A clear night with no moon",
+            "Go out on a clear night with no moon, far from town lights. Find the dung first, then look up.",
+        )
+        .see("Read about Vryburg", "https://en.wikipedia.org/wiki/Vryburg"),
+    ]
+}

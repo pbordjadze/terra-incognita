@@ -21,6 +21,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 @SuppressLint("ViewConstructor")
@@ -221,15 +222,18 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
 
     private fun events(json: String) {
         val list = runCatching { JSONArray(json) }.getOrNull() ?: return
+        // (the visits and notes of one frame go in one send: Visits.send)
+        val rows = ArrayList<JSONObject>()
         for (i in 0 until list.length()) {
             val e = list.getJSONObject(i)
             when (e.optString("event")) {
                 "haptic" -> Haptics.play(this, e.optString("haptic", "tick"))
                 // (Terra holds no toy that asks for a file: Screw's song is the iPhone's alone for now)
                 "file" -> android.util.Log.i("terra", "a file was asked for; not on Android yet")
-                "visit" -> e.optJSONObject("visit")?.let { Visits.send(context, it) }
+                "visit", "note" -> e.optJSONObject(e.optString("event"))?.let { rows.add(it) }
             }
         }
+        if (rows.isNotEmpty()) Visits.send(context, rows)
     }
 
     // the senses: only those the toy asks for (the chrome's `senses`), for the battery

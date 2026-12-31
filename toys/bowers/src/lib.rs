@@ -494,14 +494,14 @@ impl Toy for Bowers {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+pub fn museum() -> Vec<info::Exhibit> {
     use toy_kit::info::Exhibit;
     vec![
         Exhibit::look(
             "Dot and the Kangaroo",
             "Yoram Gross, Sydney, 1977",
             "Hand-painted animals laid over film of the real bush, the Blue Mountains and Jenolan Caves, by an aerial-image technique.",
-        )
+        ).at(151.21, -33.87)
         .see(
             "Read about it",
             "https://en.wikipedia.org/wiki/Dot_and_the_Kangaroo_(film)",
@@ -510,7 +510,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Satin bowerbird calls",
             "BirdLife Australia",
             "Whistles, buzzing and hissing, and mimicry; the male's loud weeoo. Here with a small studio band on a mono optical track.",
-        )
+        ).here()
         .see(
             "Read about the bird",
             "https://www.birdlife.org.au/bird-profile/satin-bowerbird",
@@ -519,7 +519,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Theft of bower decorations among male Satin Bowerbirds",
             "Wojcieszek, Nicholls, Marshall and Goldizen, Emu, 2006",
             "They labelled every decoration on 21 bowers at the Bunya Mountains. Crimson rosella tail feathers were stolen most.",
-        )
+        ).here()
         .see(
             "Read the paper",
             "https://connectsci.au/mu/article/106/3/175/93266/Theft-of-bower-decorations-among-male-Satin",

@@ -21,6 +21,7 @@ pub mod otter;
 pub mod scene;
 pub mod sound;
 mod toy;
+pub use toy::museum;
 
 use camera::Camera;
 use cel::Cels;
