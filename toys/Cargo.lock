@@ -1423,6 +1423,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "quebrada"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1786,6 +1796,7 @@ dependencies = [
  "paradise",
  "pillars",
  "quake",
+ "quebrada",
  "rollcloud",
  "sardines",
  "schumann",
@@ -1797,6 +1808,7 @@ dependencies = [
  "skyglow",
  "strokkur",
  "throats",
+ "tigerfish",
  "toy-kit",
  "uluru",
  "uyuni",
@@ -1878,6 +1890,16 @@ dependencies = [
  "anyhow",
  "bytemuck",
  "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "tigerfish"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
  "toy-kit",
  "wgpu",
 ]

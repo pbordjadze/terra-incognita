@@ -25,6 +25,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
     all.extend(gifts());
+    all.extend(reflex_games());
     // (a study of the Earth crowded, for the headless check only: `crowd.rs`)
     let study = super::crowd::doors(&all[1]);
     all.extend(study);
@@ -784,6 +785,34 @@ fn gifts() -> Vec<Door> {
             degree: 3,
             museum: barrel::museum,
             open: rooms::open::<barrel::Barrel>,
+        },
+    ]
+}
+
+/// The one-player games of timing and aim.
+fn reflex_games() -> Vec<Door> {
+    vec![
+        Door {
+            id: "quebrada",
+            name: "La Quebrada",
+            place: "Acapulco, Guerrero, Mexico",
+            line: "Divers who leap before the wave has come in.",
+            at: [quebrada::PLACE.0, quebrada::PLACE.1],
+            tint: [0.96, 0.52, 0.40],
+            degree: 5,
+            museum: quebrada::museum,
+            open: rooms::open::<quebrada::Quebrada>,
+        },
+        Door {
+            id: "tigerfish",
+            name: "Tigerfish",
+            place: "Mapungubwe, Limpopo, South Africa",
+            line: "A fish that leaps out of the lake to take a swallow.",
+            at: [tigerfish::PLACE.0, tigerfish::PLACE.1],
+            tint: [0.92, 0.78, 0.36],
+            degree: 2,
+            museum: tigerfish::museum,
+            open: rooms::open::<tigerfish::Tigerfish>,
         },
     ]
 }

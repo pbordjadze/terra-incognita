@@ -3,6 +3,11 @@
 use super::*;
 use std::collections::HashSet;
 
+#[path = "check_chaos_saves.rs"]
+mod saves; // (what the monkey holds a save and the chrome to: no NaN, no null where a number was)
+pub(super) use saves::not_a_number;
+use saves::{chrome_nulls, walk};
+
 /// splitmix64: small, seeded, the same everywhere.
 pub(super) struct Rng(pub(super) u64);
 
@@ -717,74 +722,6 @@ impl<T: Toy> Monkey<T> {
 /// A save no build wrote: numbers at the ends of a double, a zoom of 0, names that name nothing.
 const JUNK: &str = "{\"camera\":{\"lon\":1e308,\"lat\":-1e308,\"zoom\":0,\"roll\":1e300},\"t\":1e308,\"day\":-1e308,\"minutes\":1e308,\"known\":[\"\",\"x\"]}";
 
-/// The chrome's parts that may be `null` (absent); a `null` anywhere else is a number that wasn't one.
-const NULLABLE: [&str; 12] = [
-    ".about",
-    ".sheet",
-    ".caption",
-    ".label",
-    ".title",
-    ".back",
-    ".mark.at",
-    ".sheet.style",
-    ".sheet.wing",
-    ".reaction",
-    ".reaction.feel",
-    ".halls",
-];
-
-fn chrome_nulls(v: &serde_json::Value, path: String, out: &mut Vec<String>) {
-    use serde_json::Value as V;
-    match v {
-        V::Null if !NULLABLE.contains(&path.as_str()) => out.push(path),
-        V::Array(a) => a
-            .iter()
-            .for_each(|x| chrome_nulls(x, format!("{path}[]"), out)),
-        V::Object(o) => o
-            .iter()
-            .for_each(|(k, x)| chrome_nulls(x, format!("{path}.{k}"), out)),
-        _ => {}
-    }
-}
-
-/// "NaN" or "inf" as a word in what a toy saves (a float printed by Rust's `{}`), or None.
-pub(super) fn not_a_number(s: &str) -> Option<&'static str> {
-    let b = s.as_bytes();
-    let word = |w: &str| {
-        s.match_indices(w).any(|(i, _)| {
-            let before = i == 0 || !b[i - 1].is_ascii_alphanumeric();
-            let j = i + w.len();
-            let after = j >= b.len() || !b[j].is_ascii_alphanumeric();
-            before && after
-        })
-    };
-    ["NaN", "inf"].into_iter().find(|w| word(w))
-}
-
-/// The numbers' paths in a saved JSON value (into `numbers`), and the paths that are null now but held a
-/// number before (into `nulls`).
-fn walk(
-    v: &serde_json::Value,
-    path: String,
-    numbers: &mut HashSet<String>,
-    nulls: &mut Vec<String>,
-) {
-    use serde_json::Value as V;
-    match v {
-        V::Number(_) => {
-            numbers.insert(path);
-        }
-        V::Null if numbers.contains(&path) => nulls.push(path),
-        V::Array(a) => a
-            .iter()
-            .for_each(|x| walk(x, format!("{path}[]"), numbers, nulls)),
-        V::Object(o) => o
-            .iter()
-            .for_each(|(k, x)| walk(x, format!("{path}.{k}"), numbers, nulls)),
-        _ => {}
-    }
-}
-
 #[cfg(test)]
 mod tests {
     #[test]
@@ -814,18 +751,4 @@ mod tests {
     }
 
     use super::*;
-
-    #[test]
-    fn a_null_where_a_number_was() {
-        let mut seen = HashSet::new();
-        let (a, b) = (
-            serde_json::json!({"day": 3.5, "flock": [[1.0, 2.0]], "pick": null}),
-            serde_json::json!({"day": null, "flock": [[1.0, null]], "pick": null}),
-        );
-        let mut nulls = Vec::new();
-        walk(&a, String::new(), &mut seen, &mut nulls);
-        assert!(nulls.is_empty());
-        walk(&b, String::new(), &mut seen, &mut nulls);
-        assert_eq!(nulls, vec![".day".to_string(), ".flock[][]".to_string()]);
-    }
 }
