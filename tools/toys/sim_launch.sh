@@ -110,6 +110,18 @@ if [ -n "$(find "$ROOT/toys/$TOY" -maxdepth 1 -name AppIcon.icon)" ]; then
     sleep 4
     xcrun simctl io "$UDID" screenshot "$OUT/home-$look.png" > /dev/null 2>> "$OUT/screenshots.txt" || echo "no home-$look.png" >> "$OUT/screenshots.txt"
   done
+  # the looks the Simulator can't be switched to from here (clear, tinted) as Icon Composer's own tool draws
+  # them, with light and dark, `icon-<look>.png` (ictool's flags are its own, unpublished: its help is kept)
+  ICTOOL="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
+  if [ -x "$ICTOOL" ]; then
+    "$ICTOOL" --help > "$OUT/ictool-help.txt" 2>&1 || true
+    for look in Light Dark ClearLight ClearDark TintedLight TintedDark; do
+      "$ICTOOL" "$ROOT/toys/$TOY/AppIcon.icon" --export-preview iOS "$look" 512 512 1 "$OUT/icon-$look.png" >> "$OUT/screenshots.txt" 2>&1 ||
+        echo "no icon-$look.png" >> "$OUT/screenshots.txt"
+    done
+  else
+    echo "no ictool at $ICTOOL" >> "$OUT/screenshots.txt"
+  fi
 fi
 echo "== toy-log.txt"; cat "$OUT/toy-log.txt" 2> /dev/null || echo "(none)"
 # a GPU error the toy only logged (a pipeline Apple's compiler refused draws nothing on the phone)
