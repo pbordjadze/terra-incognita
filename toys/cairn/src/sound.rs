@@ -301,17 +301,20 @@ impl Synth for Voice {
     }
 }
 
-/// The weight of a stone set down on its bed: its mass landing low (a thud near 90 Hz for a head-sized
-/// block, its pitch dropping as it lands, felt as much as heard), the block's own knock above it, and the
-/// short crack of granite on granite. A pure tone, not filtered noise: its peak is the level it is heard at.
+/// The weight of a stone set down on its bed: its mass landing low (a thud near 70 Hz for a head-sized
+/// block, its pitch dropping as it lands, felt as much as heard, with its octave above to carry it on a
+/// phone's small speaker), the block's own knock above it, and the short crack of granite on granite. Pure
+/// tones, not filtered noise: their peak is the level they are heard at.
 fn set_down(c: &mut Clack, white: f32, sr: f32) -> f32 {
     let t = c.age;
-    let f0 = (14.0 / c.size).clamp(70.0, 160.0);
+    let f0 = (11.0 / c.size).clamp(55.0, 120.0);
     let drop = 0.6 * 0.02 * (1.0 - fall(t, 0.02));
-    let body = (TAU * f0 * (t + drop)).sin() * (1.0 - fall(t, 0.0015)) * fall(t, 0.075);
+    let onset = 1.0 - fall(t, 0.002);
+    let body = (TAU * f0 * (t + drop)).sin() * onset * fall(t, 0.11);
+    let octave = (TAU * 2.0 * f0 * (t + drop)).sin() * onset * fall(t, 0.06);
     let knock = (TAU * 2.3 * f0 * t).sin() * (1.0 - fall(t, 0.001)) * fall(t, 0.03);
     let crack = c.snap.tick(white * fall(t, 0.0012), 2600.0, 0.9, sr).band;
-    0.3 * body + 0.1 * knock + 0.5 * crack
+    0.5 * body + 0.2 * octave + 0.1 * knock + 0.4 * crack
 }
 
 /// The bus's last guard: untouched below 0.4, then bent so nothing passes 0.5 (-6 dBFS: many stones

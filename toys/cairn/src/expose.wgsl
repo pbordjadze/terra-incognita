@@ -9,26 +9,37 @@
 
 // the snow lying on a stone's bed knocked off its edges as the stone comes down on it: a breath of fine
 // powder thrown out both ways along the bed and a little up, carried to leeward and thinning, gone in a
-// second, big enough to be seen at a phone's size (0..1 how much of it is in front of a point). (No
+// second, big enough to be seen at a phone's size (how much of it is in front of a point 0..1, its light, and
+// its shade against what is brighter behind it). (No
 // grains of it: in the lens's open moment a grain flying leaves a streak, which reads as a scratch.)
-fn puffed(w: vec2<f32>) -> f32 {
+fn puffed(w: vec2<f32>, behind: f32) -> vec3<f32> {
   let s = u.puff.z;
-  let snow = smoothstep(0.0, 0.004, u.weather.x);
-  if (s < 0.0 || s > 1.6 || snow <= 0.0) { return 0.0; }
+  // (a dusting on the bed is enough to throw a breath of it: the bed holds snow and rime long after the
+  // summit's lying snow has thinned)
+  if (s < 0.0 || s > 1.6 || u.weather.x + u.weather.y <= 0.0) { return vec3<f32>(0.0); }
+  let snow = 0.6 + 0.4 * smoothstep(0.0, 0.004, u.weather.x);
   let r = max(u.puff.w, 0.03);
-  // (thrown out fast, the air taking it within a quarter second, then the wind's drift)
+  // (thrown out fast, the air taking it within a quarter second, then the wind's drift to leeward)
   let out = 1.0 - exp(-s / 0.3);
-  let o = u.puff.xy + vec2<f32>(0.05 * s, 0.05 * out);
+  // (rising off the bed's ends into the air above them, where the stones round the bed don't stand)
+  let o = u.puff.xy + vec2<f32>(0.12 * s, 0.03 + 0.12 * out);
   let d = w - o;
   let wide = r * (1.0 + 1.4 * out);
   let tall = 0.025 + 0.07 * out;
-  // (two lobes, one off each end of the bed, joined under it)
+  // (two lobes, one off each end of the bed, out past the stone's ends: none over the bed itself, where it
+  // would veil the stone it lands on)
   let x = abs(d.x) / wide;
-  let lobe = smoothstep(1.0, 0.45, length(vec2<f32>(x - 0.75, d.y / tall)));
-  let under = smoothstep(0.8, 0.0, x) * smoothstep(1.0, 0.0, abs(d.y + 0.01) / (0.6 * tall));
+  let lobe = smoothstep(1.0, 0.45, length(vec2<f32>((x - 1.05) * 1.3, d.y / tall)));
   let grain = smoothstep(0.25, 0.7, fbm(w * 45.0 + vec2<f32>(-s * 2.0, s)));
-  let fade = exp(-s / 0.45) * smoothstep(0.0, 0.03, s);
-  return clamp(max(lobe, 0.6 * under) * (0.45 + 0.55 * grain) * fade * snow * 0.8, 0.0, 1.0);
+  let fade = exp(-s / 0.7) * smoothstep(0.0, 0.03, s);
+  // (over the snow and the air only: a stone's face in front of it keeps its tone)
+  let open = mix(0.08, 1.0, behind);
+  // (its top lit, its underside and the thick of it grey with its own shade, a little darker than the bright
+  // sky behind it: so it shows against the sky and the snow, not only against the stones)
+  let top = smoothstep(-0.7, 0.9, d.y / tall);
+  let lit = mix(0.72, 1.25, top) - 0.1 * grain;
+  let shaded = mix(0.72, 0.92, top);
+  return vec3<f32>(clamp(lobe * (0.45 + 0.55 * grain) * fade * snow * 1.8 * open, 0.0, 1.0), lit, shaded);
 }
 
 @fragment fn fs_expose(i: VO) -> @location(0) vec4<f32> {
@@ -72,13 +83,17 @@ fn puffed(w: vec2<f32>) -> f32 {
       e = mix(e, 1.3, plume * spin * 0.8);
     }
   }
-  e = mix(e, 1.28, puffed(w));
+  let pf = puffed(w, behind);
+  e = mix(e, max(e * pf.z, pf.y), pf.x);
   // snow falling: over the seconds the lens was open the flakes leave no mark of their own, only the air
   // between the camera and the cairn grown paler, alike over the sky, the stones and the snow
   let fall = u.weather.w;
   e = mix(e, 1.12, 0.14 * fall);
-  // the exposure, given for the day's light: the stones take the same light whatever the day
-  e *= u.print.y;
+  // the exposure, given for the day's light: the stones take the same light whatever the day. (Not the sky
+  // and the far land, which keep their own brightness whatever the sun on the summit: a shorter exposure
+  // there thins the negative's sky, and its paper's mottle prints through it as a grey stain.)
+  let far = step(0.5, behind) * step(textureLoad(scene, p, 0).b, 1e-4);
+  e *= mix(u.print.y, max(u.print.y, 1.0), far);
   // (and how near it is, in green, gathered the same way: the print's lens focuses by it)
   let old = textureLoad(before, p, 0).rg;
   let k = u.t.w;

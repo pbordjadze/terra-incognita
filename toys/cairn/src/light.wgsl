@@ -20,7 +20,10 @@ fn shade_over(px: vec2<f32>, own: f32, reach: f32) -> f32 {
     let q = vec2<i32>(px + l * step * f32(k));
     if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) { continue; }
     let id = textureLoad(mask, q, 0).r;
-    if (id > 0.5 && abs(id - own) > 0.25) { s = max(s, 1.0 - f32(k) * 0.05); }
+    // (a stone's foot buried in the drift throws no shadow: only what stands out of the snow)
+    if (id > 0.5 && abs(id - own) > 0.25 && banked(world_of(vec2<f32>(q) + 0.5)) < 0.5) {
+      s = max(s, 1.0 - f32(k) * 0.05);
+    }
   }
   return s;
 }
@@ -35,6 +38,12 @@ fn mask_at(px: vec2<f32>, m: vec2<f32>) -> f32 {
   let size = vec2<i32>(u.res);
   if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) { return 0.0; }
   return textureLoad(mask, q, 0).r;
+}
+// the same, but nothing where the drift lies over the stone (its buried foot presses and shades no snow)
+fn standing_at(px: vec2<f32>, m: vec2<f32>) -> f32 {
+  let id = mask_at(px, m);
+  if (id < 0.5) { return 0.0; }
+  return select(id, 0.0, banked(world_of(px + vec2<f32>(m.x, -m.y) * u.view.z * (u.res.x / u.full.x))) > 0.5);
 }
 
 // the shadow of the stone in the hand on what is behind it: 0 none, 1 in it
@@ -135,7 +144,10 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
     let lee = 1.0 + 1.4 * smoothstep(0.0, 1.0, w.x) * smoothstep(3.2, 1.2, w.x);
     // the tallest blocks stand out of it, their tops blown clear
     let tall = smoothstep(0.68, 0.8, c.y) * smoothstep(0.05, 0.2, c.x);
-    let cover = s * lee * 12.0 - 0.6 * tall - rim * c.y * 0.15 + 0.3 * fbm(p * 0.7) - 0.2 + 0.5 * smoothstep(7.0, 3.0, dist);
+    let cover = s * lee * 12.0 - 0.6 * tall - rim * c.y * 0.15 + 0.3 * fbm(p * 0.7) - 0.2 + 0.5 * smoothstep(7.0, 3.0, dist)
+      // (and round the cairn, its foot drifted over: the blocks a few metres off it buried, not dark slivers
+      // of them seen edge-on through the snow)
+      + 0.8 * smoothstep(10.0, 6.5, dist) * smoothstep(3.0, 1.8, abs(g.x));
     let white = smoothstep(0.0, 0.1, cover);
     let sg = vec2<f32>(g.x * 2.2 + 0.4 * fbm(g * 0.8), g.y * 7.0);
     let ridge = noise(vec2<f32>(sg.x * 0.6 + sg.y * 0.15, sg.y)) - 0.5;
@@ -159,8 +171,15 @@ fn banked(w: vec2<f32>) -> f32 {
   // thins out over them: never a ruled line along the foot)
   let tongues = 1.5 * (fbm(vec2<f32>(w.x * 11.0 + 2.0, 3.0)) - 0.5);
   let tall = s * 2.6 * (0.5 + 0.8 * fbm(vec2<f32>(w.x * 3.0 + 5.0, 1.0)) + tongues) * (1.0 + 0.6 * smoothstep(-0.2, 0.8, w.x));
-  let ragged = 0.04 * (fbm(w * 30.0 + 7.0) - 0.5);
-  return smoothstep(0.06, -0.025, w.y - ground(w.x) - tall + ragged);
+  // (its edge crisp, a few pixels' fall: snow lies over a stone or doesn't, never a veil through which the
+  // stone shows)
+  let ragged = 0.05 * (fbm(w * 18.0 + 7.0) - 0.5);
+  return smoothstep(0.012, -0.006, w.y - ground(w.x) - tall + ragged);
+}
+
+// the drift's own light: the summit's snow, the cloud's light on it, a faint wind-grain
+fn drift_snow(w: vec2<f32>) -> f32 {
+  return (0.93 + 0.05 * noise(w * 40.0)) * (0.82 + 0.25 * cloud(w));
 }
 
 // the dark of a joint between stones: a point between two of them, or snow lodged there on a winter's day
@@ -196,15 +215,19 @@ fn joint(px: vec2<f32>, w: vec2<f32>, e: f32) -> f32 {
 fn on_snow(px: vec2<f32>, w: vec2<f32>) -> f32 {
   // (not inside the cairn's own dark, which has its own)
   if (abs(w.x) < 0.98 && w.y < core_top(w.x) && w.y > ground(w.x) - 0.05) { return 1.0; }
-  let thrown = shade_over(px, 0.0, 0.14);
+  // (dark close under the stone and fading out along the shadow's length: a shade it casts, never an
+  // offset copy of its outline, which on the snow reads as a see-through ghost of a stone)
+  let hit = shade_over(px, 0.0, 0.14);
+  let gone = clamp((1.0 - hit) / 0.05 / 10.0, 0.0, 1.0);
+  let thrown = step(0.01, hit) * (1.0 - gone) * (1.0 - gone);
   // (the snow pressed down and shaded close round where it sits, fading out over a few centimetres)
   var foot = 0.0;
   for (var k = 1; k <= 5; k++) {
     let up = f32(k) * 0.009;
     let near = 1.0 - f32(k - 1) * 0.18;
-    foot = max(foot, near * step(0.5, mask_at(px, vec2<f32>(0.0, up))));
-    foot = max(foot, 0.6 * near * step(0.5, mask_at(px, vec2<f32>(up * 1.4, up * 0.6))));
-    foot = max(foot, 0.4 * near * step(0.5, mask_at(px, vec2<f32>(-up * 1.4, up * 0.6))));
+    foot = max(foot, near * step(0.5, standing_at(px, vec2<f32>(0.0, up))));
+    foot = max(foot, 0.6 * near * step(0.5, standing_at(px, vec2<f32>(up * 1.4, up * 0.6))));
+    foot = max(foot, 0.4 * near * step(0.5, standing_at(px, vec2<f32>(-up * 1.4, up * 0.6))));
   }
   return (1.0 - 0.48 * thrown) * (1.0 - 0.4 * foot);
 }
@@ -227,9 +250,11 @@ fn on_snow(px: vec2<f32>, w: vec2<f32>) -> f32 {
     let k = smoothstep(top - 0.03, top - 0.12, w.y);
     let rub = cells2(w * 26.0);
     let small = smoothstep(0.02, 0.1, rub.y - rub.x) * (0.03 + 0.07 * rub.z);
-    e = mix(e, 0.012 + small, k * (1.0 - banked(w)));
+    e = mix(e, 0.012 + small, k);
     near = 1.0 / 4.2;
   }
+  // the drift banked against its foot, the same snow over the dark between the stones as over them
+  e = mix(e, drift_snow(w) * on_snow(i.pos.xy, w), banked(w));
   e = joint(i.pos.xy, w, e);
   // (only on the snow close by: the hills are kilometres behind it)
   e *= 1.0 - 0.7 * held(w) * smoothstep(0.1, -0.2, w.y);
@@ -378,9 +403,12 @@ fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
   // (not its own shadow: the stone in the hand is the last drawn, and lit)
   e *= 1.0 - 0.75 * held(i.w) * step(s.b.w, 0.3);
   // the foot of the cairn in its drift
-  // (thinning over the stone toward its edge, in the stone's shade: grey there, not a white line ruled on it)
+  // (the snow lying over the stone's foot, as opaque as the drift round it, in the shade of any stone over
+  // it; the rock just above it darker, wet where the snow has thawed off it, never a pale veil)
   let bank = banked(i.w) * step(-0.5, s.b.w);
-  e = mix(e, (0.74 + 0.18 * bank + 0.06 * noise(i.w * 40.0)) * (1.0 - 0.3 * dark), bank);
+  let wet = banked(i.w - vec2<f32>(0.0, 0.012)) * step(-0.5, s.b.w);
+  e *= 1.0 - 0.35 * wet * (1.0 - bank);
+  e = mix(e, drift_snow(i.w) * (1.0 - 0.3 * dark), bank);
   // a stone lying out on the snow in front (the next one, waiting): its foot sunk a little in it, the
   // snow's edge uneven along it
   if (out && u.weather.x > 0.002 && s.b.w < 0.3) {
