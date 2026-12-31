@@ -21,6 +21,9 @@ pub struct Hit {
     pub pan: f32,
     /// a grate (a stone dragged up off the ground), not a clack
     pub grate: bool,
+    /// a stone set down on its bed with its whole weight: a full knock, the low thud of its mass under a
+    /// short crack, heard over the hushed wind (the friend's stone)
+    pub down: bool,
 }
 
 const QUEUE: usize = 24;
@@ -103,9 +106,12 @@ struct Clack {
     size: f32,
     pan: f32,
     grate: bool,
+    down: bool,
     modes: [Svf; 3],
     crack: Svf,
     body: Svf,
+    /// the set-down's own crack
+    snap: Svf,
 }
 
 struct Voice {
@@ -160,9 +166,11 @@ impl Voice {
                 size: h.size.clamp(0.03, 0.3),
                 pan: h.pan.clamp(-1.0, 1.0),
                 grate: h.grate,
+                down: h.down,
                 modes: [Svf::default(); 3],
                 crack: Svf::default(),
                 body: Svf::default(),
+                snap: Svf::default(),
             };
         }
         s.len = 0;
@@ -271,11 +279,16 @@ impl Synth for Voice {
                             sr,
                         )
                         .band;
-                    v += 0.9 * crack
+                    // (a stone set down: its crack short and under its weight's thud)
+                    let sharp = if c.down { 0.3 } else { 0.9 };
+                    v += sharp * crack
                         + thud * (1.2 + 6.0 * c.size) * fall(c.age, 0.025 + 0.12 * c.size);
+                    if c.down {
+                        v += set_down(c, white, sr);
+                    }
                 }
                 // (a knock heard clearly over the harp and the wind, its crack the loudest of it)
-                let v = rest(v * c.vel * 3.0);
+                let v = rest(v * c.vel * 1.3);
                 l += v * (0.5 - 0.5 * c.pan);
                 r += v * (0.5 + 0.5 * c.pan);
                 if c.age > 0.6 {
@@ -288,17 +301,34 @@ impl Synth for Voice {
     }
 }
 
-/// The bus's last guard: untouched below 0.8, then bent so nothing passes full scale (many stones knocking
-/// at once can sum past it).
+/// The weight of a stone set down on its bed: its mass landing low (a thud near 70 Hz for a head-sized
+/// block, its pitch dropping as it lands, felt as much as heard, with its octave above to carry it on a
+/// phone's small speaker), the block's own knock above it, and the short crack of granite on granite. Pure
+/// tones, not filtered noise: their peak is the level they are heard at.
+fn set_down(c: &mut Clack, white: f32, sr: f32) -> f32 {
+    let t = c.age;
+    let f0 = (11.0 / c.size).clamp(55.0, 120.0);
+    let drop = 0.6 * 0.02 * (1.0 - fall(t, 0.02));
+    let onset = 1.0 - fall(t, 0.002);
+    let body = (TAU * f0 * (t + drop)).sin() * onset * fall(t, 0.11);
+    let octave = (TAU * 2.0 * f0 * (t + drop)).sin() * onset * fall(t, 0.06);
+    let knock = (TAU * 2.3 * f0 * t).sin() * (1.0 - fall(t, 0.001)) * fall(t, 0.03);
+    let crack = c.snap.tick(white * fall(t, 0.0012), 2600.0, 0.9, sr).band;
+    0.5 * body + 0.2 * octave + 0.1 * knock + 0.4 * crack
+}
+
+/// The bus's last guard: untouched below 0.4, then bent so nothing passes 0.5 (-6 dBFS: many stones
+/// knocking at once can sum past it, a hard knock's crack would clip on a phone's speaker, and a film's
+/// encoding overshoots a peak by a decibel or so).
 fn limit(x: f32) -> f32 {
+    const KNEE: f32 = 0.4;
+    const ROOM: f32 = 0.5 - KNEE;
     let a = x.abs();
-    if a < 0.8 || !a.is_finite() {
-        if a.is_finite() {
-            x
-        } else {
-            0.0
-        }
+    if !a.is_finite() {
+        0.0
+    } else if a < KNEE {
+        x
     } else {
-        x.signum() * (0.8 + 0.2 * ((a - 0.8) / 0.2).tanh())
+        x.signum() * (KNEE + ROOM * ((a - KNEE) / ROOM).tanh())
     }
 }

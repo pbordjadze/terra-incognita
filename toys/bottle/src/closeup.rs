@@ -7,6 +7,8 @@
 
 use crate::curve::{self, Nib};
 use crate::glass::{self, Glass};
+use crate::note::Stroke;
+use crate::sky::hash;
 use crate::stage::CYCLE;
 use toy_kit::paint::Painter;
 
@@ -88,10 +90,6 @@ const ROWS: [Row; 5] = [
 /// The row the bottle rides.
 const RIDE: usize = 3;
 
-fn hash(a: f32, b: f32) -> f32 {
-    ((a * 127.1 + b * 311.7).sin() * 43_758.547).fract().abs()
-}
-
 /// The crest line's height at x (pixels) for row `r` in drawing `d`: a swell steeper at its top than its trough.
 fn crest(f: &Frame, r: usize, d: f32, x: f32) -> f32 {
     let row = &ROWS[r];
@@ -138,7 +136,7 @@ fn row(pt: &mut Painter, f: &Frame, r: usize, d: f32, ppp: f32, work: &mut Vec<[
             weight: 0.8 * ppp * row.pen,
             ink: [INK[0], INK[1], INK[2], far],
             soft: 0.7,
-            boil: 0.7 * ppp * row.pen,
+            boil: 1.4 * ppp * row.pen,
         };
         curve::ink(
             pt,
@@ -167,7 +165,7 @@ fn row(pt: &mut Painter, f: &Frame, r: usize, d: f32, ppp: f32, work: &mut Vec<[
                 weight: 0.45 * ppp * row.pen,
                 ink: [0.2, 0.2, 0.2, 0.85],
                 soft: 0.6,
-                boil: 0.5 * ppp,
+                boil: 1.1 * ppp,
             };
             curve::ink(
                 pt,
@@ -187,9 +185,25 @@ fn row(pt: &mut Painter, f: &Frame, r: usize, d: f32, ppp: f32, work: &mut Vec<[
 
 const WHITE: [f32; 4] = [0.97, 0.97, 0.97, 1.0];
 
+/// The sky's clouds over the wash in pen (`sky.rs`), and the horizon ruled under them where sky meets sea.
+fn sky(pt: &mut Painter, f: &Frame, d: f32, ppp: f32, work: &mut Vec<[f32; 2]>) {
+    let (left, width) = (f.center[0] - f.half[0], f.half[0] * 2.0);
+    let clouds = crate::sky::Clouds {
+        left,
+        width,
+        horizon: f.horizon,
+        banks: 8,
+        seed: 0.0,
+        lens: &|p| p,
+    };
+    crate::sky::clouds(pt, &clouds, d as u32, ppp, work);
+    crate::sky::horizon(pt, left, width, f.horizon, d as u32, ppp);
+}
+
 /// The close view's cel for drawing `d` (0..CYCLE), the bottle `rise` (0..1, how far it has come up into view).
-pub fn draw(pt: &mut Painter, f: &Frame, d: f32, rise: f32, ppp: f32) {
+pub fn draw(pt: &mut Painter, f: &Frame, d: f32, rise: f32, ppp: f32, marks: &[Stroke]) {
     let mut work = Vec::with_capacity(64);
+    sky(pt, f, d, ppp, &mut work);
     for r in 0..=RIDE {
         row(pt, f, r, d, ppp, &mut work);
     }
@@ -197,6 +211,17 @@ pub fn draw(pt: &mut Painter, f: &Frame, d: f32, rise: f32, ppp: f32) {
     let len = f.bottle_len();
     let sink = len * (-0.10 + 0.14 * (1.0 - rise));
     let angle = 1.28 + slope * 0.5 + 0.06 * (TAU * d / CYCLE as f32).sin();
+    // the water's surface across the bottle: its crest line, which the glass goes under
+    let reach = len * 0.62;
+    let dx = 3.0 * ppp;
+    let x0 = p[0] - reach;
+    let water = glass::Water {
+        x0,
+        dx,
+        y: (0..=(2.0 * reach / dx) as usize)
+            .map(|i| crest(f, RIDE, d, x0 + dx * i as f32))
+            .collect(),
+    };
     glass::draw(
         pt,
         &Glass {
@@ -206,25 +231,13 @@ pub fn draw(pt: &mut Painter, f: &Frame, d: f32, rise: f32, ppp: f32) {
             drawing: d as u32,
             alpha: 1.0,
             ppp,
+            paper: SEA,
+            marks,
+            water: Some(&water),
         },
     );
-    // the water closing over the bottle's lower side: the sea's white, then its crest line again in front
     let reach = len * 0.56;
     let deep = len * 0.07 + sink.max(0.0);
-    let n = 160;
-    let r = reach / n as f32 * 0.75;
-    for i in 0..=n {
-        let x = p[0] - reach + 2.0 * reach * i as f32 / n as f32;
-        let edge = 1.0 - (2.0 * i as f32 / n as f32 - 1.0).powi(4);
-        let y = crest(f, RIDE, d, x);
-        pt.line(
-            [x, y + r + 1.0 * ppp],
-            [x, y + (deep * edge).max(r + 1.0 * ppp)],
-            r,
-            0.8,
-            [SEA, SEA, SEA, 1.0],
-        );
-    }
     // the sea's own lines carried on over it, a few short ones, and the foam where the glass meets the water
     for k in 0..6u32 {
         let x = p[0] + reach * (curve::wobble(k, 3, 1) * 0.8);
@@ -234,7 +247,7 @@ pub fn draw(pt: &mut Painter, f: &Frame, d: f32, rise: f32, ppp: f32) {
             weight: 0.55 * ppp,
             ink: [0.25, 0.25, 0.25, 0.8],
             soft: 0.6,
-            boil: 0.5 * ppp,
+            boil: 1.1 * ppp,
         };
         curve::ink(
             pt,
@@ -252,11 +265,25 @@ pub fn draw(pt: &mut Painter, f: &Frame, d: f32, rise: f32, ppp: f32) {
         );
     }
     row(pt, f, RIDE, d, ppp, &mut work);
+    // the water's line across the glass, unbroken where the bottle lies in it
+    let water: Vec<[f32; 2]> = (0..=24)
+        .map(|i| {
+            let x = p[0] - reach + 2.0 * reach * i as f32 / 24.0;
+            [x, crest(f, RIDE, d, x)]
+        })
+        .collect();
+    let nib = Nib {
+        weight: 0.9 * ppp * ROWS[RIDE].pen,
+        ink: INK,
+        soft: 0.7,
+        boil: 1.0 * ppp,
+    };
+    curve::ink(pt, &water, nib, f32::MAX, 780, d as u32, &[], &mut work);
     for k in 0..9 {
         let x = p[0] + reach * (k as f32 / 4.0 - 1.0) * 0.95;
         let y = crest(f, RIDE, d, x) - 1.5 * ppp;
-        let l = len * (0.03 + 0.03 * hash(k as f32, d));
-        pt.line([x - l, y], [x + l, y - 0.5 * ppp], 1.2 * ppp, 0.6, WHITE);
+        let l = len * (0.015 + 0.025 * hash(k as f32, d));
+        pt.line([x - l, y], [x + l, y - 0.5 * ppp], 0.7 * ppp, 0.6, WHITE);
     }
     row(pt, f, 4, d, ppp, &mut work);
 }

@@ -18,9 +18,7 @@ quotations are verbatim. What is drawn or invented rather than measured is said 
 - Wikipedia, *Cairngorms* (fetched again December 29): "an eroded peneplain based on an exposed granite pluton";
   "extensive scree produced by intense frost action"; "classic periglacial weathering"; tors are "masses of
   granite which are less closely jointed than surrounding rock", standing "on top of the boulder-strewn
-  landscape". So the stones are blocks split along the granite's joints: flat faces meeting at sharp edges (drawn
-  as a broad face toward the camera, split once along a joint, and the faces it turns to each side, the top one
-  foreshortened), not river-rounded cobbles.
+  landscape". So the stones are blocks split along the granite's joints and then worn by the frost and the weather on the open plateau: sub-angular, a few flat bedding faces left between corners worn round, some much more than others (drawn from each stone's seed as a block of four to six faces whose corners are cut back into curves; lit as a rounded body, its surface turning away toward the worn edge and broad over the middle, with the weather's lumps, pits where crystals came away, grime, lichen and, in a winter's cold, hoar on the tops). Not river-rounded cobbles, and not sharp-edged facets.
 
 - Wikipedia, *Cairn Gorm* (as above): "There is an automated weather station (AWS) controlled by Heriot-Watt
   University on the summit of the mountain"; "the barren, featureless summit which is ringed in many directions by
@@ -48,9 +46,8 @@ quotations are verbatim. What is drawn or invented rather than measured is said 
 
 The camera stands a few metres from the cairn and looks north-west, so the low winter sun stands behind it on
 the left and lights the stones' faces toward it and their left sides. To the left the summit's broad dome goes
-on to the weather station, drawn some forty metres off (its distance from the cairn was not found; the tower
-5.5 m high, the hut 4 m long, judged from the photographs); in winter it is drawn white with rime, lumped and
-feathered out to windward. To the right the summit's lip, where it falls toward the north corries; past it,
+on toward the weather station, which stands out of the picture (it was drawn in earlier versions, but as a
+small pale shape forty metres off it read as pasted on). To the right the summit's lip, where it falls toward the north corries; past it,
 between the corrie's two sides, the glen: Glenmore's pines dark, Loch Morlich in them, bright (frozen and
 snowed over, or holding the sky), its east end's beach paler, the hills north of the glen beyond, the lowlands
 to the horizon. Invented: the cairn's exact shape (a round heap about 2 m across and 1.2 m high of granite
@@ -142,12 +139,12 @@ on the cairn, and what is nearer spreads into a disc (each point's own disc gath
 boulder's blur runs out over the sharp snow behind it); the paper negative's mottling holds back light of its
 own; where it is thin (the print's darks) pale flecks and fibre threads print through, in clouds; where it is
 dense (the sky, the snow) clouds of fine dark specks; the light over the sheet is uneven; the print comes up in
-the sun, the shadows first, through the browns measured above (paper, tan, red-brown, chocolate, purple-brown);
+the sun, the shadows first, through the browns measured above (paper, cream, tan, red-brown, chocolate, purple-brown), the toning uneven over the sheet in broad clouds (its darks purpler and cooler where it went further, redder where less) and the coat laid unevenly in brush strokes across it;
 its corners rounded off and its edges soft and ragged where the brush's coat ran out, an olive-yellow margin
 just outside. Hill inked out many of their skies; this sky is left uninked, as some of theirs were, so that the
 day's weather shows. Invented: the exact curves, the flecks' size and spacing (a little larger than the
 originals', so that they show on a phone), the lens's blur toward the distance (less than a real lens would
-give, so the station and the glen stay legible), and the exposure, which stands far short of the minutes a
+give, so the glen stays legible), and the exposure, which stands far short of the minutes a
 real one took (a toy's stones must be seen to move).
 
 ## The sound: the Aeolian harp

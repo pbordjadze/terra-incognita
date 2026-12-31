@@ -3,7 +3,7 @@
 //! unit high (y down, the baseline at 1, the small letters from 0.45), laid on as curves (`curve.rs`) and
 //! written one stroke after another.
 
-use crate::curve::{self, Nib};
+use crate::curve;
 use toy_kit::paint::Painter;
 
 type Strokes = &'static [&'static [(f32, f32)]];
@@ -257,8 +257,26 @@ pub fn width(text: &str) -> f32 {
     text.chars().filter_map(glyph).map(|g| g.1).sum()
 }
 
+/// How tall a letter is on the pen's paper (its units, the nib's width measured in them; `dip.rs`).
+const TALL: f32 = 30.0;
+/// How far apart the hand's places come as it letters (paper units): slow and careful.
+const PACE: f32 = 2.8;
+
+/// A letter's stroke at the hand's pace: the curve through its points, a place every `PACE`.
+fn paced(pts: &[[f32; 2]], out: &mut Vec<[f32; 2]>) {
+    out.clear();
+    out.push(pts[0]);
+    for i in 0..pts.len() - 1 {
+        let (a, b) = (pts[i], pts[i + 1]);
+        let n = (((b[0] - a[0]).hypot(b[1] - a[1]) / PACE).ceil() as usize).max(1);
+        out.extend((1..=n).map(|k| curve::at(pts, i, k as f32 / n as f32)));
+    }
+}
+
 /// Letters `text` with its top left at `at`, `high` pixels tall, as far as `upto` of its strokes (all:
-/// f32::MAX), in drawing `drawing`. Returns how many strokes it has.
+/// f32::MAX), in drawing `drawing`, with the same dip pen as the marks (`dip.rs`): the down-strokes full and
+/// the up-strokes fine, a blot where the nib rested, the load running down and dipped again. Returns how many
+/// strokes it has.
 pub fn write(
     pt: &mut Painter,
     text: &str,
@@ -268,45 +286,51 @@ pub fn write(
     upto: f32,
     drawing: u32,
 ) -> usize {
-    let mut x = at[0];
+    let unit = high / TALL;
+    let sheet = crate::dip::Sheet {
+        origin: at,
+        x: [unit, 0.0],
+        y: [0.0, unit],
+        dark: ink[0],
+        paper: PAPER,
+        alpha: ink[3],
+        drawing,
+        bold: 1.0,
+    };
+    let mut pen = crate::dip::Pen::new();
+    let mut x = 0.0;
     let mut n = 0usize;
-    let mut work = Vec::with_capacity(16);
     let mut pts: Vec<[f32; 2]> = Vec::with_capacity(16);
-    // the hand leans a little forward
-    let slant = 0.12;
-    for g in text.chars().filter_map(glyph) {
-        for s in g.0 {
+    let mut hand: Vec<[f32; 2]> = Vec::with_capacity(64);
+    for (c, g) in text.chars().filter_map(glyph).enumerate() {
+        // the hand leans a little forward, and no two letters come out alike: each a touch bigger or smaller,
+        // up or down off the line, leaning more or less, its strokes a little off the letter's model
+        let c = c as u32;
+        let own = |k: u32| curve::wobble(c + 31 * text.len() as u32, k, 17);
+        let slant = 0.12 + 0.05 * own(1);
+        let size = TALL * (1.0 + 0.06 * own(2));
+        let lift = TALL * 0.035 * own(3) + (TALL - size);
+        for (si, s) in g.0.iter().enumerate() {
             let left = upto - n as f32;
-            if left > 0.0 {
-                pts.clear();
-                pts.extend(
-                    s.iter()
-                        .map(|&(u, v)| [x + (u + (1.0 - v) * slant) * high, at[1] + v * high]),
-                );
-                let nib = Nib {
-                    weight: high * 0.055,
-                    ink,
-                    soft: 0.7,
-                    boil: high * 0.008,
-                };
-                let spans = (pts.len() - 1) as f32;
-                curve::ink(
-                    pt,
-                    &pts,
-                    nib,
-                    spans * left.min(1.0),
-                    n as u32 + 300,
-                    drawing,
-                    &[],
-                    &mut work,
-                );
-            }
+            pts.clear();
+            pts.extend(s.iter().enumerate().map(|(j, &(u, v))| {
+                let k = 10 + 8 * si as u32 + 2 * j as u32;
+                let (u, v) = (u + 0.025 * own(k), v + 0.025 * own(k + 1));
+                [x + (u + (1.0 - v) * slant) * size, lift + v * size]
+            }));
+            paced(&pts, &mut hand);
+            let spans = (hand.len() - 1) as f32;
+            let far = if left >= 1.0 { f32::MAX } else { spans * left };
+            pen.stroke_at(pt, &sheet, &hand, 0, 0.0, far, n as u32 + 300);
             n += 1;
         }
-        x += g.1 * high;
+        x += (g.1 + 0.04 * own(4)) * TALL;
     }
     n
 }
+
+/// The chart's paper under the lettering (its sea, as `camera.wgsl` lays it).
+const PAPER: f32 = 0.88;
 
 #[cfg(test)]
 mod tests {
