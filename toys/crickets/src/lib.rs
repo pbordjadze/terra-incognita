@@ -16,7 +16,7 @@
 pub mod cel;
 pub mod chorus;
 pub mod letters;
-mod museum;
+pub mod museum;
 pub mod pad;
 pub mod room;
 pub mod sound;

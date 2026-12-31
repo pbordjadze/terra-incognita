@@ -1,0 +1,28 @@
+{
+ "strict_taps": true,
+ "_": "The museum's wings as Earths of their own: from the Earth (Place) into Animation, where the ink-and-paint cel dissolves in and every light travels to the city its film was made in; on to Sound (a record, each light where its instrument came from), Science (a cyanotype, each light where its study was done), then back to Place. New York gathers four toys in Animation (Rutt/Etra, Bute, Wilfred, McCall): a touch hands out their cards in turn.",
+ "seconds": 17.0,
+ "fps": 20,
+ "events": [
+  {"t": 1.0, "show": "hall animation"},
+  {"t": 5.0, "tap": "quake"},
+  {"t": 6.6, "tap": "quake"},
+  {"t": 7.6, "tap": "quake"},
+  {"t": 9.0, "tap": {"lonlat": [-40.0, 10.0]}},
+  {"t": 10.0, "show": "hall sound"},
+  {"t": 12.5, "show": "hall science"},
+  {"t": 15.0, "show": "hall place"}
+ ],
+ "shots": [
+  {"t": 0.8, "name": "place"},
+  {"t": 1.9, "name": "to-animation"},
+  {"t": 4.0, "name": "animation"},
+  {"t": 8.9, "name": "animation-card"},
+  {"t": 10.9, "name": "to-sound"},
+  {"t": 12.3, "name": "sound"},
+  {"t": 14.8, "name": "science"},
+  {"t": 15.9, "name": "to-place"},
+  {"t": 16.9, "name": "place-again"}
+ ],
+ "film": {"from": 0.5, "to": 17.0, "every": 0.05}
+}

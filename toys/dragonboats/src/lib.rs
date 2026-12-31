@@ -517,45 +517,7 @@ impl Toy for Dragonboats {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Chinese shadow figures",
-                "A Peking troupe's holdings, bought by Berthold Laufer in 1901",
-                "Donkey hide scraped thin with stone and bamboo, cut with knives, dyed, oiled, jointed and held on rods against a lit screen.",
-            )
-            .see(
-                "Read the conservators' study",
-                "https://cool.culturalheritage.org/jaic/articles/jaic40-01-001.html",
-            ),
-            Exhibit::sound(
-                "China's first recordings",
-                "Berthold Laufer, Peking and Shanghai, 1901–02",
-                "Wax cylinders of drama, songs and shadow plays. Here, a troupe's drums, gong and suona as a cylinder might hold them.",
-            )
-            .see(
-                "Hear them at Indiana University",
-                "https://libraries.indiana.edu/firstrecordings",
-            ),
-            Exhibit::real(
-                "The dragon boat paddling stroke",
-                "Gomory, Stokes and Ball, Victoria University, 2012",
-                "A paddle with strain gauges: about 70 strokes a minute, 3 m a stroke, and late in each a blade that slips forward and brakes.",
-            )
-            .see(
-                "Read the paper",
-                "https://ojs.ub.uni-konstanz.de/cpa/article/view/5296/4868",
-            ),
-            Exhibit::place(
-                "The Miluo River, Hunan, China",
-                "Where Qu Yuan drowned in 278 BC",
-                "At Duanwu in 2024, twenty crews of 22 raced 500 m here, thousands watching from the banks.",
-            )
-            .see(
-                "Read about the race",
-                "https://www.chinadaily.com.cn/a/202406/11/WS666789a0a31082fc043cbbd1.html",
-            ),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -570,3 +532,46 @@ impl Toy for Dragonboats {
 }
 
 toy_kit::ios_shell!(Dragonboats);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+            Exhibit::look(
+                "Chinese shadow figures",
+                "A Peking troupe's holdings, bought by Berthold Laufer in 1901",
+                "Donkey hide scraped thin with stone and bamboo, cut with knives, dyed, oiled, jointed and held on rods against a lit screen.",
+            ).at(116.40, 39.90)
+            .see(
+                "Read the conservators' study",
+                "https://cool.culturalheritage.org/jaic/articles/jaic40-01-001.html",
+            ),
+            Exhibit::sound(
+                "China's first recordings",
+                "Berthold Laufer, Peking and Shanghai, 1901–02",
+                "Wax cylinders of drama, songs and shadow plays. Here, a troupe's drums, gong and suona as a cylinder might hold them.",
+            ).at(116.40, 39.90)
+            .see(
+                "Hear them at Indiana University",
+                "https://libraries.indiana.edu/firstrecordings",
+            ),
+            Exhibit::real(
+                "The dragon boat paddling stroke",
+                "Gomory, Stokes and Ball, Victoria University, 2012",
+                "A paddle with strain gauges: about 70 strokes a minute, 3 m a stroke, and late in each a blade that slips forward and brakes.",
+            ).at(144.96, -37.80)
+            .see(
+                "Read the paper",
+                "https://ojs.ub.uni-konstanz.de/cpa/article/view/5296/4868",
+            ),
+            Exhibit::place(
+                "The Miluo River, Hunan, China",
+                "Where Qu Yuan drowned in 278 BC",
+                "At Duanwu in 2024, twenty crews of 22 raced 500 m here, thousands watching from the banks.",
+            )
+            .see(
+                "Read about the race",
+                "https://www.chinadaily.com.cn/a/202406/11/WS666789a0a31082fc043cbbd1.html",
+            ),
+        ]
+}

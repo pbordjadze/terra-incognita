@@ -83,6 +83,13 @@ struct Chrome: Decodable, Equatable {
         struct Join: Decodable, Equatable { let url: String; let code: String; let qr: [String] }
     }
     let together: Together?
+    /// The museum's wings as Earths of their own (Halls.swift), while the switch between them shows.
+    struct Halls: Decodable, Equatable {
+        struct Wing: Decodable, Equatable { let kind: String; let name: String }
+        let shown: String
+        let wings: [Wing]
+    }
+    let halls: Halls?
 }
 
 /// What the socket to the relay should do ("open" a path, "send" a text, "close").

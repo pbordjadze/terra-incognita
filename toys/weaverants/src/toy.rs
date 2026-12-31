@@ -501,35 +501,7 @@ impl Toy for WeaverAnts {
     }
 
     fn museum(&self) -> Vec<Exhibit> {
-        vec![
-            Exhibit::look(
-                "Cartoons of the Moment",
-                "Harry Julius, Australasian Gazette, Sydney, 1915–16",
-                "A weekly cartoon for a newsreel, drawn live in chalk on a board. His later studio patented cut-out animation and coloured its prints by hand.",
-            )
-            .see("Read about Julius", "https://www.lambiek.net/artists/j/julius_harry.htm"),
-            Exhibit::sound(
-                "The State Theatre Collection",
-                "Union Theatres and Australasian Films, Sydney, from about 1915",
-                "The music lent to their cinemas for silent films, for piano and small orchestra. Here, a waltz on a hall piano, and each phone a desk of strings.",
-            )
-            .see(
-                "See the collection",
-                "https://www.library.gov.au/research/guides-and-resources/guides-selected-collections/state-theatre-collection",
-            ),
-            Exhibit::real(
-                "Pulling Chain Formation in the Nest-Weaving Ant",
-                "T. Bochynek and S. Robson, James Cook University, 2014",
-                "They filmed weaver ants rolling a leaf. Newcomers join a group already pulling, and a chain starts by gripping the ant in front.",
-            )
-            .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC3997362/"),
-            Exhibit::place(
-                "The Daintree, Queensland, Australia",
-                "North of Cairns, part of the Wet Tropics World Heritage Area",
-                "Green tree ants keep to the forest's edges: tracks, clearings, riverbanks. Look up for a ball of living leaves, and don't touch. They bite.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Daintree_Rainforest"),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -541,4 +513,37 @@ impl Toy for WeaverAnts {
             *o = on;
         }
     }
+}
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<Exhibit> {
+    vec![
+            Exhibit::look(
+                "Cartoons of the Moment",
+                "Harry Julius, Australasian Gazette, Sydney, 1915–16",
+                "A weekly cartoon for a newsreel, drawn live in chalk on a board. His later studio patented cut-out animation and coloured its prints by hand.",
+            ).at(151.21, -33.87)
+            .see("Read about Julius", "https://www.lambiek.net/artists/j/julius_harry.htm"),
+            Exhibit::sound(
+                "The State Theatre Collection",
+                "Union Theatres and Australasian Films, Sydney, from about 1915",
+                "The music lent to their cinemas for silent films, for piano and small orchestra. Here, a waltz on a hall piano, and each phone a desk of strings.",
+            ).at(151.21, -33.87)
+            .see(
+                "See the collection",
+                "https://www.library.gov.au/research/guides-and-resources/guides-selected-collections/state-theatre-collection",
+            ),
+            Exhibit::real(
+                "Pulling Chain Formation in the Nest-Weaving Ant",
+                "T. Bochynek and S. Robson, James Cook University, 2014",
+                "They filmed weaver ants rolling a leaf. Newcomers join a group already pulling, and a chain starts by gripping the ant in front.",
+            ).at(146.76, -19.33)
+            .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC3997362/"),
+            Exhibit::place(
+                "The Daintree, Queensland, Australia",
+                "North of Cairns, part of the Wet Tropics World Heritage Area",
+                "Green tree ants keep to the forest's edges: tracks, clearings, riverbanks. Look up for a ball of living leaves, and don't touch. They bite.",
+            )
+            .see("Read about it", "https://en.wikipedia.org/wiki/Daintree_Rainforest"),
+        ]
 }

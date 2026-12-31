@@ -226,17 +226,7 @@ impl Toy for MagnetMarsh {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look("Force, Mass and Motion", "Frank W. Sinden, Bell Labs, New Jersey, 1965", "Bodies moving under force laws, computed and drawn as vectors on a microfilm recorder.")
-                .see("Watch it at the AT&T Archives", "https://www.youtube.com/watch?v=f2hbBUWpEVo"),
-            Exhibit::sound("MUSIC", "Max Mathews, Bell Labs, New Jersey, 1957", "A program on an IBM 704 that computed the sound's waveform, written to tape and played through a converter.")
-                .see("Read about it at the Computer History Museum", "https://www.computerhistory.org/revolution/computer-graphics-music-and-art/15/222"),
-            Exhibit::real("Magnetotactic bacteria", "Richard Blakemore, Woods Hole, Massachusetts, 1975", "Each cell carries a chain of magnetite crystals: a compass, and the field turns it.")
-                .see("Read the study", "https://doi.org/10.1126/science.170679"),
-            Exhibit::place("The mud of a marsh or pond near you", "Any season, then a week or two of waiting", "Leave the mud in the dark a while, then hold a magnet by a drop under a microscope.")
-                .see("Try it with a school's guide, at LMU Munich", "https://cms-cdn.lmu.de/media/20-geowissenschaften/deepdyn/downloads/magnetotectic-bacteria-overview.pdf"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -262,3 +252,18 @@ impl Toy for MagnetMarsh {
 }
 
 toy_kit::ios_shell!(MagnetMarsh);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look("Force, Mass and Motion", "Frank W. Sinden, Bell Labs, New Jersey, 1965", "Bodies moving under force laws, computed and drawn as vectors on a microfilm recorder.").at(-74.40, 40.68)
+            .see("Watch it at the AT&T Archives", "https://www.youtube.com/watch?v=f2hbBUWpEVo"),
+        Exhibit::sound("MUSIC", "Max Mathews, Bell Labs, New Jersey, 1957", "A program on an IBM 704 that computed the sound's waveform, written to tape and played through a converter.").at(-74.40, 40.68)
+            .see("Read about it at the Computer History Museum", "https://www.computerhistory.org/revolution/computer-graphics-music-and-art/15/222"),
+        Exhibit::real("Magnetotactic bacteria", "Richard Blakemore, Woods Hole, Massachusetts, 1975", "Each cell carries a chain of magnetite crystals: a compass, and the field turns it.").at(-70.67, 41.53)
+            .see("Read the study", "https://doi.org/10.1126/science.170679"),
+        Exhibit::place("The mud of a marsh or pond near you", "Any season, then a week or two of waiting", "Leave the mud in the dark a while, then hold a magnet by a drop under a microscope.")
+            .see("Try it with a school's guide, at LMU Munich", "https://cms-cdn.lmu.de/media/20-geowissenschaften/deepdyn/downloads/magnetotectic-bacteria-overview.pdf"),
+    ]
+}

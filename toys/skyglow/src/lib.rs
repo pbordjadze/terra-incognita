@@ -528,33 +528,7 @@ impl Toy for Skyglow {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Line Describing a Cone",
-                "Anthony McCall, New York, 1973",
-                "A 16 mm film of one white line drawing a circle, thrown through haze until the beam is a hollow cone.",
-            )
-            .see("See it at the Whitney", "https://whitney.org/collection/works/15286"),
-            Exhibit::sound(
-                "The Dream House",
-                "La Monte Young and Marian Zazeela, New York, from 1966",
-                "Sine-wave drones tuned to whole-number ratios, heard from the city's 60-cycle hum.",
-            )
-            .see("Visit the MELA Foundation", "https://www.melafoundation.org/"),
-            Exhibit::real(
-                "Skyglow, and snow and cloud throwing it back",
-                "Andreas Jechow and Franz Hölker, Berlin, 2019",
-                "Snow and clouds together made a suburb's night sky 188 times brighter at the zenith.",
-            )
-            .see("Read the study", "https://doi.org/10.3390/jimaging5080069"),
-            Exhibit::place(
-                "Flagstaff, Arizona",
-                "Clear nights, best without the Moon",
-                "The world's first International Dark Sky City, in 2001. Lowell Observatory opens its telescopes to the public.",
-            )
-            .see("Read the Flagstaff Dark Skies Coalition", "https://www.flagstaffdarkskies.org/"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -578,3 +552,34 @@ impl Toy for Skyglow {
 }
 
 toy_kit::ios_shell!(Skyglow);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Line Describing a Cone",
+            "Anthony McCall, New York, 1973",
+            "A 16 mm film of one white line drawing a circle, thrown through haze until the beam is a hollow cone.",
+        ).at(-73.99, 40.73)
+        .see("See it at the Whitney", "https://whitney.org/collection/works/15286"),
+        Exhibit::sound(
+            "The Dream House",
+            "La Monte Young and Marian Zazeela, New York, from 1966",
+            "Sine-wave drones tuned to whole-number ratios, heard from the city's 60-cycle hum.",
+        ).at(-73.99, 40.73)
+        .see("Visit the MELA Foundation", "https://www.melafoundation.org/"),
+        Exhibit::real(
+            "Skyglow, and snow and cloud throwing it back",
+            "Andreas Jechow and Franz Hölker, Berlin, 2019",
+            "Snow and clouds together made a suburb's night sky 188 times brighter at the zenith.",
+        ).at(13.40, 52.52)
+        .see("Read the study", "https://doi.org/10.3390/jimaging5080069"),
+        Exhibit::place(
+            "Flagstaff, Arizona",
+            "Clear nights, best without the Moon",
+            "The world's first International Dark Sky City, in 2001. Lowell Observatory opens its telescopes to the public.",
+        )
+        .see("Read the Flagstaff Dark Skies Coalition", "https://www.flagstaffdarkskies.org/"),
+    ]
+}

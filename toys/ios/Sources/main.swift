@@ -51,6 +51,9 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     var joinCorner: JoinCorner?
     weak var joinSheet: JoinSheet?
     var socket: URLSessionWebSocketTask?
+    /// The switch between the museum's wings' Earths (Halls.swift), and the chrome's last word on it.
+    let hallsSwitch = UISegmentedControl()
+    var hallsNow: Chrome.Halls?
     let edgePan = UIScreenEdgePanGestureRecognizer()
     var sheet: ToySheet?
 
@@ -117,6 +120,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         label.alpha = 0
         addSubview(label)
         makeControls()
+        makeHalls()
         let env = ProcessInfo.processInfo.environment
         if let what = env["TOY_OPEN"] {
             let first = CACurrentMediaTime() + (Double(env["TOY_OPEN_AFTER"] ?? "") ?? 8), every = Double(env["TOY_OPEN_EVERY"] ?? "") ?? 6
@@ -289,6 +293,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         }
         layoutTitle()
         layoutControls()
+        layoutHalls()
         layoutCaption()
     }
 
@@ -321,6 +326,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         showControls(c)
         showReaction(c.reaction)
         showTogether(c.together)
+        showHalls(c.halls)
         layoutTitle() // (its room is what the corner buttons leave)
         showSheet(c.sheet, about: c.about)
         showLabel(c.label)
@@ -543,6 +549,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
                 out.append(e)
             }
             if !togetherButton.isHidden { out.append(togetherButton) }
+            if !hallsSwitch.isHidden { out.append(hallsSwitch) }
             if !reactButton.isHidden { out.append(reactButton) }
             if !infoButton.isHidden { out.append(infoButton) }
             return out

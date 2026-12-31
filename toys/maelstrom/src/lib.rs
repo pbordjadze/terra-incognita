@@ -505,33 +505,7 @@ impl Toy for Maelstrom {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Koń (The Horse)",
-                "Witold Giersz, Poland, 1967",
-                "Oil paint pushed around on glass under the camera, each frame painted over the last.",
-            )
-            .see("Read Giersz on painting animation", "https://www.bfi.org.uk/sight-and-sound/interviews/wild-horses-witold-giersz-art-animation"),
-            Exhibit::sound(
-                "The Polish Radio Experimental Studio",
-                "Warsaw, founded 1957",
-                "Tone generators, filters and tape played backward, at other speeds and through multiplied reverberation.",
-            )
-            .see("Read about the Studio at MoMA", "https://post.moma.org/?p=3578"),
-            Exhibit::real(
-                "Saltstraumen",
-                "Skjerstad Fjord, Nordland, Norway",
-                "Every six hours the tide forces a whole fjord through a strait 150 m wide. The race rolls up into whirlpools.",
-            )
-            .see("Read about Saltstraumen", "https://en.wikipedia.org/wiki/Saltstraumen"),
-            Exhibit::place(
-                "Saltstraumen, near Bodø",
-                "At high or low tide, from the bridge or the shore",
-                "About 10 km southeast of Bodø. Every six hours the race turns and runs again.",
-            )
-            .see("Plan a visit", "https://www.visitnorway.com/listings/saltstraumen/502043/"),
-        ]
+        crate::museum()
     }
 
     fn style(&self) -> Option<info::Style> {
@@ -569,6 +543,37 @@ impl Toy for Maelstrom {
 }
 
 toy_kit::ios_shell!(Maelstrom);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Koń (The Horse)",
+            "Witold Giersz, Poland, 1967",
+            "Oil paint pushed around on glass under the camera, each frame painted over the last.",
+        ).at(21.01, 52.23)
+        .see("Read Giersz on painting animation", "https://www.bfi.org.uk/sight-and-sound/interviews/wild-horses-witold-giersz-art-animation"),
+        Exhibit::sound(
+            "The Polish Radio Experimental Studio",
+            "Warsaw, founded 1957",
+            "Tone generators, filters and tape played backward, at other speeds and through multiplied reverberation.",
+        ).at(21.01, 52.23)
+        .see("Read about the Studio at MoMA", "https://post.moma.org/?p=3578"),
+        Exhibit::real(
+            "Saltstraumen",
+            "Skjerstad Fjord, Nordland, Norway",
+            "Every six hours the tide forces a whole fjord through a strait 150 m wide. The race rolls up into whirlpools.",
+        ).here()
+        .see("Read about Saltstraumen", "https://en.wikipedia.org/wiki/Saltstraumen"),
+        Exhibit::place(
+            "Saltstraumen, near Bodø",
+            "At high or low tide, from the bridge or the shore",
+            "About 10 km southeast of Bodø. Every six hours the race turns and runs again.",
+        )
+        .see("Plan a visit", "https://www.visitnorway.com/listings/saltstraumen/502043/"),
+    ]
+}
 
 #[cfg(test)]
 mod tests {

@@ -34,7 +34,7 @@ pub mod stand;
 
 mod toy;
 
-pub use toy::WeaverAnts;
+pub use toy::{museum, WeaverAnts};
 
 /// Where it is: the Daintree, by Cape Tribulation (lon, lat).
 pub const PLACE: (f64, f64) = (145.42, -16.17);

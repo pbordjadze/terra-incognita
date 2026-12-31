@@ -52,6 +52,32 @@ pub struct Chrome {
     /// Friends can play what is open with you, each on their own phone (`Toy::together`): the frame offers
     /// "Play together" (a new code), "Join" (a code typed) and, in a room, its code to share and "Leave".
     pub together: Option<crate::together::Shown>,
+    /// The museum's wings as Earths of their own (Terra's halls, `Toy::halls`): the frame's small switch between
+    /// them, and `In::Hall` when the reader picks one. None: no such switch now.
+    pub halls: Option<Halls>,
+}
+
+/// The wing whose Earth shows, and every wing the switch offers, in `Kind::ALL`'s order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Halls {
+    pub shown: Kind,
+    pub wings: Vec<Wing>,
+}
+
+impl Halls {
+    /// Every wing, `shown` showing.
+    pub fn all(shown: Kind) -> Halls {
+        Halls {
+            shown,
+            wings: Kind::ALL
+                .into_iter()
+                .map(|kind| Wing {
+                    kind,
+                    name: kind.wing(),
+                })
+                .collect(),
+        }
+    }
 }
 
 /// The reader's own word on a toy, for deciding which toys stay (Nov 30 2026: little reaction buttons in
@@ -295,6 +321,8 @@ pub enum In {
     React(Reaction),
     /// "Play together", "Join", "Leave", or the socket's word (`together::Ask`).
     Together(crate::together::Ask),
+    /// The reader picked a wing's Earth in the frame's switch (`Chrome::halls`).
+    Hall { kind: Kind },
 }
 
 impl In {
@@ -310,6 +338,7 @@ impl In {
             | In::Reader { .. }
             | In::Text { .. }
             | In::Wing { .. }
+            | In::Hall { .. }
             | In::React(_)
             | In::Together(_) => None,
         }
@@ -416,6 +445,7 @@ impl<T: Toy> Host<T> {
             calm,
             reaction: self.toy.reaction(),
             together: self.toy.together().map(|t| self.ctx.together.shown(&t)),
+            halls: self.toy.halls(),
         }
     }
 
@@ -445,21 +475,8 @@ impl<T: Toy> Host<T> {
             }
             In::Mark { t } => self.open_mark(t),
             In::Rules => self.rules_page(),
-            In::Origins => {
-                if self.info.origins().is_none() && self.marks.origins {
-                    self.wing = wings(&self.toy.museum())
-                        .first()
-                        .copied()
-                        .unwrap_or(Kind::Look);
-                    self.open_origins();
-                }
-            }
-            In::Wing { kind } => {
-                self.wing = kind;
-                if self.info.origins().is_none() && self.marks.origins {
-                    self.open_origins();
-                }
-            }
+            In::Origins => self.origins_page(),
+            In::Wing { kind } => self.wing_page(kind),
             In::Demo { t } => self.open_info(t),
             In::Close => {
                 if self.info.sheet_open() {
@@ -480,6 +497,26 @@ impl<T: Toy> Host<T> {
             In::Reader { on } => self.reader = on,
             In::React(r) => self.toy.react(r),
             In::Together(a) => self.ctx.together.ask(a, self.toy.together().as_ref()),
+            In::Hall { kind } => self.toy.hall(kind),
+        }
+    }
+
+    /// The sheet on its museum card, at the card's first wing (`In::Origins`).
+    fn origins_page(&mut self) {
+        if self.info.origins().is_none() && self.marks.origins {
+            self.wing = wings(&self.toy.museum())
+                .first()
+                .copied()
+                .unwrap_or(Kind::Look);
+            self.open_origins();
+        }
+    }
+
+    /// The museum card's wing `kind`, opening the card if it isn't open (`In::Wing`).
+    fn wing_page(&mut self, kind: Kind) {
+        self.wing = kind;
+        if self.info.origins().is_none() && self.marks.origins {
+            self.open_origins();
         }
     }
 
@@ -579,6 +616,17 @@ mod tests {
                 feel: None,
                 laggy: true
             })
+        );
+    }
+
+    #[test]
+    fn a_hall_is_picked_by_its_kind() {
+        let i: In = serde_json::from_str(r#"{"hall":{"kind":"sound"}}"#).unwrap();
+        assert_eq!(i, In::Hall { kind: Kind::Sound });
+        let h = serde_json::to_string(&Halls::all(Kind::Place)).unwrap();
+        assert!(
+            h.starts_with(r#"{"shown":"place","wings":[{"kind":"look","name":"Animation"}"#),
+            "{h}"
         );
     }
 

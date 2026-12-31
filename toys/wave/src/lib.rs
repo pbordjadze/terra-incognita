@@ -539,17 +539,7 @@ impl Toy for Wave {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look("BEFLIX", "Ken Knowlton, Bell Labs, New Jersey, 1963", "Pictures as grids of cells, written by a program and filmed off a microfilm recorder.")
-                .see("Watch his film at the Computer History Museum", "https://www.youtube.com/watch?v=-aUvXn1okbM"),
-            Exhibit::sound("MUSIC IV", "Max Mathews and Joan Miller, Bell Labs, New Jersey, 1963", "Instruments built in a program from unit generators. An IBM 7094 computed the sound.")
-                .see("Read about it at Wikipedia", "https://en.wikipedia.org/wiki/MUSIC-N"),
-            Exhibit::real("Mexican waves", "I. Farkas, D. Helbing and T. Vicsek, 2002", "A crowd behaves like an excitable medium. A few dozen standing at once can start a wave.")
-                .see("Read the study", "https://arxiv.org/abs/cond-mat/0210073"),
-            Exhibit::place("Estadio Azteca, or any full stadium", "A big match, in a lull in play", "Any full crowd can make one. Find a few dozen to stand with you at once.")
-                .see("Club América, who play here", "https://www.clubamerica.com.mx/"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -663,3 +653,18 @@ fn pipeline(
 }
 
 toy_kit::ios_shell!(Wave);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look("BEFLIX", "Ken Knowlton, Bell Labs, New Jersey, 1963", "Pictures as grids of cells, written by a program and filmed off a microfilm recorder.").at(-74.40, 40.68)
+            .see("Watch his film at the Computer History Museum", "https://www.youtube.com/watch?v=-aUvXn1okbM"),
+        Exhibit::sound("MUSIC IV", "Max Mathews and Joan Miller, Bell Labs, New Jersey, 1963", "Instruments built in a program from unit generators. An IBM 7094 computed the sound.").at(-74.40, 40.68)
+            .see("Read about it at Wikipedia", "https://en.wikipedia.org/wiki/MUSIC-N"),
+        Exhibit::real("Mexican waves", "I. Farkas, D. Helbing and T. Vicsek, 2002", "A crowd behaves like an excitable medium. A few dozen standing at once can start a wave.").at(19.06, 47.47)
+            .see("Read the study", "https://arxiv.org/abs/cond-mat/0210073"),
+        Exhibit::place("Estadio Azteca, or any full stadium", "A big match, in a lull in play", "Any full crowd can make one. Find a few dozen to stand with you at once.")
+            .see("Club América, who play here", "https://www.clubamerica.com.mx/"),
+    ]
+}

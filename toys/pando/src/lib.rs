@@ -621,45 +621,7 @@ impl Toy for Pando {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Hummingbird",
-                "Charles Csuri and James Shaffer, Ohio State University, Columbus, 1967",
-                "A line drawing changed by a program on an IBM 7094, plotted straight to film.",
-            )
-            .see(
-                "Watch it at the Computer History Museum",
-                "https://www.youtube.com/watch?v=CQKnoFCEyZs",
-            ),
-            Exhibit::sound(
-                "CalComp Model 835",
-                "California Computer Products, Anaheim, California, by 1967",
-                "A plotter drawing each line with a cathode-ray tube's beam, recorded onto microfilm.",
-            )
-            .see(
-                "Read about it at the TIB library",
-                "https://goobi.tib.eu/viewer/fulltext/1048639142/207",
-            ),
-            Exhibit::real(
-                "Pando",
-                "Fishlake National Forest, Utah",
-                "One quaking aspen. Over 40,000 stems on 106 acres, all from one root system.",
-            )
-            .see(
-                "See it at the Forest Service",
-                "https://www.fs.usda.gov/r04/fishlake/recreation/explore-forest/pando",
-            ),
-            Exhibit::place(
-                "Pando, Fishlake National Forest",
-                "Autumn, when the leaves turn yellow",
-                "On Highway 25, by Fish Lake. Walk in from Doctor Creek Campground, where a sign stands.",
-            )
-            .see(
-                "Plan a visit with the Forest Service",
-                "https://www.fs.usda.gov/r04/fishlake/recreation/explore-forest/pando",
-            ),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<Rules> {
@@ -682,3 +644,46 @@ impl Toy for Pando {
 }
 
 toy_kit::ios_shell!(Pando);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Hummingbird",
+            "Charles Csuri and James Shaffer, Ohio State University, Columbus, 1967",
+            "A line drawing changed by a program on an IBM 7094, plotted straight to film.",
+        ).at(-83.01, 40.00)
+        .see(
+            "Watch it at the Computer History Museum",
+            "https://www.youtube.com/watch?v=CQKnoFCEyZs",
+        ),
+        Exhibit::sound(
+            "CalComp Model 835",
+            "California Computer Products, Anaheim, California, by 1967",
+            "A plotter drawing each line with a cathode-ray tube's beam, recorded onto microfilm.",
+        ).at(-117.91, 33.84)
+        .see(
+            "Read about it at the TIB library",
+            "https://goobi.tib.eu/viewer/fulltext/1048639142/207",
+        ),
+        Exhibit::real(
+            "Pando",
+            "Fishlake National Forest, Utah",
+            "One quaking aspen. Over 40,000 stems on 106 acres, all from one root system.",
+        ).here()
+        .see(
+            "See it at the Forest Service",
+            "https://www.fs.usda.gov/r04/fishlake/recreation/explore-forest/pando",
+        ),
+        Exhibit::place(
+            "Pando, Fishlake National Forest",
+            "Autumn, when the leaves turn yellow",
+            "On Highway 25, by Fish Lake. Walk in from Doctor Creek Campground, where a sign stands.",
+        )
+        .see(
+            "Plan a visit with the Forest Service",
+            "https://www.fs.usda.gov/r04/fishlake/recreation/explore-forest/pando",
+        ),
+    ]
+}

@@ -535,33 +535,7 @@ impl Toy for Leafcutters {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Pigsy Eats Watermelon",
-                "Wan Guchan, Shanghai Animation Film Studio, 1958",
-                "The first paper-cut film. Paper figures, moved a frame at a time on a stand the team built themselves.",
-            )
-            .see("Watch it at Chinese Film Classics", "https://chinesefilmclassics.org/pigsy-eats-a-watermelon-1958/"),
-            Exhibit::sound(
-                "Jingju percussion",
-                "Beijing opera's band: clapper-drum, cymbals, big and small gongs",
-                "The clapper-drum leads. The 1958 film made its sound effects on these same instruments.",
-            )
-            .see("Hear them at Universitat Pompeu Fabra", "https://compmusic.upf.edu/examples-percussion-bo"),
-            Exhibit::real(
-                "Leafcutter ants",
-                "Atta cephalotes, in the lowland forest of Costa Rica",
-                "They feed the leaves to a fungus, and eat the fungus. Small ants ride along to guard the carriers from flies.",
-            )
-            .see("Read about them at McGill University", "https://www.mcgill.ca/oss/article/did-you-know/did-you-know-leafcutter-ants-are-farmers-who-grow-fungi"),
-            Exhibit::place(
-                "La Selva Biological Station, Costa Rica",
-                "Bird tours from about 5:45 a.m., and night tours",
-                "3 km south of Puerto Viejo de Sarapiquí, beside Braulio Carrillo National Park. It has rooms and a restaurant.",
-            )
-            .see("Plan a visit with Visit Costa Rica", "https://www.visitcostarica.com/blog/la-selva-biological-station"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<Rules> {
@@ -605,3 +579,34 @@ impl Toy for Leafcutters {
 }
 
 toy_kit::ios_shell!(Leafcutters);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Pigsy Eats Watermelon",
+            "Wan Guchan, Shanghai Animation Film Studio, 1958",
+            "The first paper-cut film. Paper figures, moved a frame at a time on a stand the team built themselves.",
+        ).at(121.47, 31.23)
+        .see("Watch it at Chinese Film Classics", "https://chinesefilmclassics.org/pigsy-eats-a-watermelon-1958/"),
+        Exhibit::sound(
+            "Jingju percussion",
+            "Beijing opera's band: clapper-drum, cymbals, big and small gongs",
+            "The clapper-drum leads. The 1958 film made its sound effects on these same instruments.",
+        ).at(116.40, 39.90)
+        .see("Hear them at Universitat Pompeu Fabra", "https://compmusic.upf.edu/examples-percussion-bo"),
+        Exhibit::real(
+            "Leafcutter ants",
+            "Atta cephalotes, in the lowland forest of Costa Rica",
+            "They feed the leaves to a fungus, and eat the fungus. Small ants ride along to guard the carriers from flies.",
+        ).here()
+        .see("Read about them at McGill University", "https://www.mcgill.ca/oss/article/did-you-know/did-you-know-leafcutter-ants-are-farmers-who-grow-fungi"),
+        Exhibit::place(
+            "La Selva Biological Station, Costa Rica",
+            "Bird tours from about 5:45 a.m., and night tours",
+            "3 km south of Puerto Viejo de Sarapiquí, beside Braulio Carrillo National Park. It has rooms and a restaurant.",
+        )
+        .see("Plan a visit with Visit Costa Rica", "https://www.visitcostarica.com/blog/la-selva-biological-station"),
+    ]
+}
