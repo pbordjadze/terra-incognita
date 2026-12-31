@@ -602,6 +602,20 @@ impl Toy for Bottle {
                 .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok())
                 .collect();
             if let Some(n) = bytes.and_then(|b| Note::read(&b, now)) {
+                // (a bottle already here is kept as it is: given back what it saved, the toy holds the same)
+                let bytes = n.bytes();
+                let held = self
+                    .fleet
+                    .bottles
+                    .iter()
+                    .any(|b| b.kind == kind && b.note.bytes() == bytes)
+                    || self
+                        .waiting
+                        .iter()
+                        .any(|(k, w)| *k == kind && w.bytes() == bytes);
+                if held {
+                    continue;
+                }
                 if let Some(sea) = self.sea.as_ref() {
                     self.fleet.add(kind, n, sea);
                 } else {
