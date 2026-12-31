@@ -228,24 +228,9 @@ impl Ringing {
             pose.flecks = fall.max(1e-3) as f32;
             pose.fleck_n = if won { 64 } else { 40 };
         }
-        let row = self.tower.places.iter().map(|p| p.row).max().unwrap_or(0);
-        for k in 0..N {
-            let p = self.tower.places[k];
-            // where this bell struck in the row before: a petal that moved swings across from there
-            let from = p
-                .row
-                .checked_sub(1)
-                .and_then(|r| self.tower.rows.get(r))
-                .and_then(|(prev, _)| prev.iter().position(|&x| x as usize == p.bell))
-                .unwrap_or(k);
-            pose.places[k] = PlacePose {
-                lit: p.row == row,
-                bell: p.bell,
-                from,
-                age: (t - p.at).clamp(0.0, 10.0) as f32,
-                good: p.good,
-            };
-        }
+        // a lost touch's petals, once fallen, stay off until the next touch strikes its own
+        let fallen = self.ended == Some(false) && !(showing && won);
+        self.places_now(&mut pose, t, fallen);
         for b in 0..N {
             let (phi, jerk) = self.tower.rope(b, t);
             let bell = self.tower.bells[b];
@@ -274,6 +259,28 @@ impl Ringing {
             };
         }
         pose
+    }
+
+    /// The row's petals: which are struck, by which bell, from where it swings and how long ago.
+    fn places_now(&self, pose: &mut Pose, t: f64, fallen: bool) {
+        let row = self.tower.places.iter().map(|p| p.row).max().unwrap_or(0);
+        for k in 0..N {
+            let p = self.tower.places[k];
+            // where this bell struck in the row before: a petal that moved swings across from there
+            let from = p
+                .row
+                .checked_sub(1)
+                .and_then(|r| self.tower.rows.get(r))
+                .and_then(|(prev, _)| prev.iter().position(|&x| x as usize == p.bell))
+                .unwrap_or(k);
+            pose.places[k] = PlacePose {
+                lit: p.row == row && !(fallen && p.at <= self.ended_at),
+                bell: p.bell,
+                from,
+                age: (t - p.at).clamp(0.0, 10.0) as f32,
+                good: p.good,
+            };
+        }
     }
 
     fn lay(&mut self, ctx: &mut Ctx) {
@@ -381,7 +388,12 @@ impl Toy for Ringing {
         self.t = t;
         self.round.update(t);
         if let Stage::Won { for_s, .. } = self.round.stage() {
-            if for_s > game::AGAIN {
+            let again = if self.ended == Some(false) {
+                game::AGAIN_LOST
+            } else {
+                game::AGAIN
+            };
+            if for_s > again {
                 // the result admired: the band starts again by itself
                 self.round.restart();
                 self.round.touch(t);

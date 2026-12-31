@@ -8,7 +8,7 @@
 
 use crate::cut::{bar, ellipse, Kind, Look, Stand, CARD, INK};
 use crate::game::COLOURS;
-use crate::scene::{BellPose, View};
+use crate::scene::{self, BellPose, View};
 use std::f32::consts::{PI, TAU};
 
 /// The band's petals and cues: the plain card, lightly washed.
@@ -137,6 +137,22 @@ pub fn cue(st: &mut Stand, v: &View, b: usize, bp: &BellPose) {
             0.0,
             Look::wash(col, 91.0 + b as f32).ink(1.4).wet(0.4),
         );
+        // pinned to the sally where it passes the hands, and tied to it by a cord while the rope is up
+        let (s0, s1) = {
+            let e = scene::rope_end(bp);
+            (e + scene::SALLY[0], e + scene::SALLY[1])
+        };
+        let z = scene::HAND_Z.clamp(s0, s1);
+        let on = v.at(scene::rope_point(b, z, bp.sway));
+        let (dx, dy) = (on[0] - g[0], on[1] - g[1]);
+        let d = dx.hypot(dy);
+        if d > r {
+            let edge = [g[0] + dx / d * r, g[1] + dy / d * r];
+            let cord = Look::wash(INK, 93.0 + b as f32).kind(Kind::Ink).ink(0.0);
+            st.painted(&bar(edge, on, 0.45 * u), edge, 0.0, cord);
+            st.pin(on, 0.35 * u / v.ppp);
+        }
+        st.pin(g, 0.55 * u / v.ppp);
     } else if k > 0.0 {
         let r = 3.8 * u * k;
         st.painted(
@@ -169,8 +185,9 @@ const GATES: usize = 2;
 const ROWS: usize = 4;
 
 /// Where bell `b`'s ringer's card goes: on the wall beside their rope, in the gap between it and the next
-/// rope clockwise, nearer their own; its outward direction and how wide it may be (pixels).
-fn card_spot(v: &View, b: usize) -> ([f32; 2], [f32; 2], f32) {
+/// rope clockwise, nearer their own; its outward direction, its distance from the middle and how wide it may
+/// be (pixels).
+fn card_spot(v: &View, b: usize) -> ([f32; 2], f32, f32) {
     let dir = |k: usize| {
         let g = v.grip(k % crate::tower::N);
         let d = [g[0] - v.c[0], g[1] - v.c[1]];
@@ -182,9 +199,28 @@ fn card_spot(v: &View, b: usize) -> ([f32; 2], [f32; 2], f32) {
     let gap = (d1[1].atan2(d1[0]) - a0).rem_euclid(TAU);
     let a = a0 + 0.42 * gap;
     let r = 0.63 * l0;
-    let out = [a.cos(), a.sin()];
-    let at = [v.c[0] + out[0] * r, v.c[1] + out[1] * r];
-    (at, out, 0.34 * gap * r)
+    ([a.cos(), a.sin()], r, 0.34 * gap * r)
+}
+
+/// The card's centre moved, if it must, to keep it clear of the rose (its petals at their widest, torn or
+/// popped, and the garland) and wholly on the screen, `half` its half-extents across and along `out`.
+fn card_clear(v: &View, out: [f32; 2], r: f32, half: [f32; 2], big: f32) -> [f32; 2] {
+    let rose = crate::rose::layout(v, big).r * 1.32 + 1.5 * unit(v);
+    let r = r.max(rose + half[1]);
+    let mut o = [v.c[0] + out[0] * r, v.c[1] + out[1] * r];
+    // its extent on the screen's axes, the card's frame being turned to `out`
+    let ext = [
+        half[0] * out[1].abs() + half[1] * out[0].abs(),
+        half[0] * out[0].abs() + half[1] * out[1].abs(),
+    ];
+    let m = 1.5 * unit(v);
+    for i in 0..2 {
+        let (lo, hi) = (ext[i] + m, v.size[i] - ext[i] - m);
+        if lo < hi {
+            o[i] = o[i].clamp(lo, hi);
+        }
+    }
+    o
 }
 
 /// A ringer's good blows this touch: five-barred gates in their colour on a card stuck with Blu-Tack to the
@@ -194,7 +230,7 @@ pub fn tally(st: &mut Stand, v: &View, b: usize, bp: &BellPose, big: f32) {
     if !bp.claimed {
         return;
     }
-    let (o, out, room) = card_spot(v, b);
+    let (out, r, room) = card_spot(v, b);
     let gate = 5.6;
     let half_units = 0.5 * GATES as f32 * gate + 0.6;
     // as large as the gap between the ropes lets it be
@@ -212,6 +248,14 @@ pub fn tally(st: &mut Stand, v: &View, b: usize, bp: &BellPose, big: f32) {
     let (y0, y1) = (
         -0.5 * rows as f32 * line - 0.2 * u,
         0.5 * rows as f32 * line,
+    );
+    // the Blu-Tack and a gilt edge stand a little proud of the card
+    let o = card_clear(
+        v,
+        out,
+        r,
+        [half_w + 1.0 * u, 0.5 * (y1 - y0) + 1.6 * u],
+        big,
     );
     let at = |x: f32, y: f32| [o[0] + xa[0] * x + ya[0] * y, o[1] + xa[1] * x + ya[1] * y];
     let card = |m: f32| {

@@ -77,3 +77,31 @@ What the maker changed for round 3:
    within a tenth of a second either side and loses one tapped half a second early or one blow in three.
 8. Evidence: `party.mp4` (three ringers, colours, tallies, the touch held, with sound), `lost.mp4` (the same
    three careless: torn petals, then the touch lost, with sound), r3 stills on iPad and phone.
+
+## Round 3
+
+Verdict (round 3, ship: yes, as is; only polish left): the lost touch now reads as a loss, the larger rose
+and its swaps read on both screens. Polish, ranked: (1) when petals swing or tear their numbers pile on each
+other ("4" on "2" on the phone, "8" on "2" in the party film); (2) on iPad a tally card covers petal 5 at the
+rose's edge; (3) on a claimed rope the player's disc floats with no hand near it; (4) after a loss, hold the
+empty, sooty rose a beat longer before it fills; (5) on the phone, check every ringer's card fits on screen.
+
+What the maker changed in the final pass:
+1. A petal swinging across draws its number smaller and steps it aside as it goes, the one coming up the
+   row outside and the one going down inside, so the two pass rather than cross; the swinging petals go on
+   last, over the places they pass. A torn petal's number is smaller and is knocked askew no further than
+   half the gap to its neighbour, and every number is kept within its own place's share of the ring, where
+   the phone's ropes crowd the top and bottom petals together.
+2. A ringer's card is moved out, where it must be, to clear the rose at its widest (popped or torn petals,
+   and the garland), and in from the screen's edges so it is wholly on the screen, big or not.
+3. The player's disc is pinned with a brass pin, and while the sally is up off the hands it is tied to it
+   by an inked cord with a second pin where the cord meets the sally.
+4. After a lost touch the empty, sooty rose stands 6.5 s before the band starts again (it was 4.5 s), and
+   the fallen petals stay off until the next touch strikes its own, instead of the lost row popping back.
+5. A new plan, `phone.json`, plays the party on a phone (its taps the party's own, inert there): every card
+   is on the screen and off the petals, also when shown big.
+6. Evidence: `final-*` stills (iPad: three, hunting, gilded, careless, lost, emptied; phone: final-phone,
+   final-phone-gilded), `party.mp4` and `lost.mp4` with sound (lost now runs to 48 s, through the hold);
+   the round-1 `start.mp4` and the r3 stills removed.
+
+Closed after 3 rounds (the cap); the last critic said ship.

@@ -523,7 +523,7 @@ fn flecks(st: &mut Stand, v: &View, pose: &Pose) {
 }
 
 /// Where along bell `b`'s rope a height `z` is, its point in the world, with the rope's swing.
-fn rope_point(b: usize, z: f32, sway: f32) -> [f32; 3] {
+pub fn rope_point(b: usize, z: f32, sway: f32) -> [f32; 3] {
     let a = angle(b);
     // the swing grows towards the end of the rope, sideways round the circle
     let k = ((HC - z) / (HC - 0.5)).clamp(0.0, 1.2);
@@ -531,9 +531,13 @@ fn rope_point(b: usize, z: f32, sway: f32) -> [f32; 3] {
     [RR * a.cos() - a.sin() * s, RR * a.sin() + a.cos() * s, z]
 }
 
+/// The rope's end's height: down by the floor at handstroke, up by the hands at backstroke, jerked as pulled.
+pub fn rope_end(bp: &BellPose) -> f32 {
+    LIFT * bp.phi - 0.18 * bp.jerk * (1.0 - bp.phi) + 0.05 * bp.jerk * bp.phi
+}
+
 fn rope(st: &mut Stand, v: &View, b: usize, bp: &BellPose, work: &mut Vec<[f32; 2]>) {
-    // the rope's end: down by the floor at handstroke, up by the hands at backstroke, jerked as pulled
-    let end = LIFT * bp.phi - 0.18 * bp.jerk * (1.0 - bp.phi) + 0.05 * bp.jerk * bp.phi;
+    let end = rope_end(bp);
     let bottom = end.max(0.42);
     let mut pts = [[0.0f32; 3]; 7];
     for (i, p) in pts.iter_mut().enumerate() {

@@ -1,5 +1,5 @@
 {
- "_": "The same three ring carelessly, a quarter second out and dropping blows: their petals torn and turned grey, and at the stand the touch is lost: every rope jerks, the garland goes to soot, the petals come off and fall, and the bells are rung down muffled under the bassoon's low line.",
+ "_": "The same three ring carelessly, a quarter second out and dropping blows: their petals torn and turned grey, and at the stand the touch is lost: every rope jerks, the garland goes to soot, the petals come off and fall, and the bells are rung down muffled under the bassoon's low line; the empty, sooty rose stands a while before the band starts again.",
  "size": [
   1032,
   1376
@@ -7,11 +7,11 @@
  "ppp": 1,
  "film": {
   "from": 30.0,
-  "to": 44.0,
+  "to": 48.0,
   "every": 0.041666667,
   "fingers": true
  },
- "seconds": 44,
+ "seconds": 48,
  "fps": 24,
  "events": [
   {
@@ -363,6 +363,10 @@
   {
    "t": 40.8,
    "name": "lost"
+  },
+  {
+   "t": 44.5,
+   "name": "emptied"
   }
  ],
  "audio": true

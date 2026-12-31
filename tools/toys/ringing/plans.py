@@ -5,7 +5,7 @@ toys/ringing/src/tower.rs (a beat of 0.25 s, a beat's gap before each handstroke
 the plain hunt on eight until it comes round, rounds to a backstroke, stand); the toy opens with its first
 blow at 0.3 s.
 
-    python3 tools/toys/ringing/plans.py      # writes toys/ringing/plans/party.json, lost.json and alone.json
+    python3 tools/toys/ringing/plans.py      # writes toys/ringing/plans/party.json, phone.json, lost.json, alone.json
 
 Then play one: cd toys && cargo run --release -p ringing --bin ringing-check -- play ringing/plans/party.json out
 """
@@ -114,6 +114,23 @@ def main() -> None:
         "audio": True,
     }
     (PLANS / "party.json").write_text(json.dumps(plan, indent=1) + "\n")
+    # the same three on a phone, where the rose is a larger share of the screen and the cards' room is least
+    phone = party_plan([1179, 2556], 3)
+    plan = {
+        "_": "The party on a phone: the rose, the swaps, every ringer's card on the screen and off the petals, "
+        "and the touch shown big. Its taps are the party's own, checked there, so they are inert here.",
+        "size": phone["size"],
+        "ppp": phone["ppp"],
+        "seconds": 41,
+        "fps": 24,
+        "events": [e | {"inert": True} for e in phone["events"]],
+        "shots": [
+            {"t": 9.0, "name": "three"},
+            {"t": 16.3, "name": "hunting"},
+            {"t": 40.6, "name": "gilded"},
+        ],
+    }
+    (PLANS / "phone.json").write_text(json.dumps(plan, indent=1) + "\n")
     # the same three, careless: a quarter second out, one early, one late, one dropping blows
     lost = []
     for bell, lean, every in [(1, -0.26, 1), (4, 0.22, 1), (6, -0.3, 2)]:
@@ -124,17 +141,19 @@ def main() -> None:
     plan = {
         "_": "The same three ring carelessly, a quarter second out and dropping blows: their petals torn and "
         "turned grey, and at the stand the touch is lost: every rope jerks, the garland goes to soot, the "
-        "petals come off and fall, and the bells are rung down muffled under the bassoon's low line.",
+        "petals come off and fall, and the bells are rung down muffled under the bassoon's low line; the empty, "
+        "sooty rose stands a while before the band starts again.",
         "size": [1032, 1376],
         "ppp": 1,
-        "film": {"from": 30.0, "to": 44.0, "every": 0.041666667, "fingers": True},
-        "seconds": 44,
+        "film": {"from": 30.0, "to": 48.0, "every": 0.041666667, "fingers": True},
+        "seconds": 48,
         "fps": 24,
         "events": lost,
         "shots": [
             {"t": 16.3, "name": "careless"},
             {"t": 39.6, "name": "fired-out"},
             {"t": 40.8, "name": "lost"},
+            {"t": 44.5, "name": "emptied"},
         ],
         "audio": True,
     }

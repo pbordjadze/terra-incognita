@@ -27,6 +27,8 @@ pub const COLOURS: [[f32; 3]; N] = [
 
 /// How long a match's result stands before the band starts again by itself (s).
 pub const AGAIN: f64 = 4.5;
+/// After a lost touch, longer: the empty, sooty rose stands a while before the band starts again (s).
+pub const AGAIN_LOST: f64 = 6.5;
 
 pub fn rules() -> Rules {
     Rules {

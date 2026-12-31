@@ -72,7 +72,15 @@ pub fn rose(st: &mut Stand, v: &View, pose: &Pose) {
     if pose.lost <= 0.0 && pose.big < 0.05 {
         swaps(st, &l, pose);
     }
-    for k in 0..N {
+    // the petals swinging across go on last, over the places they pass
+    let moving = |k: usize| {
+        let p = pose.places[k];
+        p.lit && p.from != k && p.from < N && p.age < SWAP_S
+    };
+    for k in (0..N).filter(|&k| !moving(k)) {
+        place(st, &l, pose, k);
+    }
+    for k in (0..N).filter(|&k| moving(k)) {
         place(st, &l, pose, k);
     }
     let boss = ellipse(c, [r * 0.26, r * 0.26], 18, 0.0);
@@ -108,17 +116,27 @@ fn place(st: &mut Stand, l: &Layout, pose: &Pose, k: usize) {
     let mut reach = r * 0.92;
     let mut out = 0.0;
     let mut torn = false;
+    // how far into a swing across (0 at either end, 1 midway), and which way its number steps aside
+    let mut swing = 0.0;
+    let mut aside = 0.0;
     if p.lit {
         let pop = 1.0 + 0.22 * (1.0 - p.age / 0.35).max(0.0);
         reach = r * pop;
         if p.from != k && p.from < N && p.age < SWAP_S {
             // trading places: it swings across from its place in the row before
-            a = turn_to(l.at[p.from], l.at[k], ease(p.age / SWAP_S));
+            let u = p.age / SWAP_S;
+            a = turn_to(l.at[p.from], l.at[k], ease(u));
+            swing = (PI * u).sin();
+            // the pair pass each other like two people in a doorway: the one coming up the row goes
+            // outside, the one going down inside
+            aside = if p.from == (k + N - 1) % N { 1.0 } else { -1.0 };
         }
         if !p.good {
             // struck out of its time: torn, knocked out of the rose and turned grey side up
             torn = true;
-            a += 0.45 * (hash(k as f32, p.age.floor()) - 0.2);
+            // knocked askew, but never past the middle of the gap to its neighbour
+            let knock = 0.45 * (hash(k as f32, p.age.floor()) - 0.2);
+            a += knock.clamp(-0.5 * l.gap[k], 0.5 * l.gap[k]);
             out = 0.16 * r;
             col = BACK;
         }
@@ -159,14 +177,19 @@ fn place(st: &mut Stand, l: &Layout, pose: &Pose, k: usize) {
     if !p.lit {
         return;
     }
-    let at = turned([o[0] + 0.64 * reach * a.cos(), o[1] + 0.64 * reach * a.sin()]);
+    let out_n = 0.64 + 0.2 * aside * swing;
+    let at = turned([
+        o[0] + out_n * reach * a.cos(),
+        o[1] + out_n * reach * a.sin(),
+    ]);
+    let size = number_size(torn, swing, reach, out_n, l.gap[k]);
     let look = if pose.bells[bell].claimed && !torn {
         Look::wash(CARD, 60.0 + k as f32).kind(Kind::Card).ink(0.0)
     } else {
         Look::wash(INK, 60.0 + k as f32).kind(Kind::Ink).ink(0.0)
     };
     // upright for whoever reads it from the edge it points to: its top towards the middle
-    numeral(st, bell + 1, at, 0.3 * reach, a + spin + PI * 0.5, look);
+    numeral(st, bell + 1, at, size, a + spin + PI * 0.5, look);
     if torn {
         blot(
             st,
@@ -175,6 +198,18 @@ fn place(st: &mut Stand, l: &Layout, pose: &Pose, k: usize) {
             k,
         );
     }
+}
+
+/// A petal's number's height (pixels), on a petal `reach` long, the number `out` of the way along it: a moving petal's drawn smaller (and
+/// stepped aside, by its caller) so it clears its neighbour's as they pass, a torn one's smaller still, and
+/// never wider than its own place's share of the ring, where the ropes crowd the petals together.
+fn number_size(torn: bool, swing: f32, reach: f32, out: f32, gap: f32) -> f32 {
+    let size = if torn {
+        0.22
+    } else {
+        0.3 * (1.0 - 0.45 * swing)
+    };
+    (size * reach).min(2.0 * out * gap * reach)
 }
 
 /// A petal pointing along `a` from `c`, `r` pixels long, `w` its half-width (rad): a teardrop widest two
