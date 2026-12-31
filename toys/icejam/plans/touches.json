@@ -1,0 +1,3 @@
+{ "_": "Touches off the ice answer at once: a broken ring of foam on open water, a puff of dust on the land, each with its own small sound.", "size": [1179, 2556], "ppp": 3, "seconds": 4, "fps": 24,
+  "events": [ { "t": 1.0, "tap": "water" }, { "t": 2.0, "tap": "village" } ],
+  "shots": [0.9, 1.15, 1.5, 2.15], "audio": true }

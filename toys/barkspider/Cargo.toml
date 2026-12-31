@@ -1,0 +1,23 @@
+[package]
+name = "barkspider"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Bark Spider (a working title): Darwin's bark spider at Andasibe-Mantadia, Madagascar, casting a bridge line across a river on the wind and hanging the largest orb web known from it; a game of perch and timing, drawn as a travel sketchbook in ink and watercolour mapped onto a moving camera, as Bastien Dubois drew Madagascar, carnet de voyage (2009)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "barkspider-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

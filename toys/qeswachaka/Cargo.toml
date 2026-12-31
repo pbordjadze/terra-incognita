@@ -1,0 +1,23 @@
+[package]
+name = "qeswachaka"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Q'eswachaka (a working title): the last Inca grass-rope bridge, over the Apurímac near Quehue, Peru; haul its cables and carry a load across through the gorge's wind. Modelled in plasticine and shot a frame at a time as Walter Tournier made Nuestro pequeño paraíso (Lima, 1983)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "qeswachaka-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

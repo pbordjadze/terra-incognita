@@ -1,0 +1,3 @@
+{ "_": "A whole spring from its opening: the first pan already lodged in the gap, the water climbing the bank and over the lowest gauge post; a charge spent on a pan as big, aground on the shallows above (its lines run into the bank, not the gap), and the jam holds; the next on the floe the dark lines meet in frees it; the next wave's pan lodges and is freed the same way, the steamer whistles, the flag goes up and the iris opens on the next spring.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 24,
+  "events": [ { "t": 1.5, "tap": "behind" }, { "t": 5.0, "tap": "key" }, { "t": 15.0, "tap": "key" } ],
+  "film": {"from": 0.0, "to": 30.0, "every": 0.0833, "fingers": true}, "shots": [0.3, 1.9, 5.3, 14.6, 18.0], "audio": true }

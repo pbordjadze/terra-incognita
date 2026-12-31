@@ -1,0 +1,1 @@
+{"_": "The demo (toy-kit info.rs): its ghost finger taps the gate above the climbing barque; a tap closes it.", "size": [1170, 2532], "ppp": 3, "seconds": 9, "fps": 20, "events": [{"t": 6.0, "show": "demo"}, {"t": 8.4, "tap": [60, 1000], "inert": true}], "shots": [{"t": 5.9, "name": "mark"}, {"t": 6.8, "name": "ghost"}, {"t": 8.0, "name": "water"}, {"t": 8.9, "name": "closed"}]}

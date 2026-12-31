@@ -1,0 +1,23 @@
+[package]
+name = "icejam"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Ice Jam (a working title): the Lena's spring ice drift at Yakutsk; floes jam at the narrows and the water rises toward the village; tap the floe that carries the jam's force chain to free it."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "icejam-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

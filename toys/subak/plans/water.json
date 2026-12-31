@@ -1,0 +1,4 @@
+{"_": "A dry-season river that can flood about four subaks at once: a finger plants all six together, the water runs out before the bottom of the canal, and the lowest leaves crack dry while the top ones ripen.", "restore": "1 1 2 0.5 -1 0 0 0 0 -1 0 0 0 0 -1 0 0 0 0 -1 0 0 0 0 -1 0 0 0 0 -1 0 0 0 0", "size": [1179, 2556], "ppp": 3, "seconds": 44, "fps": 24,
+ "events": [{"t": 1.0, "down": "leaf0"}, {"t": 1.2, "move": "leaf2"}, {"t": 1.4, "move": "leaf4"}, {"t": 1.6, "move": "bottom"}, {"t": 1.7, "up": "bottom"}],
+ "film": {"from": 0.0, "to": 44.0, "every": 0.083333333, "fingers": true},
+ "shots": [0.9, 3.0, 6.0, 12.0, 20.0, 30.0, 36.0, 40.0], "audio": true}
