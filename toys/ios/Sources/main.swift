@@ -44,6 +44,9 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     /// The reader's reaction to the open toy (Reactions.swift), and the one its menu was made for.
     let reactButton = GlassButton(symbol: "heart", label: "Your reaction")
     var reactionNow: Chrome.Reaction?
+    /// The switch between the museum's wings' Earths (Halls.swift), and the chrome's last word on it.
+    let hallsSwitch = UISegmentedControl()
+    var hallsNow: Chrome.Halls?
     let edgePan = UIScreenEdgePanGestureRecognizer()
     var sheet: ToySheet?
 
@@ -110,6 +113,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         label.alpha = 0
         addSubview(label)
         makeControls()
+        makeHalls()
         let env = ProcessInfo.processInfo.environment
         if let what = env["TOY_OPEN"] {
             let first = CACurrentMediaTime() + (Double(env["TOY_OPEN_AFTER"] ?? "") ?? 8), every = Double(env["TOY_OPEN_EVERY"] ?? "") ?? 6
@@ -282,6 +286,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         }
         layoutTitle()
         layoutControls()
+        layoutHalls()
         layoutCaption()
     }
 
@@ -313,6 +318,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         showCaption(c.caption)
         showControls(c)
         showReaction(c.reaction)
+        showHalls(c.halls)
         layoutTitle() // (its room is what the corner buttons leave)
         showSheet(c.sheet, about: c.about)
         showLabel(c.label)
@@ -534,6 +540,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
                 e.accessibilityFrameInContainerSpace = CGRect(x: b.at[0] - 22, y: b.at[1] - 22, width: 44, height: 44)
                 out.append(e)
             }
+            if !hallsSwitch.isHidden { out.append(hallsSwitch) }
             if !reactButton.isHidden { out.append(reactButton) }
             if !infoButton.isHidden { out.append(infoButton) }
             return out

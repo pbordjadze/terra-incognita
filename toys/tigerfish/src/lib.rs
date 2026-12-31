@@ -579,42 +579,7 @@ impl Toy for Tigerfish {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "The Artist's Dream",
-                "African Film Productions, Johannesburg, 1916",
-                "South Africa's first cartoon: a cartoonist's drawings come to life. It seems lost. Here, pen and ink, a new drawing every frame.",
-            )
-            .see(
-                "Read about South Africa's animation",
-                "https://en.wikipedia.org/wiki/Animation_industry_in_South_Africa",
-            ),
-            Exhibit::sound(
-                "Boeremusiek",
-                "South Africa's dance bands",
-                "Bands of concertinas, accordions, guitars and pianos, from European roots. Here a concertina plays a vastrap of its own under the picture, quicker as the sun sets.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Boeremusiek"),
-            Exhibit::real(
-                "Tigerfish predating on barn swallows in flight",
-                "O'Brien, Jacobs, Evans and Smit, Journal of Fish Biology, 2014",
-                "Found while radio-tracking the fish. About twenty leaps a day, and some 300 swallows taken in fifteen days.",
-            )
-            .see(
-                "Read about the study",
-                "https://phys.org/news/2014-01-capture-video-freshwater-fish-birds.html",
-            ),
-            Exhibit::place(
-                "Schroda Dam, Mapungubwe National Park",
-                "Limpopo, South Africa, by Botswana and Zimbabwe",
-                "The swallows come for the southern summer. Watch the water where they drink, not the sky.",
-            )
-            .see(
-                "Read about the park",
-                "https://en.wikipedia.org/wiki/Mapungubwe_National_Park",
-            ),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -629,3 +594,44 @@ impl Toy for Tigerfish {
 }
 
 toy_kit::ios_shell!(Tigerfish);
+
+/// The museum card: the film the toy is drawn after, and the phenomenon's sources (Terra's
+/// card reads it before the toy opens).
+pub fn museum() -> Vec<info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "The Artist's Dream",
+            "African Film Productions, Johannesburg, 1916",
+            "South Africa's first cartoon: a cartoonist's drawings come to life. It seems lost. Here, pen and ink, a new drawing every frame.",
+        ).at(28.05, -26.20)
+        .see(
+            "Read about South Africa's animation",
+            "https://en.wikipedia.org/wiki/Animation_industry_in_South_Africa",
+        ),
+        Exhibit::sound(
+            "Boeremusiek",
+            "South Africa's dance bands",
+            "Bands of concertinas, accordions, guitars and pianos, from European roots. Here a concertina plays a vastrap of its own under the picture, quicker as the sun sets.",
+        ).at(28.19, -25.75)
+        .see("Read about it", "https://en.wikipedia.org/wiki/Boeremusiek"),
+        Exhibit::real(
+            "Tigerfish predating on barn swallows in flight",
+            "O'Brien, Jacobs, Evans and Smit, Journal of Fish Biology, 2014",
+            "Found while radio-tracking the fish. About twenty leaps a day, and some 300 swallows taken in fifteen days.",
+        ).here()
+        .see(
+            "Read about the study",
+            "https://phys.org/news/2014-01-capture-video-freshwater-fish-birds.html",
+        ),
+        Exhibit::place(
+            "Schroda Dam, Mapungubwe National Park",
+            "Limpopo, South Africa, by Botswana and Zimbabwe",
+            "The swallows come for the southern summer. Watch the water where they drink, not the sky.",
+        )
+        .see(
+            "Read about the park",
+            "https://en.wikipedia.org/wiki/Mapungubwe_National_Park",
+        ),
+    ]
+}

@@ -387,39 +387,7 @@ impl Toy for Quebrada {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Los cinco cabritos",
-                "Bismarck Mier, AVA studio, Mexico City, 1936",
-                "The first Mexican cartoon in colour: cels over painted backgrounds, printed in two-colour Cinecolor.",
-            )
-            .see("Read about Mexican animation", "https://en.wikipedia.org/wiki/Mexican_animation"),
-            Exhibit::look(
-                "Cinecolor",
-                "William Crespinel, Hollywood, 1932",
-                "Two films in the camera, one behind the other, printed on both sides of one strip: one side blue-green, the other red-orange.",
-            )
-            .see("Read how it worked", "https://en.wikipedia.org/wiki/Cinecolor"),
-            Exhibit::sound(
-                "Allá en el Rancho Grande",
-                "Fernando de Fuentes, Mexico City, 1936",
-                "The film that began Mexican cinema's golden age, named for the song sung in it. The band you hear plays in its manner, on an optical track.",
-            )
-            .see("Read about the film", "https://en.wikipedia.org/wiki/All%C3%A1_en_el_Rancho_Grande"),
-            Exhibit::real(
-                "La Quebrada Cliff Divers",
-                "Acapulco, since 1934",
-                "The gulch is 4.8 to 5.8 m deep as the waves come and go, and a diver goes before his wave arrives.",
-            )
-            .see("Read about the divers", "https://en.wikipedia.org/wiki/La_Quebrada_Cliff_Divers"),
-            Exhibit::place(
-                "La Quebrada, Acapulco, Guerrero",
-                "Acapulco, on the Pacific",
-                "The crowd stands on a path and in a restaurant cut into the far wall. There are shows every day, and at night the divers carry torches.",
-            )
-            .see("Read about the cliffs", "https://en.wikipedia.org/wiki/La_Quebrada_(Acapulco)"),
-        ]
+        museum()
     }
 
     fn style(&self) -> Option<info::Style> {
@@ -443,3 +411,41 @@ impl Toy for Quebrada {
 }
 
 toy_kit::ios_shell!(Quebrada);
+
+/// The museum card: the film the toy is drawn after, and the phenomenon's sources (Terra's
+/// card reads it before the toy opens).
+pub fn museum() -> Vec<info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Los cinco cabritos",
+            "Bismarck Mier, AVA studio, Mexico City, 1936",
+            "The first Mexican cartoon in colour: cels over painted backgrounds, printed in two-colour Cinecolor.",
+        ).at(-99.13, 19.43)
+        .see("Read about Mexican animation", "https://en.wikipedia.org/wiki/Mexican_animation"),
+        Exhibit::look(
+            "Cinecolor",
+            "William Crespinel, Hollywood, 1932",
+            "Two films in the camera, one behind the other, printed on both sides of one strip: one side blue-green, the other red-orange.",
+        ).at(-118.33, 34.10)
+        .see("Read how it worked", "https://en.wikipedia.org/wiki/Cinecolor"),
+        Exhibit::sound(
+            "Allá en el Rancho Grande",
+            "Fernando de Fuentes, Mexico City, 1936",
+            "The film that began Mexican cinema's golden age, named for the song sung in it. The band you hear plays in its manner, on an optical track.",
+        ).at(-99.13, 19.43)
+        .see("Read about the film", "https://en.wikipedia.org/wiki/All%C3%A1_en_el_Rancho_Grande"),
+        Exhibit::real(
+            "La Quebrada Cliff Divers",
+            "Acapulco, since 1934",
+            "The gulch is 4.8 to 5.8 m deep as the waves come and go, and a diver goes before his wave arrives.",
+        ).here()
+        .see("Read about the divers", "https://en.wikipedia.org/wiki/La_Quebrada_Cliff_Divers"),
+        Exhibit::place(
+            "La Quebrada, Acapulco, Guerrero",
+            "Acapulco, on the Pacific",
+            "The crowd stands on a path and in a restaurant cut into the far wall. There are shows every day, and at night the divers carry torches.",
+        )
+        .see("Read about the cliffs", "https://en.wikipedia.org/wiki/La_Quebrada_(Acapulco)"),
+    ]
+}

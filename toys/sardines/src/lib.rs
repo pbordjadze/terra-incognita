@@ -408,33 +408,7 @@ impl Toy for Sardines {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "The Adventures of Prince Achmed",
-                "Lotte Reiniger, Berlin, 1926",
-                "Black card figures with hinged limbs, moved a frame at a time on glass lit from below.",
-            )
-            .see("See it at ACMI", "https://www.acmi.net.au/works/100855--die-abenteuer-des-prinzen-achmed-the-adventures-of-prince-achmed/"),
-            Exhibit::sound(
-                "Zeller's score, played in the hall",
-                "Wolfgang Zeller and his orchestra, Volksbühne, Berlin, 1926",
-                "The film was silent. An orchestra played the score live, the conductor placing each effect by pictures of the film pasted into it.",
-            )
-            .see("Read about it at the DFF", "https://f-films.deutsches-filminstitut.de/film/f001556.htm"),
-            Exhibit::real(
-                "Collective memory and spatial sorting in animal groups",
-                "Iain Couzin and others, 2002",
-                "Let animals only keep apart, line up and stay close, each at its own range, and they swarm, mill or stream.",
-            )
-            .see("Read the study", "https://doi.org/10.1006/jtbi.2002.3065"),
-            Exhibit::place(
-                "The Sardine Run",
-                "Port St Johns, the Wild Coast, South Africa",
-                "From May to July the shoals pass Coffee Bay, Port St Johns and Mboyti. Boats go out to the bait balls.",
-            )
-            .see("Plan a visit with Visit Eastern Cape", "https://visiteasterncape.co.za/?p=17503"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -474,3 +448,34 @@ impl Toy for Sardines {
 }
 
 toy_kit::ios_shell!(Sardines);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "The Adventures of Prince Achmed",
+            "Lotte Reiniger, Berlin, 1926",
+            "Black card figures with hinged limbs, moved a frame at a time on glass lit from below.",
+        ).at(13.40, 52.52)
+        .see("See it at ACMI", "https://www.acmi.net.au/works/100855--die-abenteuer-des-prinzen-achmed-the-adventures-of-prince-achmed/"),
+        Exhibit::sound(
+            "Zeller's score, played in the hall",
+            "Wolfgang Zeller and his orchestra, Volksbühne, Berlin, 1926",
+            "The film was silent. An orchestra played the score live, the conductor placing each effect by pictures of the film pasted into it.",
+        ).at(13.40, 52.52)
+        .see("Read about it at the DFF", "https://f-films.deutsches-filminstitut.de/film/f001556.htm"),
+        Exhibit::real(
+            "Collective memory and spatial sorting in animal groups",
+            "Iain Couzin and others, 2002",
+            "Let animals only keep apart, line up and stay close, each at its own range, and they swarm, mill or stream.",
+        ).at(-1.55, 53.80)
+        .see("Read the study", "https://doi.org/10.1006/jtbi.2002.3065"),
+        Exhibit::place(
+            "The Sardine Run",
+            "Port St Johns, the Wild Coast, South Africa",
+            "From May to July the shoals pass Coffee Bay, Port St Johns and Mboyti. Boats go out to the bait balls.",
+        )
+        .see("Plan a visit with Visit Eastern Cape", "https://visiteasterncape.co.za/?p=17503"),
+    ]
+}
