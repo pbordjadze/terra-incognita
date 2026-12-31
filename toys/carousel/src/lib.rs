@@ -32,6 +32,9 @@ use stage::{Figure, Stage, Uni};
 use toy_kit::together::Together;
 use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Synth, Toy};
 
+/// Kaldfjorden, off Kvaløya by Tromsø (lon, lat): where its light stands on Terra's Earth.
+pub const PLACE: (f64, f64) = (18.70, 69.72);
+
 /// Drawings a second, as the silent print ran (18 frames a second).
 const FRAMES: f64 = 18.0;
 /// How long the opening has already been going when the toy opens (s).

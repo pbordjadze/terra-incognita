@@ -83,6 +83,14 @@ silbo = { path = "../silbo" }
 tungara = { path = "../tungara" }
 spawning = { path = "../spawning" }
 sofar = { path = "../sofar" }
+honeyguide = { path = "../honeyguide" }
+muskox = { path = "../muskox" }
+chasqui = { path = "../chasqui" }
+chappe = { path = "../chappe" }
+carousel = { path = "../carousel" }
+weavers = { path = "../weavers" }
+seine = { path = "../seine" }
+barnraising = { path = "../barnraising" }
 
 [[bin]]
 name = "terra-check"

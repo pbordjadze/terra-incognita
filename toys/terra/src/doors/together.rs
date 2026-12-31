@@ -4,8 +4,16 @@
 use super::Door;
 use crate::rooms;
 
-/// Toys friends play together by link, each on their own phone.
+/// Toys friends play together by link, each on their own phone: two groups of eight, to keep each short.
 pub(super) fn together() -> Vec<Door> {
+    let mut all = together_first();
+    all.extend(together_second());
+    all
+}
+
+/// The first eight (Dec 29-30, 2026): lighthouses, a tide, fireflies, wrens, a whistle, frogs, a reef and
+/// whales.
+fn together_first() -> Vec<Door> {
     vec![
         Door {
             id: "lighthouses",
@@ -86,6 +94,93 @@ pub(super) fn together() -> Vec<Door> {
             tint: [0.74, 0.82, 0.94],
             degree: 8,
             open: rooms::open::<sofar::Sofar>,
+        },
+    ]
+}
+
+/// The second eight (Dec 30-31, 2026): a honeyguide, a herd, a relay, a telegraph, a pod, a colony, a
+/// net and a barn.
+fn together_second() -> Vec<Door> {
+    vec![
+        Door {
+            id: "honeyguide",
+            name: "The Honeyguide",
+            place: "Niassa Reserve, Mozambique",
+            line: "A bird that leads you to the honey.",
+            at: [honeyguide::PLACE.0, honeyguide::PLACE.1],
+            tint: [0.96, 0.74, 0.30],
+            degree: 1,
+            open: rooms::open::<honeyguide::Honeyguide>,
+        },
+        Door {
+            id: "muskox",
+            name: "The Muskoxen",
+            place: "Dovrefjell, Norway",
+            line: "A ring of horns against the wolves.",
+            at: [muskox::PLACE.0, muskox::PLACE.1],
+            tint: [0.80, 0.70, 0.58],
+            degree: 3,
+            open: rooms::open::<muskox::Muskox>,
+        },
+        Door {
+            id: "chasqui",
+            name: "Chasqui",
+            place: "The Inca road, Cusco to Quito",
+            line: "Run the message on, hut to hut.",
+            at: [chasqui::PLACE.0, chasqui::PLACE.1],
+            tint: [0.94, 0.50, 0.36],
+            degree: 5,
+            open: rooms::open::<chasqui::Chasqui>,
+        },
+        Door {
+            id: "chappe",
+            name: "The Line",
+            place: "Montmartre, Paris",
+            line: "Pass the signal tower to tower, Lille to Paris.",
+            at: [chappe::PLACE.0, chappe::PLACE.1],
+            tint: [0.70, 0.74, 0.96],
+            degree: 7,
+            open: rooms::open::<chappe::Chappe>,
+        },
+        Door {
+            id: "carousel",
+            name: "Carousel",
+            place: "Kaldfjorden, Tromsø",
+            line: "Orcas herding herring into a ball.",
+            at: [carousel::PLACE.0, carousel::PLACE.1],
+            tint: [0.86, 0.90, 0.98],
+            degree: 2,
+            open: rooms::open::<carousel::Carousel>,
+        },
+        Door {
+            id: "weavers",
+            name: "The Weavers",
+            place: "Kgalagadi, Northern Cape",
+            line: "One great nest, thatched to keep the night out.",
+            at: [weavers::PLACE.0, weavers::PLACE.1],
+            tint: [0.90, 0.80, 0.46],
+            degree: 4,
+            open: rooms::open::<weavers::Weavers>,
+        },
+        Door {
+            id: "seine",
+            name: "Seine",
+            place: "Keta, Ghana",
+            line: "Haul the net in to the song.",
+            at: [seine::PLACE.0, seine::PLACE.1],
+            tint: [0.40, 0.78, 0.88],
+            degree: 6,
+            open: rooms::open::<seine::Seine>,
+        },
+        Door {
+            id: "barnraising",
+            name: "Barn Raising",
+            place: "Lancaster County, Pennsylvania",
+            line: "Raise a barn's frame by many hands.",
+            at: [barnraising::PLACE.0, barnraising::PLACE.1],
+            tint: [0.90, 0.38, 0.40],
+            degree: 8,
+            open: rooms::open::<barnraising::Barn>,
         },
     ]
 }
