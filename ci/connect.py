@@ -1,7 +1,7 @@
 """App Store Connect, through its API. Safe to run again.
 
     connect.py register   the two bundle ids, each with HealthKit
-    connect.py testers    the internal TestFlight group: every build, every user of the team
+    connect.py testers    the internal TestFlight group: every build, for the account's owner
 """
 import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import jwt
@@ -61,7 +61,13 @@ def testers():
     print("Builds:", [(b["attributes"]["version"], b["attributes"]["processingState"])
                       for b in call("GET", f"/builds?filter[app]={app['id']}&limit=10")])
     link = f"/betaGroups/{group['id']}/relationships/betaTesters"
-    for user in call("GET", "/users?limit=200"):
+    team = call("GET", "/users?limit=200")
+    inside = {(t["attributes"].get("email") or "").lower() for t in call("GET", f"/betaGroups/{group['id']}/betaTesters?limit=200")}
+    for user in team:
+        owner = "ACCOUNT_HOLDER" in user["attributes"]["roles"]
+        print("The owner" if owner else "Someone else on the team", "in" if user["attributes"]["username"].lower() in inside else "not in")
+    # The app is the owner's own: nobody else on the team is invited.
+    for user in [u for u in team if "ACCOUNT_HOLDER" in u["attributes"]["roles"]]:
         person = user["attributes"]
         email = urllib.parse.quote(person["username"])
         known = [{"type": "betaTesters", "id": t["id"]} for t in call("GET", f"/betaTesters?filter[email]={email}")]
