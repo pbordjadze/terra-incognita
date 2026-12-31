@@ -365,14 +365,14 @@ impl Net {
             return;
         }
         let cand = w.t + self.half_trip(w, t) - t;
-        if !self.synced || (cand - self.offset).abs() > 1.5 {
-            shift(sea, cand - self.offset);
-            self.offset = cand;
-            self.synced = true;
+        let jump = !self.synced || (cand - self.offset).abs() > 1.5;
+        let offset = if jump {
+            cand
         } else {
-            self.offset += (cand - self.offset) * 0.1;
-        }
-        let now = self.now(t);
+            self.offset + (cand - self.offset) * 0.1
+        };
+        // every field judged on the clock it would set, before the clock or the sea moves
+        let now = t + offset;
         if !(fine(w.d, 0.0, 1.0)
             && fine(w.sc, 0.0, sea::SCHOOL)
             && fine(w.gp, -10.0, 10.0)
@@ -384,6 +384,11 @@ impl Net {
         {
             return;
         }
+        if jump {
+            shift(sea, cand - self.offset);
+            self.synced = true;
+        }
+        self.offset = offset;
         let first = !self.adopted;
         self.adopted = true;
         if w.n != sea.round {
@@ -652,6 +657,23 @@ mod tests {
         }
         let w = serde_json::to_string(&Msg::World(w)).unwrap();
         assert!(w.len() < 900, "{} bytes: {w}", w.len());
+    }
+
+    #[test]
+    fn a_bad_world_moves_neither_the_clock_nor_the_sea() {
+        let sea0 = Sea::new(0.0);
+        let mut bad = world(&sea0, 500.0);
+        bad.d = 5.0;
+        let mut net = Net::default();
+        let mut sea = Sea::new(0.0);
+        let t0 = sea.t0;
+        net.adopt(&mut sea, &bad, 10.0);
+        assert_eq!(net.offset, 0.0);
+        assert!(!net.synced);
+        assert_eq!(sea.t0, t0);
+        let good = world(&sea0, 500.0);
+        net.adopt(&mut sea, &good, 10.0);
+        assert!(net.synced && (net.offset - 490.0).abs() < 1e-9);
     }
 
     #[test]
