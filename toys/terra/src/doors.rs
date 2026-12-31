@@ -12,6 +12,7 @@ use crate::rooms::Room;
 
 mod fresh;
 mod places;
+mod together;
 pub use places::doors;
 
 pub type Opener = fn(&Ctx, &Arc<dyn Assets>) -> anyhow::Result<Box<dyn Room>>;
