@@ -15,6 +15,7 @@ pub mod glyphs;
 pub mod print;
 pub mod scene;
 mod words;
+pub use words::museum;
 
 use drums::{Clock, Drum, Hit, Kind, Shared, Sound};
 use game::{Lesson, Part, Stroke, Who};

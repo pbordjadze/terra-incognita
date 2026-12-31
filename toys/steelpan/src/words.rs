@@ -44,7 +44,7 @@ pub fn museum() -> Vec<Exhibit> {
             "Pianissimo",
             "Carmen D'Avino, New York, 1963",
             "A player piano shot a frame at a time, painted between shots. Each key takes a colour as it plays.",
-        )
+        ).at(-73.99, 40.73)
         .see(
             "Read about it in Time",
             "https://time.com/archive/6872579/cinema-in-the-year-of-our-ford/",
@@ -53,7 +53,7 @@ pub fn museum() -> Vec<Exhibit> {
             "Panorama",
             "Port of Spain, every Carnival since 1963",
             "Steelbands play one arranged calypso against each other. Anthony Williams arranged the first winner.",
-        )
+        ).here()
         .see(
             "Read about it",
             "https://en.wikipedia.org/wiki/Panorama_(music_competition)",
@@ -62,7 +62,7 @@ pub fn museum() -> Vec<Exhibit> {
             "Vibrational Modes and Sound Spectra of Bass Steelpans",
             "Thomas Rossing and Uwe Hansen, 2001",
             "Each note's second mode is tuned an octave up and its third an octave and a fifth, which gives the pan its clear ring.",
-        )
+        ).at(-88.75, 41.93)
         .see(
             "Read the paper",
             "https://acoustics.org/pressroom/httpdocs/141st/rossing2.html",

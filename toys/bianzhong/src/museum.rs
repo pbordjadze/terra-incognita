@@ -9,7 +9,7 @@ pub fn exhibits() -> Vec<Exhibit> {
             "The mandarin-duck lacquer box",
             "Leigudun Tomb 1, Suizhou, about 433 BCE",
             "Black lacquer, red and yellow painted on it. On its sides, players strike bells and drums.",
-        )
+        ).at(113.38, 31.69)
         .see(
             "See the box at the Hubei Provincial Museum",
             "https://artsandculture.google.com/asset/%E5%BD%A9%E6%BC%86%E6%9C%A8%E9%9B%95%E9%B8%B3%E9%B8%AF%E5%BD%A2%E7%9B%92/wwGPU_ytZtLd-w",
@@ -18,7 +18,7 @@ pub fn exhibits() -> Vec<Exhibit> {
             "Two tones a bell",
             "The 65 bells of Marquis Yi of Zeng",
             "Struck at the centre a bell rings one note, at the side another, a minor or major third above.",
-        )
+        ).at(113.38, 31.69)
         .see(
             "Read Rossing on the two-tone bells",
             "https://acoustics.org/pressroom/httpdocs/138th/rossing1.htm",
@@ -27,7 +27,7 @@ pub fn exhibits() -> Vec<Exhibit> {
             "The bells of Marquis Yi of Zeng",
             "Three tiers, eight groups, a rack held up by six bronze warriors",
             "Found whole in 1978, every bell still on its rack. Five players struck them with mallets and poles.",
-        )
+        ).at(113.38, 31.69)
         .see(
             "Read about the bells",
             "https://artsandculture.google.com/asset/the-chimes-of-zeng-hou-yi-part2/EAFVszrA5t9mRA",

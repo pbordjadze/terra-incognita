@@ -345,39 +345,7 @@ impl Toy for Gamelan {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Gambar kaca",
-                "Java's glass painters; Sastro Gambar of Muntilan, shown in Yogyakarta, 1982",
-                "Painted on the back of the glass, so the first colour laid is the one at the front: outlines first, the background last.",
-            )
-            .see(
-                "Read the study (ISI Yogyakarta)",
-                "https://journal.isi.ac.id/index.php/corak/article/download/2355/837",
-            ),
-            Exhibit::sound(
-                "The gong ageng",
-                "A Javanese gamelan's great gong",
-                "One in Delft sounds at 44.5 Hz, with about a dozen partials. Here each instrument is its struck body's modes.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Gong_ageng"),
-            Exhibit::real(
-                "The lancaran",
-                "A gamelan form of sixteen beats",
-                "Kethuk, kenong, kempul and gong divide the cycle in halves and halves again; the gong ends it.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Lancaran"),
-            Exhibit::place(
-                "Yogyakarta, Java",
-                "Gamelan, on UNESCO's list since 2021",
-                "It is learnt in school and after school, and played at festivals and concerts, by men, women and children.",
-            )
-            .see(
-                "Read about it at UNESCO",
-                "https://ich.unesco.org/en/RL/gamelan-01607",
-            ),
-        ]
+        museum()
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
@@ -596,6 +564,43 @@ impl Toy for Gamelan {
         self.cycle.irama_on = self.on[2];
         self.rules_to_sound();
     }
+}
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Gambar kaca",
+            "Java's glass painters; Sastro Gambar of Muntilan, shown in Yogyakarta, 1982",
+            "Painted on the back of the glass, so the first colour laid is the one at the front: outlines first, the background last.",
+        ).at(110.29, -7.58)
+        .see(
+            "Read the study (ISI Yogyakarta)",
+            "https://journal.isi.ac.id/index.php/corak/article/download/2355/837",
+        ),
+        Exhibit::sound(
+            "The gong ageng",
+            "A Javanese gamelan's great gong",
+            "One in Delft sounds at 44.5 Hz, with about a dozen partials. Here each instrument is its struck body's modes.",
+        ).here()
+        .see("Read about it", "https://en.wikipedia.org/wiki/Gong_ageng"),
+        Exhibit::real(
+            "The lancaran",
+            "A gamelan form of sixteen beats",
+            "Kethuk, kenong, kempul and gong divide the cycle in halves and halves again; the gong ends it.",
+        ).here()
+        .see("Read about it", "https://en.wikipedia.org/wiki/Lancaran"),
+        Exhibit::place(
+            "Yogyakarta, Java",
+            "Gamelan, on UNESCO's list since 2021",
+            "It is learnt in school and after school, and played at festivals and concerts, by men, women and children.",
+        )
+        .see(
+            "Read about it at UNESCO",
+            "https://ich.unesco.org/en/RL/gamelan-01607",
+        ),
+    ]
 }
 
 toy_kit::ios_shell!(Gamelan);

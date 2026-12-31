@@ -503,14 +503,15 @@ fn toy_kit_ppp(p: f64) -> f64 {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "Moonbird",
             "John and Faith Hubley, New York, 1959",
             "Drawn in wax crayon with ink washed over it, the figures on blacked-out sheets shot over the backgrounds as a second exposure.",
-        )
+        ).at(-73.99, 40.73)
         .see(
             "Read about it",
             "https://animationobsessive.substack.com/p/when-indie-animation-won-its-first",
@@ -519,16 +520,16 @@ fn museum() -> Vec<info::Exhibit> {
             "Moonbird's soundtrack",
             "The Hubleys' sons, recorded in one afternoon, 1959",
             "Real play taped first and the film drawn to it. Here the women and the water as if taped at the pool.",
-        )
+        ).at(-73.99, 40.73)
         .see(
             "Read about it",
             "https://www.skwigly.co.uk/100-greatest-animated-shorts-moonbird-john-faith-hubley/",
         ),
         Exhibit::real(
             "The sounds of the water music of Vanuatu",
-            "Randy Hurd and John Allen, Acoustical Society of America",
+            "Randy Hurd and John Allen, Acoustical Society of America, 2025",
             "Filmed fast in a tank: a flat slap traps a wide shallow pocket of air, a plunge a deep one. The larger the cavity, the deeper the sound.",
-        )
+        ).at(-111.94, 41.19)
         .see(
             "Read the summary",
             "https://acoustics.org/the-sounds-of-the-water-music-of-vanuatu/",

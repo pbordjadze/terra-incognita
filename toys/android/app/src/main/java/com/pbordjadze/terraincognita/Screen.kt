@@ -190,6 +190,15 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
                 }
             }
         }
+        // the museum's wings' Earths (Halls.kt), at the foot of the bare Earth
+        AnimatedVisibility(
+            c.halls != null,
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp, start = 16.dp, end = 16.dp),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            c.halls?.let { HallsSwitch(it, view) }
+        }
         AnimatedVisibility(
             c.caption != null,
             Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp, start = 24.dp, end = 24.dp),

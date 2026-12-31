@@ -513,33 +513,7 @@ impl Toy for Bats {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Night on Bald Mountain",
-                "Alexandre Alexeieff and Claire Parker, Paris, 1933",
-                "Thousands of pins pushed in and out of a lit screen, their shadows filmed.",
-            )
-            .see("See it at the Centre Pompidou", "https://www.centrepompidou.fr/en/ressources/oeuvre/cezK8g"),
-            Exhibit::sound(
-                "The 78 rpm record",
-                "London Symphony Orchestra under Albert Coates, His Master's Voice",
-                "A needle reads one coarse groove spiralling in a shellac disc, so the orchestra comes in mono.",
-            )
-            .see("Read about it at the University of Illinois Library", "https://psap.library.illinois.edu/format-id-guide/phonodisc"),
-            Exhibit::real(
-                "Hawks hunting a bat column",
-                "Brighton, Taylor and others, New Mexico, 2021",
-                "Hawks catch lone bats far more often than their share. The column shelters those inside it.",
-            )
-            .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC8177810/"),
-            Exhibit::place(
-                "Bracken Cave Preserve, Texas",
-                "May to September, before sunset",
-                "A private preserve, by reservation only. In Austin, the Congress Avenue Bridge bats fly most summer evenings.",
-            )
-            .see("Plan an evening at the Congress Avenue Bridge", "https://www.austintexas.org/things-to-do/outdoors/bat-watching/"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -562,3 +536,34 @@ impl Toy for Bats {
 }
 
 toy_kit::ios_shell!(Bats);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Night on Bald Mountain",
+            "Alexandre Alexeieff and Claire Parker, Paris, 1933",
+            "Thousands of pins pushed in and out of a lit screen, their shadows filmed.",
+        ).at(2.35, 48.86)
+        .see("See it at the Centre Pompidou", "https://www.centrepompidou.fr/en/ressources/oeuvre/cezK8g"),
+        Exhibit::sound(
+            "The 78 rpm record",
+            "London Symphony Orchestra under Albert Coates, His Master's Voice",
+            "A needle reads one coarse groove spiralling in a shellac disc, so the orchestra comes in mono.",
+        ).at(-0.13, 51.51)
+        .see("Read about it at the University of Illinois Library", "https://psap.library.illinois.edu/format-id-guide/phonodisc"),
+        Exhibit::real(
+            "Hawks hunting a bat column",
+            "Brighton, Taylor and others, New Mexico, 2021",
+            "Hawks catch lone bats far more often than their share. The column shelters those inside it.",
+        ).here()
+        .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC8177810/"),
+        Exhibit::place(
+            "Bracken Cave Preserve, Texas",
+            "May to September, before sunset",
+            "A private preserve, by reservation only. In Austin, the Congress Avenue Bridge bats fly most summer evenings.",
+        )
+        .see("Plan an evening at the Congress Avenue Bridge", "https://www.austintexas.org/things-to-do/outdoors/bat-watching/"),
+    ]
+}

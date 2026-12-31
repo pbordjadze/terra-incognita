@@ -18,6 +18,7 @@ pub mod pan;
 mod picture;
 pub mod sound;
 mod words;
+pub use words::museum;
 
 use coat::{Coat, Rng};
 use music::{Band, Mode};

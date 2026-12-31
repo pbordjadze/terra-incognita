@@ -331,36 +331,7 @@ impl Toy for Khoomei {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Paper sound",
-                "Nikolai Voinov, Moscow Film Factory, 1931–34",
-                "He cut sound waves from paper as combs of teeth, the louder the taller, and shot them a frame at a time.",
-            )
-            .see("Read about him", "https://archiv.ima.or.at/en/nikolai-voinov/"),
-            Exhibit::sound(
-                "Tuva: Voices from the Center of Asia",
-                "Eduard Alekseev, Zoya Kirgiz and Ted Levin, 1990",
-                "Khoomei, sygyt and kargyraa recorded in Tuva, the first Tuvan album issued in the West.",
-            )
-            .see(
-                "Read about it",
-                "https://en.wikipedia.org/wiki/Theodore_Levin_(ethnomusicologist)",
-            ),
-            Exhibit::real(
-                "Overtone focusing in biphonic Tuvan throat singing",
-                "Bergevin and colleagues, eLife, 2020",
-                "MRI of a singer's mouth: the tongue merges two resonances into one sharp peak, and one overtone sings.",
-            )
-            .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC7064340/"),
-            Exhibit::place(
-                "Kyzyl, Tuva, Russia",
-                "Where the Great and Little Yenisei meet",
-                "Every two years throat singers come to Kyzyl's khoomei festival to compete. Go and listen.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Kyzyl"),
-        ]
+        museum()
     }
 
     fn style(&self) -> Option<info::Style> {
@@ -387,6 +358,40 @@ impl Toy for Khoomei {
         }
         self.choir.tell(&self.ears);
     }
+}
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Paper sound",
+            "Nikolai Voinov, Moscow Film Factory, 1931–34",
+            "He cut sound waves from paper as combs of teeth, the louder the taller, and shot them a frame at a time.",
+        ).at(37.62, 55.75)
+        .see("Read about him", "https://archiv.ima.or.at/en/nikolai-voinov/"),
+        Exhibit::sound(
+            "Tuva: Voices from the Center of Asia",
+            "Eduard Alekseev, Zoya Kirgiz and Ted Levin, 1990",
+            "Khoomei, sygyt and kargyraa recorded in Tuva, the first Tuvan album issued in the West.",
+        ).here()
+        .see(
+            "Read about it",
+            "https://en.wikipedia.org/wiki/Theodore_Levin_(ethnomusicologist)",
+        ),
+        Exhibit::real(
+            "Overtone focusing in biphonic Tuvan throat singing",
+            "Bergevin and colleagues, eLife, 2020",
+            "MRI of a singer's mouth: the tongue merges two resonances into one sharp peak, and one overtone sings.",
+        ).at(-79.50, 43.77)
+        .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC7064340/"),
+        Exhibit::place(
+            "Kyzyl, Tuva, Russia",
+            "Where the Great and Little Yenisei meet",
+            "Every two years throat singers come to Kyzyl's khoomei festival to compete. Go and listen.",
+        )
+        .see("Read about it", "https://en.wikipedia.org/wiki/Kyzyl"),
+    ]
 }
 
 toy_kit::ios_shell!(Khoomei);

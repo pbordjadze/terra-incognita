@@ -15,6 +15,7 @@ pub fn instruments() -> Vec<Door> {
             tint: [0.84, 0.58, 0.26],
             degree: 1,
             open: rooms::open::<gamelan::Gamelan>,
+            museum: gamelan::museum,
         },
         Door {
             id: "taiko",
@@ -25,6 +26,7 @@ pub fn instruments() -> Vec<Door> {
             tint: [0.66, 0.44, 0.90],
             degree: 3,
             open: rooms::open::<taiko::Taiko>,
+            museum: taiko::museum,
         },
         Door {
             id: "steelpan",
@@ -35,6 +37,7 @@ pub fn instruments() -> Vec<Door> {
             tint: [0.98, 0.82, 0.30],
             degree: 5,
             open: rooms::open::<steelpan::Steelpan>,
+            museum: steelpan::museum,
         },
         Door {
             id: "bianzhong",
@@ -45,6 +48,7 @@ pub fn instruments() -> Vec<Door> {
             tint: [0.40, 0.74, 0.60],
             degree: 7,
             open: rooms::open::<bianzhong::Bianzhong>,
+            museum: bianzhong::museum::exhibits,
         },
         Door {
             id: "nyunga",
@@ -55,6 +59,7 @@ pub fn instruments() -> Vec<Door> {
             tint: [0.82, 0.38, 0.30],
             degree: 6,
             open: rooms::open::<nyunga::Nyunga>,
+            museum: nyunga::museum,
         },
         Door {
             id: "ringingrocks",
@@ -65,6 +70,7 @@ pub fn instruments() -> Vec<Door> {
             tint: [0.96, 0.86, 0.40],
             degree: 8,
             open: rooms::open::<ringingrocks::RingingRocks>,
+            museum: ringingrocks::museum,
         },
     ]
 }
@@ -82,6 +88,7 @@ pub fn voices_and_water() -> Vec<Door> {
             tint: [0.30, 0.78, 0.66],
             degree: 2,
             open: rooms::open::<seaorgan::SeaOrgan>,
+            museum: seaorgan::museum,
         },
         Door {
             id: "waterdrum",
@@ -92,6 +99,7 @@ pub fn voices_and_water() -> Vec<Door> {
             tint: [0.42, 0.60, 0.98],
             degree: 4,
             open: rooms::open::<waterdrum::Waterdrum>,
+            museum: waterdrum::museum,
         },
         Door {
             id: "khoomei",
@@ -102,6 +110,7 @@ pub fn voices_and_water() -> Vec<Door> {
             tint: [0.90, 0.52, 0.30],
             degree: 9,
             open: rooms::open::<khoomei::Khoomei>,
+            museum: khoomei::museum,
         },
         Door {
             id: "echowand",
@@ -112,6 +121,7 @@ pub fn voices_and_water() -> Vec<Door> {
             tint: [0.88, 0.46, 0.68],
             degree: 0,
             open: rooms::open::<echowand::Echowand>,
+            museum: echowand::museum,
         },
     ]
 }

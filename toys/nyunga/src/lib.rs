@@ -516,14 +516,15 @@ impl Toy for Nyunga {
 }
 
 /// The museum card's labels.
-fn museum() -> Vec<info::Exhibit> {
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "The Legend of the Sky Kingdom",
             "Roger Hawkins, Sunrise Productions, Harare, 2003",
             "Puppets and sets made of junk from a vacant lot, shot a frame at a time on a camera rig built from bicycle parts.",
-        )
+        ).at(31.05, -17.83)
         .see(
             "Read about it",
             "https://en.wikipedia.org/wiki/The_Legend_of_the_Sky_Kingdom",
@@ -532,13 +533,13 @@ fn museum() -> Vec<info::Exhibit> {
             "The nyunga nyunga mbira",
             "Kwanongoma College, Bulawayo, 1960s, after Jege Tapera",
             "Fifteen keys, numbered 1 to 15 by Dumisani Maraire. Here two instruments are modelled, keys, gourd and bottle tops.",
-        )
+        ).at(28.58, -20.15)
         .see("Read about it", "https://en.wikipedia.org/wiki/Mbira"),
         Exhibit::real(
             "Teaching the nyunga nyunga mbira",
             "Richard Muranda, University of Pretoria, 2010",
             "Its keyboard note by note, the parts as call and answer, and Kukayiwa's basic chords in Maraire's numbers.",
-        )
+        ).at(28.23, -25.75)
         .see(
             "Read the thesis",
             "https://repository.up.ac.za/handle/2263/23993",

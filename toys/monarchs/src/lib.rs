@@ -305,33 +305,7 @@ impl Toy for Monarchs {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "The Man Who Planted Trees",
-                "Frédéric Back, Radio-Canada, Montreal, 1987",
-                "About 20,000 drawings, coloured pencil straight onto frosted cels, each fading into the next.",
-            )
-            .see("See it at Radio-Canada", "https://ici.radio-canada.ca/recit-numerique/3815/frederic-back-biographie-film-animation-realisateur-illustrateur-archives"),
-            Exhibit::sound(
-                "The film's track",
-                "Normand Roger, with Denis L. Chartrand, Radio-Canada, 1987",
-                "A sparse score that melts into the wind; footsteps, insects and little bells tell the story. Heard here on a 1983 FM synthesizer.",
-            )
-            .see("Read about Back's films at Radio-Canada", "https://ici.radio-canada.ca/recit-numerique/3815/frederic-back-biographie-film-animation-realisateur-illustrateur-archives"),
-            Exhibit::real(
-                "Density estimates of monarch butterflies overwintering in central Mexico",
-                "Wayne Thogmartin and others, 2017",
-                "Counted on the oyamel firs: 6.9 to 60.9 million monarchs to a hectare.",
-            )
-            .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5408724/"),
-            Exhibit::place(
-                "El Rosario sanctuary",
-                "Ocampo, Michoacán, Mexico",
-                "From November to March they fill the fir forests of El Rosario, Sierra Chincua and Senguio.",
-            )
-            .see("Plan a visit with Visit Mexico", "https://visitmexico.com/en/actividad/616/santuarios-de-la-mariposa-monarca"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -371,3 +345,34 @@ impl Toy for Monarchs {
 }
 
 toy_kit::ios_shell!(Monarchs);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "The Man Who Planted Trees",
+            "Frédéric Back, Radio-Canada, Montreal, 1987",
+            "About 20,000 drawings, coloured pencil straight onto frosted cels, each fading into the next.",
+        ).at(-73.57, 45.50)
+        .see("See it at Radio-Canada", "https://ici.radio-canada.ca/recit-numerique/3815/frederic-back-biographie-film-animation-realisateur-illustrateur-archives"),
+        Exhibit::sound(
+            "The film's track",
+            "Normand Roger, with Denis L. Chartrand, Radio-Canada, 1987",
+            "A sparse score that melts into the wind; footsteps, insects and little bells tell the story. Heard here on a 1983 FM synthesizer.",
+        ).at(-73.57, 45.50)
+        .see("Read about Back's films at Radio-Canada", "https://ici.radio-canada.ca/recit-numerique/3815/frederic-back-biographie-film-animation-realisateur-illustrateur-archives"),
+        Exhibit::real(
+            "Counting the monarchs in their winter firs",
+            "Wayne Thogmartin and others, 2017",
+            "Counted on the oyamel firs: 6.9 to 60.9 million monarchs to a hectare.",
+        ).at(-91.25, 43.80)
+        .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5408724/"),
+        Exhibit::place(
+            "El Rosario sanctuary",
+            "Ocampo, Michoacán, Mexico",
+            "From November to March they fill the fir forests of El Rosario, Sierra Chincua and Senguio.",
+        )
+        .see("Plan a visit with Visit Mexico", "https://visitmexico.com/en/actividad/616/santuarios-de-la-mariposa-monarca"),
+    ]
+}

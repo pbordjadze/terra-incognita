@@ -738,14 +738,15 @@ impl Toy for RingingRocks {
 }
 
 /// The museum card: every link fetched first (SOURCES.md).
-fn museum() -> Vec<info::Exhibit> {
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "Dickson Experimental Sound Film",
             "W. K. L. Dickson and William Heise, the Black Maria, West Orange, 1894–95",
             "The first film with its sound recorded live: Dickson plays a violin into a horn. Shot at about 40 frames a second for the Kinetoscope.",
-        )
+        ).at(-74.24, 40.80)
         .see(
             "Read about it",
             "https://en.wikipedia.org/wiki/The_Dickson_Experimental_Sound_Film",
@@ -754,7 +755,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Brown wax cylinders",
             "Edison's phonographs, 1890s",
             "Sound gathered by a horn and cut by a stylus into soft wax, about two minutes at 120 turns a minute.",
-        )
+        ).at(-74.24, 40.80)
         .see(
             "Listen at the UCSB Cylinder Audio Archive",
             "https://cylinders.library.ucsb.edu/",
@@ -763,7 +764,7 @@ fn museum() -> Vec<info::Exhibit> {
             "What makes a rock ring",
             "Richard Faas, Lafayette College, 1965, and still argued",
             "A struck rock's own tones lie too low to hear; together they make the ring. A boulder wedged tight can't ring at all.",
-        )
+        ).at(-75.21, 40.70)
         .see(
             "Read about it at WITF",
             "https://www.witf.org/2026/02/04/the-science-and-mystery-of-pennsylvanias-ringing-rocks/",

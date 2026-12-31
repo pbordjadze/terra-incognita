@@ -406,36 +406,7 @@ impl Toy for SeaOrgan {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Surogat (Ersatz)",
-                "Dušan Vukotić, Zagreb Film, 1961",
-                "A tourist on a beach blows up the world. Flat painted cels, few drawings, the first Oscar for a cartoon made outside America.",
-            )
-            .see("Read about it at Zagreb Film", "https://zagrebfilm.hr/filmovi/surogat/"),
-            Exhibit::sound(
-                "The tuning of the Sea Organ",
-                "Ivan Stamać, Zagreb, 2005",
-                "Seven flights, two chords in turn, stopped flue pipes for their round tone. Here each pipe is modelled, on a 1961 optical track.",
-            )
-            .see("Read the paper", "https://www.croatia.org/crown/articles/9359/1/Nikola-Basic-author-of-the-Zadar-Sea-Organ.html"),
-            Exhibit::real(
-                "Morske orgulje",
-                "Nikola Bašić, Zadar, 2005",
-                "Polyethylene tubes under the steps run down into the sea. Water rising in them pushes air up into the pipes.",
-            )
-            .see(
-                "Read about it at Public Space",
-                "https://www.publicspace.org/works/-/project/d078-morske-orgulje",
-            ),
-            Exhibit::place(
-                "The Riva, Zadar, Croatia",
-                "At the tip of the old town's peninsula, facing Ugljan",
-                "It is free and never closes. Sit on the steps; a passing ferry's wake plays it loudest.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Sea_organ"),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -449,6 +420,40 @@ impl Toy for SeaOrgan {
         self.ears.tuned.set(if self.sea.on[1] { 1.0 } else { 0.0 });
         self.fresh = true;
     }
+}
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Surogat (Ersatz)",
+            "Dušan Vukotić, Zagreb Film, 1961",
+            "A tourist on a beach blows up the world. Flat painted cels, few drawings, the first Oscar for a cartoon made outside America.",
+        ).at(15.98, 45.81)
+        .see("Read about it at Zagreb Film", "https://zagrebfilm.hr/filmovi/surogat/"),
+        Exhibit::sound(
+            "The tuning of the Sea Organ",
+            "Ivan Stamać, Zagreb, 2005",
+            "Seven flights, two chords in turn, stopped flue pipes for their round tone. Here each pipe is modelled, on a 1961 optical track.",
+        ).at(15.98, 45.81)
+        .see("Read the paper", "https://www.croatia.org/crown/articles/9359/1/Nikola-Basic-author-of-the-Zadar-Sea-Organ.html"),
+        Exhibit::real(
+            "Morske orgulje",
+            "Nikola Bašić, Zadar, 2005",
+            "Polyethylene tubes under the steps run down into the sea. Water rising in them pushes air up into the pipes.",
+        ).here()
+        .see(
+            "Read about it at Public Space",
+            "https://www.publicspace.org/works/-/project/d078-morske-orgulje",
+        ),
+        Exhibit::place(
+            "The Riva, Zadar, Croatia",
+            "At the tip of the old town's peninsula, facing Ugljan",
+            "It is free and never closes. Sit on the steps; a passing ferry's wake plays it loudest.",
+        )
+        .see("Read about it", "https://en.wikipedia.org/wiki/Sea_organ"),
+    ]
 }
 
 toy_kit::ios_shell!(SeaOrgan);
