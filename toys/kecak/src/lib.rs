@@ -619,7 +619,8 @@ fn demo_taps(k: &Kecak) -> Vec<info::Stroke> {
     taps
 }
 
-fn museum() -> Vec<info::Exhibit> {
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<info::Exhibit> {
     use toy_kit::info::Exhibit;
     vec![
         Exhibit::look(

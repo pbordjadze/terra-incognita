@@ -785,5 +785,27 @@ fn party() -> Vec<Door> {
             museum: pebbles::museum,
             open: rooms::open::<pebbles::Pebbles>,
         },
+        Door {
+            id: "kecak",
+            name: "Kecak",
+            place: "Uluwatu, Bali",
+            line: "A circle of men chants round a fire.",
+            at: [kecak::PLACE.0, kecak::PLACE.1],
+            tint: [0.98, 0.55, 0.22],
+            degree: 2,
+            museum: kecak::museum,
+            open: rooms::open::<kecak::Kecak>,
+        },
+        Door {
+            id: "castells",
+            name: "Castells",
+            place: "Tarragona, Catalonia",
+            line: "A human tower climbs. Hold it up.",
+            at: [castells::PLACE.0, castells::PLACE.1],
+            tint: [0.92, 0.82, 0.62],
+            degree: 5,
+            museum: castells::museum,
+            open: rooms::open::<castells::Castells>,
+        },
     ]
 }

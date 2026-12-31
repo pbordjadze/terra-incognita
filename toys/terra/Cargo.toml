@@ -77,6 +77,8 @@ paradise = { path = "../paradise" }
 fakarava = { path = "../fakarava" }
 swarm = { path = "../swarm" }
 pebbles = { path = "../pebbles" }
+kecak = { path = "../kecak" }
+castells = { path = "../castells" }
 
 [[bin]]
 name = "terra-check"

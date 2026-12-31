@@ -652,45 +652,7 @@ impl Toy for Castells {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Le Théâtre électrique de Bob",
-                "Segundo de Chomón, Pathé, 1909",
-                "Dolls brought to life one frame at a time. Chomón started out in Barcelona, in a small workshop colouring films.",
-            )
-            .at(2.35, 48.86)
-            .see(
-                "Read about Chomón",
-                "https://en.wikipedia.org/wiki/Segundo_de_Chom%C3%B3n",
-            ),
-            Exhibit::sound(
-                "The toc de castells",
-                "Gralla and timbal, on a Pathé disc",
-                "The tune tells the people inside the tower how far it has got. Here it is cut acoustically, as Pathé's 90 rpm discs were.",
-            )
-            .here()
-            .see(
-                "Read about the toc",
-                "https://ca.wikipedia.org/wiki/Toc_de_castells",
-            ),
-            Exhibit::real(
-                "Castells",
-                "UNESCO, inscribed in 2010",
-                "Human towers of six to ten levels, built by amateur colles across Catalonia. Anyone is welcome in the pinya.",
-            )
-            .here()
-            .see(
-                "Read UNESCO's page",
-                "https://ich.unesco.org/en/RL/castells-00364",
-            ),
-            Exhibit::place(
-                "Tarraco Arena Plaça, Tarragona",
-                "The Concurs de castells, every two years",
-                "The old bullring holds the contest every two years, on the first weekend of October.",
-            )
-            .see("Visit the Concurs", "https://www.concursdecastells.cat/"),
-        ]
+        crate::museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -716,3 +678,46 @@ const HINT: f64 = 24.0;
 const AFTER_IRIS: f64 = 1.8;
 
 toy_kit::ios_shell!(Castells);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Le Théâtre électrique de Bob",
+            "Segundo de Chomón, Pathé, 1909",
+            "Dolls brought to life one frame at a time. Chomón started out in Barcelona, in a small workshop colouring films.",
+        )
+        .at(2.35, 48.86)
+        .see(
+            "Read about Chomón",
+            "https://en.wikipedia.org/wiki/Segundo_de_Chom%C3%B3n",
+        ),
+        Exhibit::sound(
+            "The toc de castells",
+            "Gralla and timbal, on a Pathé disc",
+            "The tune tells the people inside the tower how far it has got. Here it is cut acoustically, as Pathé's 90 rpm discs were.",
+        )
+        .here()
+        .see(
+            "Read about the toc",
+            "https://ca.wikipedia.org/wiki/Toc_de_castells",
+        ),
+        Exhibit::real(
+            "Castells",
+            "UNESCO, inscribed in 2010",
+            "Human towers of six to ten levels, built by amateur colles across Catalonia. Anyone is welcome in the pinya.",
+        )
+        .here()
+        .see(
+            "Read UNESCO's page",
+            "https://ich.unesco.org/en/RL/castells-00364",
+        ),
+        Exhibit::place(
+            "Tarraco Arena Plaça, Tarragona",
+            "The Concurs de castells, every two years",
+            "The old bullring holds the contest every two years, on the first weekend of October.",
+        )
+        .see("Visit the Concurs", "https://www.concursdecastells.cat/"),
+    ]
+}
