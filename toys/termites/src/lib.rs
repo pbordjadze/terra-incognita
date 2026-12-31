@@ -392,20 +392,20 @@ impl Toy for Termites {
 }
 
 /// The museum card's labels.
-fn museum() -> Vec<info::Exhibit> {
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "FL Crazy Climbing",
             "Bandai, Tokyo, 1982",
             "A tabletop game on a vacuum fluorescent tube, sold abroad as Crazy Climber: fixed segments of cyan, red and green phosphor, lit by a four-bit chip.",
-        )
+        ).at(139.69, 35.69)
         .see("Read about Bandai's FL games", "https://handheldmuseum.com/Bandai/index.html"),
         Exhibit::sound(
             "One-bit sound",
             "NEC uCOM-43 microcontrollers, 1979–84",
             "These games had one pin to a small speaker. Every tone, click and hiss here is that pin switched on and off.",
-        )
+        ).at(139.75, 35.65)
         .see(
             "Read MAME's notes on these games",
             "https://github.com/mamedev/mame/blob/master/src/mame/handheld/hh_ucom4.cpp",
@@ -414,7 +414,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Solar-powered ventilation",
             "H. King, S. Ocko and L. Mahadevan, Macrotermes mounds, southern Africa",
             "First measured in mounds in India, then in these: the sun warms the outer channels, air rises in them, and at night it runs back.",
-        )
+        ).at(-71.12, 42.37)
         .see(
             "Read the abstract",
             "https://sicb.org/abstracts/solar-powered-ventilation-in-african-termite-mounds/",

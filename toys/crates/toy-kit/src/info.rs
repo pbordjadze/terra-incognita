@@ -27,7 +27,7 @@ use crate::paint::Painter;
 use crate::{Gpu, Phase, PointerEvent};
 
 pub use crate::first::First;
-pub use crate::museum::{Exhibit, Kind, Link, Style};
+pub use crate::museum::{Exhibit, Kind, Link, Origin, Style};
 
 /// One finger of the gesture: down at `path[0]` at `start` seconds, along the path (points from the
 /// top left, eased) for `seconds`, then up. A tap is one point and a short time.
@@ -253,6 +253,11 @@ impl Info {
     pub fn glinting(&self) -> bool {
         self.glint
             .is_some_and(|g| self.now >= g && self.now - g < GLINT)
+    }
+
+    /// The demo playing: whether a tap is closing it (None: no demo).
+    pub fn demo_playing(&self) -> Option<bool> {
+        self.open.as_ref().map(|_| self.close_pending)
     }
 
     /// The demo, the rules or the origins showing.

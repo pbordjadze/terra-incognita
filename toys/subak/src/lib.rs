@@ -26,6 +26,11 @@ pub mod sound;
 pub mod top;
 mod toy_words;
 
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<info::Exhibit> {
+    toy_words::museum()
+}
+
 #[cfg(test)]
 mod sim_tests;
 

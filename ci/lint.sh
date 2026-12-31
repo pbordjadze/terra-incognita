@@ -57,6 +57,7 @@ fi
 if [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = switches ]; then
   run "every toy on Terra's globe has switches" python3 tools/toys/switches_check.py
   run "every toy on Terra's globe has its museum card" python3 tools/toys/museum_check.py
+  run "every toy for company on Terra's globe wears its mark" python3 tools/toys/company_check.py
   run "the acknowledgements match Cargo.lock" python3 tools/toys/notices.py --check
   run "every toy on Terra's globe has its sound" python3 tools/toys/voices_check.py
   run "no region of Terra's globe left empty" python3 tools/toys/coverage_check.py

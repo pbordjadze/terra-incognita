@@ -500,39 +500,7 @@ impl Toy for Huddle {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Kitty",
-                "Nikolai Konstantinov and his team, Moscow State University, 1968",
-                "A cat's walk solved on a BESM-4 and printed in characters, frame by frame.",
-            )
-            .see(
-                "Read about it at Animatsiya",
-                "https://www.animatsiya.net/film.php?filmid=617",
-            ),
-            Exhibit::sound(
-                "The ANS synthesizer",
-                "Yevgeny Murzin, Moscow, 1958",
-                "Tones scratched through black mastic on a glass plate, read by light and photocells: 720 pure tones.",
-            )
-            .see("Read about it at 120 Years of Electronic Music", "https://120years.net/the-ans-synthesisereugeniy-murzinsoviet-union1958-2/"),
-            Exhibit::real(
-                "The emperor penguin huddle",
-                "Zitterbart, Fabry and others, Atka Bay, Antarctica, 2011",
-                "Every 30 to 60 seconds a wave of small steps runs through the packed huddle.",
-            )
-            .see(
-                "Read the study",
-                "https://pmc.ncbi.nlm.nih.gov/articles/PMC3106014/",
-            ),
-            Exhibit::place(
-                "Atka Bay, Antarctica",
-                "The polar winter, May to August",
-                "A research site beside Germany's Neumayer III station. Only its crew and cameras see the winter huddles.",
-            )
-            .see("See the station and its webcam", "https://www.awi.de/en/fleet-stations/stations/neumayer-station-iii.html"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -555,3 +523,40 @@ impl Toy for Huddle {
 }
 
 toy_kit::ios_shell!(Huddle);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Kitty",
+            "Nikolai Konstantinov and his team, Moscow State University, 1968",
+            "A cat's walk solved on a BESM-4 and printed in characters, frame by frame.",
+        ).at(37.62, 55.75)
+        .see(
+            "Read about it at Animatsiya",
+            "https://www.animatsiya.net/film.php?filmid=617",
+        ),
+        Exhibit::sound(
+            "The ANS synthesizer",
+            "Yevgeny Murzin, Moscow, 1958",
+            "Tones scratched through black mastic on a glass plate, read by light and photocells: 720 pure tones.",
+        ).at(37.62, 55.75)
+        .see("Read about it at 120 Years of Electronic Music", "https://120years.net/the-ans-synthesisereugeniy-murzinsoviet-union1958-2/"),
+        Exhibit::real(
+            "The emperor penguin huddle",
+            "Zitterbart, Fabry and others, Atka Bay, Antarctica, 2011",
+            "Every 30 to 60 seconds a wave of small steps runs through the packed huddle.",
+        ).here()
+        .see(
+            "Read the study",
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC3106014/",
+        ),
+        Exhibit::place(
+            "Atka Bay, Antarctica",
+            "The polar winter, May to August",
+            "A research site beside Germany's Neumayer III station. Only its crew and cameras see the winter huddles.",
+        )
+        .see("See the station and its webcam", "https://www.awi.de/en/fleet-stations/stations/neumayer-station-iii.html"),
+    ]
+}

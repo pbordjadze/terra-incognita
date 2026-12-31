@@ -561,13 +561,13 @@ impl Toy for Qeswachaka {
 }
 
 /// The museum's labels (every link fetched first: SOURCES.md).
-fn museum() -> Vec<Exhibit> {
+pub fn museum() -> Vec<Exhibit> {
     vec![
         Exhibit::look(
             "Nuestro pequeño paraíso",
             "Walter Tournier, Lima, 1983",
             "Plasticine over wire, shot a frame at a time on 35 mm, seen a month later at the lab.",
-        )
+        ).at(-77.04, -12.05)
         .see(
             "Read his interview at Ibermedia",
             "https://www.programaibermedia.com/walter-tournier-constructor-de-fantasias/",
@@ -576,13 +576,13 @@ fn museum() -> Vec<Exhibit> {
             "The quena",
             "End-blown flute of the Andes, cane or wood",
             "Blown across a notch at its top end. Here it plays a short phrase when a crossing ends.",
-        )
+        ).here()
         .see("Read about it", "https://en.wikipedia.org/wiki/Quena"),
         Exhibit::real(
             "A grass cable's pull",
             "John Ochsendorf's tests, MIT",
             "One cable held about 4,000 lb of pull. Grass rope out in the weather lasts a couple of years.",
-        )
+        ).at(-71.09, 42.36)
         .see(
             "Read about it in Slate",
             "https://www.slate.com/articles/life/world_of_wonders/2011/02/the_last_incan_grass_bridge.single.html",

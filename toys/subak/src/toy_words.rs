@@ -24,7 +24,7 @@ pub fn museum() -> Vec<Exhibit> {
             "Prasi",
             "A lontar book of Bali, before 1958",
             "Pictures cut into boiled palm leaf with a small knife, rubbed with burnt candlenut, then wiped so only the cuts stay black.",
-        )
+        ).here()
         .see(
             "See the book at the Penn Museum",
             "https://collections.penn.museum/collections/object/78593",
@@ -33,7 +33,7 @@ pub fn museum() -> Vec<Exhibit> {
             "Genggong and kulkul",
             "Bali",
             "A jaw harp cut from palm-leaf stem, its notes the harmonics of one tone, and a hollow wooden drum that calls people together.",
-        )
+        ).here()
         .see(
             "Read about the genggong",
             "https://en.wikipedia.org/wiki/Genggong",
@@ -42,7 +42,7 @@ pub fn museum() -> Vec<Exhibit> {
             "Niche construction on Bali",
             "J. Stephen Lansing and Karyn M. Fox, 2011, after Lansing and Kremer, 1993",
             "A model of 172 subaks on two rivers. Planting together starves the pests, until the water runs short.",
-        )
+        ).at(-110.97, 32.22)
         .see(
             "Read the paper",
             "https://pmc.ncbi.nlm.nih.gov/articles/PMC3048997",

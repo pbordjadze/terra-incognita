@@ -402,14 +402,14 @@ impl Toy for Locks {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "Images d'Épinal",
             "Jean-Charles Pellerin's imagerie, Épinal, from 1796",
             "A woodblock printed on a hand press, then each colour brushed through its own stencil. It printed sheets to cut out and build, too.",
-        )
+        ).at(6.45, 48.17)
         .see(
             "Read about it",
             "https://fr.wikipedia.org/wiki/Imagerie_d%27%C3%89pinal",
@@ -418,13 +418,13 @@ fn museum() -> Vec<info::Exhibit> {
             "The bodega",
             "the bagpipe of the Montagne Noire, Languedoc",
             "A whole goatskin for a bag, a double-reed chanter, a drone on the shoulder. Here with the paddle gear, the water and the cicadas.",
-        )
+        ).at(2.37, 43.49)
         .see("Read about it", "https://en.wikipedia.org/wiki/Bodega_(bagpipe)"),
         Exhibit::real(
             "The Canal du Midi",
             "Pierre-Paul Riquet, Languedoc, 1666–1681",
             "Its key was water for the highest point: Riquet brought it from the Montagne Noire, stored behind the dam at Saint-Ferréol.",
-        )
+        ).here()
         .see("Read about it", "https://en.wikipedia.org/wiki/Canal_du_Midi"),
         Exhibit::place(
             "The Fonserannes locks, Béziers",

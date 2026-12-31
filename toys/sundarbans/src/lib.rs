@@ -625,26 +625,26 @@ impl Toy for Sundarbans {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "The Gazir pat",
             "the patuas of Bengal, painted scrolls of Gazi Pir",
             "Flat figures in soot, vermilion and indigo on chalked cotton, one panel after another, unrolled as it is sung.",
-        )
+        ).here()
         .see("Read about the Gazir pat", "https://en.banglapedia.org/index.php/Gazir_Pat"),
         Exhibit::sound(
             "Gazir gan",
             "the song sung with the scroll",
             "The song of Gazi Pir that the patua sings panel by panel as he shows the scroll: a lead singer, drummers and a chorus on the refrain.",
-        )
+        ).here()
         .see("Read about Gazir gan", "https://en.banglapedia.org/index.php/Gazir_Gan"),
         Exhibit::real(
             "Honey hunting in the Sundarbans",
             "the mawali, April to June",
             "Crews of seven or eight row in, smoke the bees off with torches of leaves and cut the comb. The tide decides where a boat can go.",
-        )
+        ).here()
         .see("Read about the honey hunters", "https://www.tbsnews.net/feature/focus/honey-hunting-sundarbans-232387"),
         Exhibit::place(
             "The Sundarbans, south of Khulna, Bangladesh",

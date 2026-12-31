@@ -18,7 +18,7 @@ pub mod hand;
 pub mod ink;
 pub mod insects;
 mod keep;
-mod museum;
+pub mod museum;
 pub mod play;
 pub mod scene;
 pub mod silk;
@@ -651,7 +651,7 @@ impl Toy for BarkSpider {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        museum::exhibits()
+        museum::labels()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {

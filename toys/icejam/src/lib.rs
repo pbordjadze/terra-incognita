@@ -387,14 +387,14 @@ impl IceJam {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "Pochta",
             "Mikhail Tsekhanovsky, Leningrad, 1929",
             "Cut paper, called flat marionettes then, moved under the camera. For the sound version of 1930 the print was coloured by hand.",
-        )
+        ).at(30.32, 59.94)
         .see(
             "Read about Tsekhanovsky",
             "https://en.wikipedia.org/wiki/Mikhail_Tsekhanovsky",
@@ -403,7 +403,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Rails",
             "Vladimir Deshevov, 1926",
             "Industrial music for the stage, by the composer who scored Pochta's sound version in 1930.",
-        )
+        ).at(30.32, 59.94)
         .see(
             "Read about Deshevov's piano works",
             "https://compozitor.spb.ru/eng/catalog/piano/deshevov-v-sonata-allegro-meditations-etudes/",
@@ -412,7 +412,7 @@ fn museum() -> Vec<info::Exhibit> {
             "Floods on the Lena River",
             "NASA Earth Observatory, May 2007",
             "North-flowing rivers melt upstream first. Water builds behind the ice still frozen downstream.",
-        )
+        ).at(-76.85, 38.99)
         .see(
             "Read NASA's page",
             "https://science.nasa.gov/earth/earth-observatory/floods-on-the-lena-river-7736",

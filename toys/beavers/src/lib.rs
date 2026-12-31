@@ -513,45 +513,7 @@ impl Toy for Beavers {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Europa",
-                "Franciszka and Stefan Themerson, Warsaw, 1931",
-                "Photograms in motion: things on tracing paper over glass, lit from above and filmed a frame at a time from below.",
-            )
-            .see(
-                "Read about it at Tate",
-                "https://www.tate.org.uk/visit/tate-modern/display/franciszka-and-stefan-themerson",
-            ),
-            Exhibit::sound(
-                "Short Circuit",
-                "the Themersons, music by Witold Lutosławski, Warsaw, 1935",
-                "A lost film warning of electricity, each note given its count of frames. Here each leak's bubbles play on an optical track.",
-            )
-            .see(
-                "Read about it (in Polish)",
-                "https://ejournals.eu/czasopismo/kmmuj/artykul/kadry-muzyka-opatrzone-o-krotkiej-wspolpracy-witolda-lutoslawskiego-z-filmowcami",
-            ),
-            Exhibit::real(
-                "Building activity of beavers",
-                "Wirgiliusz Żurowski, Acta Theriologica, 1992",
-                "Beavers brought back to two Polish lakelands, watched for years. They build where water can be heard, most in autumn.",
-            )
-            .see(
-                "Read the paper",
-                "https://rcin.org.pl//Content/11814/PDF/BI002_2613_Cz-40-2_Acta-T37-nr38-403-411_o.pdf",
-            ),
-            Exhibit::place(
-                "Biebrza National Park, Poland",
-                "The Biebrza marshes, by Osowiec-Twierdza",
-                "Beavers from Voronezh were let go in the old fortress's canals in 1948–49. Look for their dams at dusk.",
-            )
-            .see(
-                "Read about it",
-                "https://en.wikipedia.org/wiki/Biebrza_National_Park",
-            ),
-        ]
+        crate::museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -566,3 +528,46 @@ impl Toy for Beavers {
 }
 
 toy_kit::ios_shell!(Beavers);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Europa",
+            "Franciszka and Stefan Themerson, Warsaw, 1931",
+            "Photograms in motion: things on tracing paper over glass, lit from above and filmed a frame at a time from below.",
+        ).at(21.01, 52.23)
+        .see(
+            "Read about it at Tate",
+            "https://www.tate.org.uk/visit/tate-modern/display/franciszka-and-stefan-themerson",
+        ),
+        Exhibit::sound(
+            "Short Circuit",
+            "the Themersons, music by Witold Lutosławski, Warsaw, 1935",
+            "A lost film warning of electricity, each note given its count of frames. Here each leak's bubbles play on an optical track.",
+        ).at(21.01, 52.23)
+        .see(
+            "Read about it (in Polish)",
+            "https://ejournals.eu/czasopismo/kmmuj/artykul/kadry-muzyka-opatrzone-o-krotkiej-wspolpracy-witolda-lutoslawskiego-z-filmowcami",
+        ),
+        Exhibit::real(
+            "Building activity of beavers",
+            "Wirgiliusz Żurowski, Acta Theriologica, 1992",
+            "Beavers brought back to two Polish lakelands, watched for years. They build where water can be heard, most in autumn.",
+        ).at(23.86, 52.70)
+        .see(
+            "Read the paper",
+            "https://rcin.org.pl//Content/11814/PDF/BI002_2613_Cz-40-2_Acta-T37-nr38-403-411_o.pdf",
+        ),
+        Exhibit::place(
+            "Biebrza National Park, Poland",
+            "The Biebrza marshes, by Osowiec-Twierdza",
+            "Beavers from Voronezh were let go in the old fortress's canals in 1948–49. Look for their dams at dusk.",
+        )
+        .see(
+            "Read about it",
+            "https://en.wikipedia.org/wiki/Biebrza_National_Park",
+        ),
+    ]
+}

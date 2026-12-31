@@ -306,33 +306,7 @@ impl Toy for MosquitoBay {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "The Lumigraph",
-                "Oskar Fischinger, Los Angeles, 1950",
-                "Hands pressed into a stretched rubber screen catch a thin sheet of coloured light.",
-            )
-            .see("See it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Fischinger/Lumigraph.htm"),
-            Exhibit::sound(
-                "Ornament Sound",
-                "Oskar Fischinger, Berlin, 1932",
-                "Ornaments cut out and filmed frame by frame along the soundtrack's edge. The projector's light plays them.",
-            )
-            .see("Read about it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Fischinger/SoundOrnaments.htm"),
-            Exhibit::real(
-                "Bioluminescent dinoflagellates",
-                "Puerto Mosquito, Vieques, Puerto Rico",
-                "Pyrodinium bahamense flashes blue when the water is stirred. It shows best on moonless nights.",
-            )
-            .see("Read about the bay", "https://en.wikipedia.org/wiki/Puerto_Mosquito"),
-            Exhibit::place(
-                "Mosquito Bay, Vieques, Puerto Rico",
-                "Dark, moonless nights",
-                "A protected reserve. Its glow nearly vanished in October 2026, so ask its keepers before you go.",
-            )
-            .see("Read the Trust's latest news", "https://www.vcht.org/single-post/when-the-bioluminescent-bay-goes-dark"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -355,3 +329,34 @@ impl Toy for MosquitoBay {
 }
 
 toy_kit::ios_shell!(MosquitoBay);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "The Lumigraph",
+            "Oskar Fischinger, Los Angeles, 1950",
+            "Hands pressed into a stretched rubber screen catch a thin sheet of coloured light.",
+        ).at(-118.27, 34.08)
+        .see("See it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Fischinger/Lumigraph.htm"),
+        Exhibit::sound(
+            "Ornament Sound",
+            "Oskar Fischinger, Berlin, 1932",
+            "Ornaments cut out and filmed frame by frame along the soundtrack's edge. The projector's light plays them.",
+        ).at(13.40, 52.52)
+        .see("Read about it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Fischinger/SoundOrnaments.htm"),
+        Exhibit::real(
+            "Bioluminescent dinoflagellates",
+            "Puerto Mosquito, Vieques, Puerto Rico",
+            "Pyrodinium bahamense flashes blue when the water is stirred. It shows best on moonless nights.",
+        ).here()
+        .see("Read about the bay", "https://en.wikipedia.org/wiki/Puerto_Mosquito"),
+        Exhibit::place(
+            "Mosquito Bay, Vieques, Puerto Rico",
+            "Dark, moonless nights",
+            "A protected reserve. Its glow nearly vanished in October 2026, so ask its keepers before you go.",
+        )
+        .see("Read the Trust's latest news", "https://www.vcht.org/single-post/when-the-bioluminescent-bay-goes-dark"),
+    ]
+}

@@ -474,14 +474,14 @@ impl Toy for Falaj {
 }
 
 /// The museum's wall labels (every link fetched first: SOURCES.md).
-fn museum() -> Vec<info::Exhibit> {
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "The Elephant Clock",
             "al-Jazari's book, copied by Farrukh ibn ʿAbd al-Latif, 1315",
             "Ink, opaque watercolour and gold on paper. Every half hour a figure strikes a cymbal and a bird whistles.",
-        )
+        ).at(36.29, 33.51)
         .see(
             "See the folio at the Met",
             "https://www.metmuseum.org/art/collection/search/451402",
@@ -490,13 +490,13 @@ fn museum() -> Vec<info::Exhibit> {
             "The elephant clock's half hour",
             "al-Jazari, Diyarbakır, 1206",
             "A bowl sinks in water for half an hour, drops a ball, and a cymbal and a whistle sound. Here a cymbal strikes each athar.",
-        )
+        ).at(40.23, 37.91)
         .see("Read about it", "https://en.wikipedia.org/wiki/Elephant_clock"),
         Exhibit::real(
             "Water Institutional Arrangements of Falaj Al Daris",
             "Ahmed Salim Al-Marshoudi, 2018",
             "The falaj's keepers told him: an athar is half an hour of a 3 m stick's shadow, 48 to a day, shared over eight days.",
-        )
+        ).here()
         .see(
             "Read the paper",
             "https://nepjol.info/index.php/IJSSM/article/view/19006/15568",
