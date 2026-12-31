@@ -1,13 +1,11 @@
-//! The score, scratched into the print at every seat's edge, the right way up for whoever sits there, and
-//! stencilled in that seat's dye: one little castell for each tower this run brought down whole, as tall as
-//! it was (three dots a level, the pom de dalt narrowing, as the barrera's tally chalks them), the one going
-//! up now growing dot by dot as its levels climb, and a line at the height of tonight's record, the one to
-//! beat. A tower brought down whole is struck big and settles into the row; a fall strikes the row through
-//! and the next run starts a clean one. Under each finger, a ring of its seat's dye: whose hands are whose.
+//! The score, chalked into the print at every seat's edge, the right way up for whoever sits there, and
+//! stencilled in that seat's dye: a little casteller for each tower that seat has won, arm raised as the
+//! enxaneta's is, on a chalk line with room for three (the night's winner fills it). A tower won is struck
+//! big and settles into the row; at the night's end the winner's row stands tall and the others' fade. Under
+//! each finger, a ring of its seat's dye: whose hands are whose.
 
 use crate::dolls::Pen;
-use crate::game::{Game, Outcome};
-use crate::tower::{Castell, Stage};
+use crate::game::{Game, FIRST_TO};
 use toy_kit::paint::pm;
 use toy_kit::seats::Seat;
 
@@ -25,23 +23,10 @@ pub const RINGS: usize = 16;
 
 const CHALK: [f32; 4] = [0.97, 0.96, 0.92, 0.95];
 
-/// How many people stand on level `l` of a castell of `levels` (as `Plan::people`).
-fn people(levels: u8, l: u8) -> usize {
-    if l == levels || l + 1 == levels {
-        1
-    } else if l + 2 == levels {
-        2
-    } else {
-        3
-    }
-}
-
 /// One seat's row, in the seat's own frame (points: x along its edge from the player's left, y inward).
 struct Row<'a> {
     seat: &'a Seat,
     dye: u8,
-    /// a dot's spacing (points)
-    dot: f64,
     ppp: f64,
 }
 
@@ -51,64 +36,80 @@ impl Row<'_> {
         [p[0] * self.ppp, p[1] * self.ppp]
     }
 
-    /// A castell's mark of `levels` with `up` of them shown, its foot's middle at `at` (seat frame), `k`
-    /// times its size; `solid` chalked hard, or only sketched while it climbs.
-    fn castell(&self, pen: &mut Pen, at: [f64; 2], levels: u8, up: u8, k: f64, solid: bool) {
-        let d = self.dot * k;
-        let r = d * 0.3 * self.ppp;
-        let a = if solid { 1.0 } else { 0.55 };
-        for l in 1..=up.min(levels) {
-            let n = people(levels, l);
-            for i in 0..n {
-                let q = [
-                    at[0] + (i as f64 - (n as f64 - 1.0) * 0.5) * d,
-                    at[1] + (l as f64 - 0.5) * d,
-                ];
-                let p = self.px(q);
-                // the scratch wavers a little: the hand that made it
-                let w = pen.rng.signed() * 0.06 * d * self.ppp;
-                let c = [p[0] + w, p[1] - w];
-                pen.p.disc(
-                    [c[0] as f32, c[1] as f32],
-                    r as f32,
-                    (0.8 * self.ppp) as f32,
-                    pm([CHALK[0], CHALK[1], CHALK[2], CHALK[3] * a]),
-                );
-                pen.stencil(c, c, r * 1.25, self.dye);
-            }
-        }
-    }
-
-    fn line(&self, pen: &mut Pen, a: [f64; 2], b: [f64; 2], w: f64, alpha: f32) {
+    /// A chalk stroke from `a` to `b` (seat frame), `w` points thick, dyed if `dyed`.
+    fn line(&self, pen: &mut Pen, a: [f64; 2], b: [f64; 2], w: f64, alpha: f32, dyed: bool) {
         let (pa, pb) = (self.px(a), self.px(b));
+        // the chalk wavers a little: the hand that made it
+        let j = pen.rng.signed() * 0.25 * self.ppp;
         let r = w * self.ppp;
         pen.p.line(
-            [pa[0] as f32, pa[1] as f32],
-            [pb[0] as f32, pb[1] as f32],
+            [pa[0] as f32, (pa[1] + j) as f32],
+            [pb[0] as f32, (pb[1] - j) as f32],
             r as f32,
             (0.8 * self.ppp) as f32,
             pm([CHALK[0], CHALK[1], CHALK[2], CHALK[3] * alpha]),
         );
-        pen.stencil(pa, pb, r * 1.3, self.dye);
+        if dyed {
+            pen.stencil(pa, pb, r * 1.6, self.dye);
+        }
+    }
+
+    /// A casteller `h` points tall, feet at `at` (seat frame), one arm raised.
+    fn figure(&self, pen: &mut Pen, at: [f64; 2], h: f64, alpha: f32) {
+        let w = h * 0.075;
+        let hip = [at[0], at[1] + h * 0.42];
+        let neck = [at[0], at[1] + h * 0.78];
+        let head = self.px([at[0], at[1] + h * 0.9]);
+        self.line(pen, [at[0] - h * 0.13, at[1]], hip, w, alpha, true);
+        self.line(pen, [at[0] + h * 0.13, at[1]], hip, w, alpha, true);
+        self.line(pen, hip, neck, w * 1.5, alpha, true);
+        // the faixa: the sash at the waist, dark
+        let (fa, fb) = (
+            self.px([at[0] - h * 0.07, hip[1] + h * 0.05]),
+            self.px([at[0] + h * 0.07, hip[1] + h * 0.05]),
+        );
+        pen.p.line(
+            [fa[0] as f32, fa[1] as f32],
+            [fb[0] as f32, fb[1] as f32],
+            (w * 0.9 * self.ppp) as f32,
+            (0.6 * self.ppp) as f32,
+            pm([0.1, 0.08, 0.07, alpha]),
+        );
+        // one arm out, the other raised high: the enxaneta's aleta
+        self.line(
+            pen,
+            neck,
+            [at[0] - h * 0.24, at[1] + h * 0.6],
+            w,
+            alpha,
+            true,
+        );
+        self.line(
+            pen,
+            neck,
+            [at[0] + h * 0.2, at[1] + h * 1.12],
+            w,
+            alpha,
+            true,
+        );
+        let r = h * 0.1 * self.ppp;
+        pen.p.disc(
+            [head[0] as f32, head[1] as f32],
+            r as f32,
+            (0.8 * self.ppp) as f32,
+            pm([CHALK[0], CHALK[1], CHALK[2], CHALK[3] * alpha]),
+        );
+        pen.stencil(head, head, r * 1.3, self.dye);
     }
 }
 
-/// Every seat's row: the run, the tower going up, the record.
-pub fn rows(pen: &mut Pen, game: &Game, c: &Castell, t: f64, ppp: f64, big: bool) {
-    let dot = if big { 13.0 } else { 8.0 };
-    let inset = if big { 30.0 } else { 26.0 };
-    let gap = dot * 4.2;
-    let climbing = c.standing() || matches!(c.stage, Stage::Forming);
-    let fallen = matches!(c.stage, Stage::Fallen);
-    let up = if c.standing() {
-        c.built.floor() as u8
-    } else {
-        0
-    };
-    let fresh = match game.ended {
-        Some((at, Outcome::Descarregat(_))) => (t - at).max(0.0),
-        _ => 10.0,
-    };
+/// Every played seat's row: a figure for each tower it has won, room for the rest.
+pub fn rows(pen: &mut Pen, game: &Game, t: f64, ppp: f64, big: bool) {
+    let h = if big { 50.0 } else { 34.0 };
+    let inset = if big { 26.0 } else { 18.0 };
+    let gap = h * 0.85;
+    let winner = game.winner();
+    let scores = game.m.scores();
     for (i, seat) in game.seats.iter().enumerate() {
         if !game.sat.get(i).copied().unwrap_or(false) {
             continue;
@@ -116,42 +117,37 @@ pub fn rows(pen: &mut Pen, game: &Game, c: &Castell, t: f64, ppp: f64, big: bool
         let row = Row {
             seat,
             dye: i as u8,
-            dot,
             ppp,
         };
-        let across = seat.size()[0];
-        let n = game.run.len().min(crate::game::KEPT) + usize::from(climbing && !fallen);
-        let shown = &game.run[game.run.len().saturating_sub(crate::game::KEPT)..];
-        let width = gap * (n.max(1) as f64 - 1.0);
-        let x0 = (across * 0.5 - width * 0.5).max(gap);
-        for (k, &levels) in shown.iter().enumerate() {
-            let last = k + 1 == shown.len();
-            // struck big when it comes down whole, settling into the row
-            let pop = if last && fresh < 0.9 {
-                1.0 + 0.9 * (1.0 - fresh / 0.9)
+        let won = scores.get(i).copied().unwrap_or(0).min(FIRST_TO) as usize;
+        let mid = seat.size()[0] * 0.5;
+        let x0 = mid - gap * (FIRST_TO as f64 - 1.0) * 0.5;
+        // at the night's end the winner's row stands tall; the others' fade
+        let (k, alpha) = match winner {
+            Some(w) if w == i => (1.35 + 0.08 * (t * 3.0).sin(), 1.0),
+            Some(_) => (0.85, 0.35),
+            None => (1.0, 1.0),
+        };
+        let fresh = match game.won_at {
+            Some((at, who)) if who == i => (t - at).max(0.0),
+            _ => 10.0,
+        };
+        for s in 0..FIRST_TO as usize {
+            let x = x0 + gap * s as f64 * k;
+            if s < won {
+                // the last won is struck big, settling into the row
+                let pop = if s + 1 == won && fresh < 1.0 {
+                    1.0 + 0.8 * (1.0 - fresh)
+                } else {
+                    1.0
+                };
+                row.figure(pen, [x, inset], h * k * pop, alpha);
             } else {
-                1.0
-            };
-            row.castell(pen, [x0 + gap * k as f64, inset], levels, levels, pop, true);
-        }
-        if climbing && !fallen {
-            let k = shown.len();
-            let levels = c.plan.levels;
-            row.castell(pen, [x0 + gap * k as f64, inset], levels, up, 1.0, false);
-        }
-        // tonight's record: the line to beat, across the row
-        if game.record > 0 {
-            let y = inset + game.record as f64 * dot + dot * 0.3;
-            let a = x0 - gap * 0.6;
-            let b = x0 + width + gap * 0.6;
-            let w = if t - game.raised < 2.0 { 2.2 } else { 1.3 };
-            row.line(pen, [a, y], [b, y], w, 0.9);
-        }
-        // a fall strikes this run through
-        if fallen && !shown.is_empty() {
-            let a = [x0 - gap * 0.5, inset];
-            let b = [x0 + width + gap * 0.5, inset + 7.0 * dot];
-            row.line(pen, a, b, 2.0, 0.95);
+                // room for one more: a short chalk mark on the line
+                let a = [x - h * 0.16, inset];
+                let b = [x + h * 0.16, inset];
+                row.line(pen, a, b, 1.6, 0.6 * alpha, true);
+            }
         }
     }
 }

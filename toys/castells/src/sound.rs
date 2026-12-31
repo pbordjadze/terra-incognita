@@ -41,7 +41,7 @@ pub enum Hit {
     Thud {
         vel: f32,
     },
-    /// the crowd's voice: an "oh" at a lurch (0), a roar (1), a cry (2)
+    /// the crowd's voice: an "oh" at a lurch (0), a roar (1), the gasp as a tower goes (2)
     Voice {
         kind: u8,
         vel: f32,
@@ -184,10 +184,11 @@ impl Filters {
                 Biquad::bandpass(720.0, 4.0, rate),
                 Biquad::bandpass(1220.0, 4.0, rate),
             ],
-            // a scream's formants: high, narrow, nothing like the roar's open "ah"
+            // a gasp's breath: air drawn in sharply through open mouths, hissing high, no voice in it and
+            // nothing like the roar's open "ah"
             cry: [
-                Biquad::bandpass(1050.0, 7.0, rate),
-                Biquad::bandpass(2900.0, 6.0, rate),
+                Biquad::bandpass(1800.0, 2.5, rate),
+                Biquad::bandpass(3400.0, 3.0, rate),
             ],
             moan: [
                 Biquad::bandpass(400.0, 4.0, rate),
@@ -244,7 +245,7 @@ struct Voice {
     groan: f32,
     groan_to: f32,
     groan_ph: [f32; 4],
-    /// the cry's age (s), gliding down
+    /// the gasp's age (s)
     cry_t: f32,
     clap_left: f32,
     claps: [f32; 4],
@@ -336,7 +337,7 @@ impl Voice {
                     self.voice[k] = self.voice[k].max(vel.clamp(0.0, 1.0));
                     if k == 2 {
                         self.cry_t = 0.0;
-                        // the groan breaks off into the cry
+                        // the groan breaks off into the gasp
                         self.groan = 0.0;
                     }
                 }
@@ -434,7 +435,7 @@ impl Voice {
         let n = self.noise.white();
         let talk = (self.f.crowd[0].run(n) + 0.5 * self.f.crowd[1].run(n)) * wander;
         let mut out = talk * self.murmur * 0.35;
-        // the crowd's voice as one: oh, a roar, a cry
+        // the crowd's voice as one: oh, a roar, a gasp
         let v = self.noise.white();
         if self.voice[0] > 0.0 {
             out += (self.f.oh[0].run(v) + self.f.oh[1].run(v) * 0.6) * self.voice[0] * 2.2;
@@ -446,14 +447,15 @@ impl Voice {
         }
         out += self.groan(dt);
         if self.voice[2] > 0.0 {
-            // the cry: a shriek that slides down and stops short, over before the bodies land
+            // the gasp: thousands drawing breath at once, sharp in, a fifth of a second, then a held
+            // silence; unvoiced, so it can't be heard as a cheer
             self.cry_t += dt;
-            let hz = 620.0 * (1.0 - 0.35 * (self.cry_t / 0.6).min(1.0));
-            self.groan_ph[0] = (self.groan_ph[0] + hz * dt).fract();
-            let buzz = 2.0 * self.groan_ph[0] - 1.0;
-            let x = buzz * 0.6 + v * 0.5;
-            out += (self.f.cry[0].run(x) + self.f.cry[1].run(x) * 0.7) * self.voice[2] * 2.4;
-            self.voice[2] = rest(self.voice[2] * (-dt / 0.35).exp());
+            let t = self.cry_t;
+            let env = (t / 0.025).min(1.0) * (-t / 0.18).exp();
+            out += (self.f.cry[0].run(v) + self.f.cry[1].run(v) * 0.8) * self.voice[2] * env * 2.6;
+            if t > 1.2 {
+                self.voice[2] = 0.0;
+            }
         }
         if self.clap_left > 0.0 {
             self.clap_left -= dt;

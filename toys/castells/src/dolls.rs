@@ -209,6 +209,22 @@ impl Pen<'_> {
         self.p.line(q(a), q(b), r, 0.9, [c[0], c[1], c[2], 0.92]);
     }
 
+    /// The whole picture `size` (px) stencilled in one dye, `alpha` of the way.
+    pub fn wash(&mut self, dye: u8, alpha: f64, size: [f64; 2]) {
+        let k = (dye as usize).min(DYES.len() - 1);
+        let c = DYES[k];
+        let a = alpha.clamp(0.0, 1.0) as f32;
+        let (w, h) = ((size[0] * STRIP) as f32, (size[1] * STRIP) as f32);
+        let y = self.strip as f32 + h * 0.5;
+        self.p.line(
+            [0.0, y],
+            [w, y],
+            h * 0.5 + 2.0,
+            0.5,
+            [c[0] * a, c[1] * a, c[2] * a, a],
+        );
+    }
+
     /// A ring of dye, centre `c` and radius `r` on the picture (px).
     pub fn stencil_ring(&mut self, c: [f64; 2], r: f64, w: f64, dye: u8) {
         let k = (dye as usize).min(DYES.len() - 1);

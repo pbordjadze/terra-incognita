@@ -7,8 +7,9 @@
 //! back from that side, and one lifted lets it lurch. Too far and it comes apart, and the pinya catches
 //! everyone (`tower.rs`). Alone, the colla's own pinya holds a tower of six or seven, and it plays itself.
 //!
-//! The rounds and the score are in `game.rs` (one side, cooperative; the towers made are chalked on the
-//! barrera). It is made as Segundo de Chomón made his trick films for Pathé: jointed dolls set in a pose
+//! The rounds and the score are in `game.rs`: each seat a colla of its own in the one pinya, a tower won by
+//! the seat whose hands held it where it leaned, the enxaneta's raised hand in its dye; first to three
+//! towers wins the night. It is made as Segundo de Chomón made his trick films for Pathé: jointed dolls set in a pose
 //! by hand and shot one turn of the crank at a time against a painted flat, on orthochromatic film, the
 //! print tinted in a dye bath (`dolls.rs`, `scene.rs`, `camera.wgsl`). The sound is the gralles and the
 //! timbal and the plaza on a Pathé disc (`music.rs`, `sound.rs`).
@@ -67,6 +68,8 @@ pub struct Castells {
     still: bool,
     /// the camera's pixels a metre, easing to fit each round's tower
     zoom: f64,
+    /// `CASTELLS_TRACE` set: each step's tower and score on stderr, for `tools/toys/castells/table_plan.py`
+    trace: bool,
 }
 
 const CAMERA: &str = include_str!("camera.wgsl");
@@ -146,14 +149,18 @@ impl Castells {
             strip: v.size[1],
             reg,
         };
-        scene::tally(&mut pen, &self.game.made, self.game.record);
         scene::shadow(&mut pen, scene::OUTER);
         for doll in &dolls {
             pen.doll(doll);
         }
         self.dolls = dolls;
         let big = v.size[0].min(v.size[1]) / self.ppp >= 700.0;
-        marks::rows(&mut pen, &self.game, &self.posed, self.t, self.ppp, big);
+        if let Some((w, for_s)) = self.game.won_for() {
+            // the night won: the print stencilled in the winner's dye, coming in, then going as it ends
+            let k = (for_s / 0.8).min(1.0) * ((game::WON - for_s) / 0.8).clamp(0.0, 1.0);
+            pen.wash(w as u8, 0.8 * k, v.size);
+        }
+        marks::rows(&mut pen, &self.game, self.t, self.ppp, big);
         marks::rings(&mut pen, &self.fingers, self.t, self.ppp);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
@@ -188,21 +195,26 @@ impl Castells {
                     ctx.feel(Haptic::Firm);
                 }
                 Event::Down => {
+                    // crowned and down whole: the plaza's cheer, the clapping, the gralles' sortida
                     self.toc.set(Part::Sortida, t, &self.sound);
                     self.sound.hit(Hit::Voice { kind: 1, vel: 1.0 });
                     self.sound.hit(Hit::Clap { secs: 5.0 });
                     if let Some(o) = self.tower.over() {
-                        self.game.point(o, t);
+                        self.game.point(o, self.tower.crown, t);
+                    }
+                    if self.game.winner().is_some() {
+                        // the night won: a longer roar and the clapping going on
+                        self.sound.hit(Hit::Clap { secs: 8.0 });
                     }
                     ctx.feel(Haptic::Firm);
                 }
                 Event::Fell { .. } => {
                     self.toc.set(Part::Quiet, t, &self.sound);
-                    // the cry as it goes, then the bodies landing: no cheering, a hush after
+                    // the plaza's gasp as it goes, then the bodies landing, then a hush: no cheering
                     self.sound.hit(Hit::Voice { kind: 2, vel: 1.0 });
                     self.sound.hit(Hit::Thud { vel: 1.0 });
                     if let Some(o) = self.tower.over() {
-                        self.game.point(o, t);
+                        self.game.point(o, None, t);
                     }
                     ctx.feel(Haptic::Thud);
                 }
@@ -303,6 +315,7 @@ impl Toy for Castells {
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
             zoom: 0.0,
+            trace: std::env::var_os("CASTELLS_TRACE").is_some(),
         })
     }
 
@@ -378,12 +391,33 @@ impl Toy for Castells {
             self.stage = self.tower.stage;
         }
         self.game.update(t);
+        let fete = self.game.winner().map(|w| w as u8);
+        if fete.is_some() && self.tower.fete.is_none() {
+            // the night won: its last tower raised again for the photograph, the winner's colours on top
+            self.tower.raise(fete);
+            self.posed.clone_from(&self.tower);
+        }
+        self.tower.fete = fete;
+        self.tower.spans = self.game.spans(self.size_pt()[0]);
         for e in self.game.take_events() {
             if e == RoundEvent::Go {
                 self.new_round(t);
             }
         }
         self.run_iris(dt);
+        if self.trace {
+            let c = &self.tower;
+            eprintln!(
+                "trace {t:.4} {:?} {} {:.4} {:.3} {:?} {:?} {:?}",
+                c.stage,
+                c.built.floor(),
+                c.lean,
+                c.over_by(),
+                c.claim.map(|x| (x * 1000.0).round() / 1000.0),
+                c.hands.iter().map(|h| (h.id, h.seat)).collect::<Vec<_>>(),
+                self.game.m.scores()
+            );
+        }
         let pace = if self.tower.on[tower::GRALLA] {
             1.0
         } else {
@@ -397,8 +431,8 @@ impl Toy for Castells {
         let murmur = match self.tower.stage {
             Stage::Forming => 0.7,
             Stage::Done => 0.9,
-            // after a fall the plaza goes quiet, then talks low
-            Stage::Fallen => (0.1 + 0.12 * self.tower.age) as f32,
+            // after a fall the plaza goes quiet and stays hushed until the next pinya
+            Stage::Fallen => 0.06,
             _ => 0.15 + 0.2 * self.tower.over_by() as f32,
         };
         self.sound.murmur(murmur.min(0.9));
@@ -443,8 +477,16 @@ impl Toy for Castells {
         } else {
             0.0
         };
+        // the stands on the side the tower leans toward rise as it goes over
+        let c = &self.posed;
+        let sway = if c.standing() {
+            let o = ((c.over_by() - 0.25) / 0.6).clamp(0.0, 1.0);
+            c.lean.signum() * o * k
+        } else {
+            0.0
+        };
         let params = BackdropParams {
-            time: self.t as f32,
+            time: sway as f32,
             scale: v.s as f32,
             center: [v.origin[0] as f32, v.origin[1] as f32],
             p: [
@@ -479,22 +521,19 @@ impl Toy for Castells {
             .iter()
             .map(|&o| if o { '1' } else { '0' })
             .collect();
-        Some(format!("v2 {on} {}", self.game.save()))
+        Some(format!("v3 {on}"))
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
         let mut it = saved.split_whitespace();
         let v = it.next();
-        if v != Some("v1") && v != Some("v2") {
+        if !matches!(v, Some("v1" | "v2" | "v3")) {
             return;
         }
         if let Some(on) = it.next() {
             for (i, ch) in on.chars().take(3).enumerate() {
                 self.tower.on[i] = ch != '0';
             }
-        }
-        if let Some(made) = it.next() {
-            self.game.restore(made, it.next().unwrap_or("0"));
         }
     }
 
@@ -521,7 +560,7 @@ impl Toy for Castells {
             info::Stroke::hold(1.4, 3.0, self.pinya_pt(0.8)),
         ];
         Some(info::Demo::new(
-            "A human tower in Tarragona. Hold fingers down to brace it.",
+            "A human tower in Tarragona. Put a finger down where it leans.",
             strokes,
         ))
     }
@@ -530,8 +569,8 @@ impl Toy for Castells {
         Some(info::Rules::lines(&[
             "In Tarragona's old bullring, castellers stand on each other's shoulders, up to ten high. The child on top raises a hand, then all must come down whole.",
             "The rules are above.",
-            "Every finger is a pair of hands in the pinya, in your side's colour. More hands, a taller tower. Where it leans, put a finger down.",
-            "Towers brought down whole line up at your edge. A fall starts the count again.",
+            "Every finger is a pair of hands in the pinya, in your side's colour. When the tower leans your way, put a finger down there.",
+            "The child on top wears the colour of the hands that caught it. Brought down whole, it is yours. First to three towers wins the night.",
         ]))
     }
 
@@ -552,6 +591,7 @@ impl Toy for Castells {
                 "Segundo de Chomón, Pathé, 1909",
                 "Dolls brought to life one frame at a time. Chomón started out in Barcelona, in a small workshop colouring films.",
             )
+            .at(2.35, 48.86)
             .see(
                 "Read about Chomón",
                 "https://en.wikipedia.org/wiki/Segundo_de_Chom%C3%B3n",
@@ -561,6 +601,7 @@ impl Toy for Castells {
                 "Gralla and timbal, on a Pathé disc",
                 "The tune tells the people inside the tower how far it has got. Here it is cut acoustically, as Pathé's 90 rpm discs were.",
             )
+            .here()
             .see(
                 "Read about the toc",
                 "https://ca.wikipedia.org/wiki/Toc_de_castells",
@@ -570,6 +611,7 @@ impl Toy for Castells {
                 "UNESCO, inscribed in 2010",
                 "Human towers of six to ten levels, built by amateur colles across Catalonia. Anyone is welcome in the pinya.",
             )
+            .here()
             .see(
                 "Read UNESCO's page",
                 "https://ich.unesco.org/en/RL/castells-00364",

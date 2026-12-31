@@ -6,7 +6,7 @@
 //! ordinary clothes, as anyone may join.
 
 use crate::dolls::{Doll, Pen, FOLRE_SHIRT, SHIRT, WHITE};
-use crate::game::{Outcome, Rng};
+use crate::game::Rng;
 use crate::tower::{Castell, Stage, FOLRE, LEVEL};
 use toy_kit::paint::pm;
 
@@ -168,7 +168,10 @@ fn climbing(c: &Castell, l: u8, i: usize, g: f64, s: f64, at: [f64; 2]) -> Doll 
         [hip[0] + 0.12 * s, hip[1] - (0.6 - 0.2 * step) * s],
     ];
     d.moved = 1.0;
-    let _ = l;
+    if l + 2 >= c.plan.levels {
+        // the pom de dalt climbing in the colours of whoever holds the tower best
+        d.dye = c.colours();
+    }
     d
 }
 
@@ -233,6 +236,10 @@ fn standing(c: &Castell, l: u8, i: usize, n: usize, s: f64, at: [f64; 2]) -> Dol
     let mut d = Doll::standing(hip, z, s, if kid { WHITE } else { SHIRT });
     d.helmet = kid;
     d.tilt = tilt;
+    if kid {
+        // the pom de dalt in the colours of whoever holds the tower best: once the hand is up, whose it is
+        d.dye = c.colours();
+    }
     let sh = d.shoulders();
     let fy = feet(c, l);
     let (fdx, _) = bend(c, fy);
@@ -349,10 +356,14 @@ pub fn member(c: &Castell, m: &Member, t: f64) -> Doll {
     }
     match c.stage {
         Stage::Fallen if c.age < 3.5 => {
-            d.tilt = inx * 0.1;
-            d.bow = 0.0;
+            // catching: arms forward at the chest into the pile, heads down, not up in the air
+            d.tilt = inx * 0.22;
+            d.bow = 0.7;
             let sh = d.shoulders();
-            d.hands = [[sh[0] - 0.15, sh[1] + 0.5], [sh[0] + 0.15, sh[1] + 0.55]];
+            d.hands = [
+                [sh[0] + inx * 0.4 - 0.12, sh[1] - 0.12],
+                [sh[0] + inx * 0.4 + 0.12, sh[1] - 0.1],
+            ];
         }
         Stage::Aleta if c.carregat && m.seed < 0.25 && m.z < 0.0 => {
             // the hand is up: the far side of the plaza's people throw theirs up too
@@ -361,7 +372,9 @@ pub fn member(c: &Castell, m: &Member, t: f64) -> Doll {
             let sh = d.shoulders();
             d.hands = [[sh[0] - 0.2, sh[1] + 0.5], [sh[0] + 0.2, sh[1] + 0.52]];
         }
-        Stage::Done if c.age < 3.0 && m.seed < 0.6 => {
+        _ if c.fete.is_some() && m.seed < 0.6
+            || c.stage == Stage::Done && c.age < 3.0 && m.seed < 0.6 =>
+        {
             // cheering: arms up, waving at their own pace
             let w = (t * (5.0 + 3.0 * m.seed) + m.seed * 9.0).sin() * 0.15;
             d.tilt = 0.0;
@@ -425,6 +438,25 @@ pub fn joiner(c: &Castell, j: &crate::tower::Joiner) -> Doll {
     d.moved = 1.0;
     d.dye = Some(j.seat);
     d.shirt = shirt;
+    if let Some(w) = c.fete {
+        let sh = d.shoulders();
+        if w == j.seat {
+            // the night's winners: upright, both arms up, bobbing
+            let b = (c.t * 6.0 + k * 5.0).sin() * 0.08;
+            d.tilt = 0.0;
+            d.bow = 0.0;
+            d.hip[1] += 0.1 + b;
+            d.hands = [
+                [sh[0] - 0.25, sh[1] + 0.6 + b],
+                [sh[0] + 0.25, sh[1] + 0.62 + b],
+            ];
+        } else {
+            // the rest stand back, arms down, and clap the winners
+            d.tilt = 0.0;
+            d.bow = 0.3;
+            d.hands = [[sh[0] - 0.12, sh[1] - 0.3], [sh[0] + 0.12, sh[1] - 0.3]];
+        }
+    }
     d
 }
 
@@ -451,62 +483,6 @@ pub fn bodies(c: &Castell, out: &mut Vec<Doll>) {
         ];
         d.moved = 1.0;
         out.push(d);
-    }
-}
-
-/// The towers made, chalked along the barrera: each a little castell of its height, three dots a level,
-/// the pom de dalt narrowing; one only loaded (carregat) is chalked without the ground line under it.
-pub fn tally(pen: &mut Pen, made: &[Outcome], record: u8) {
-    let v = pen.v;
-    let chalk = pm([0.95, 0.93, 0.86, 0.9]);
-    let dot = (0.035 * v.s) as f32;
-    // the barrera's face, in screen metres above the sand's front edge (camera.wgsl paints it there)
-    let left = v.world_x(v.size[0] * 0.08 + 40.0 * v.ppp);
-    let step = 0.55;
-    for (k, o) in made.iter().enumerate() {
-        let levels = o.levels();
-        let x0 = left + k as f64 * step;
-        if v.px([x0 + 0.3, 0.0], 0.0)[0] > v.size[0] * 0.8 {
-            break;
-        }
-        for l in 1..=levels {
-            let n = if l == levels || l + 1 == levels {
-                1
-            } else if l + 2 == levels {
-                2
-            } else {
-                3
-            };
-            for i in 0..n {
-                let x = x0 + (i as f64 - (n as f64 - 1.0) * 0.5) * 0.1;
-                let y = 2.0 + l as f64 * 0.085;
-                let q = v.px([x, y], 0.0);
-                pen.p
-                    .disc([q[0] as f32, q[1] as f32], dot, 0.8 * v.ppp as f32, chalk);
-            }
-        }
-        if matches!(o, Outcome::Descarregat(_)) && levels == record {
-            // tonight's record, ringed
-            let q = v.px([x0, 2.0 + levels as f64 * 0.045], 0.0);
-            pen.p.ring(
-                [q[0] as f32, q[1] as f32],
-                (0.5 * levels as f64 * 0.085 * v.s) as f32 + dot * 2.0,
-                dot * 0.5,
-                0.8 * v.ppp as f32,
-                chalk,
-            );
-        }
-        if matches!(o, Outcome::Descarregat(_)) {
-            let a = v.px([x0 - 0.17, 2.0], 0.0);
-            let b = v.px([x0 + 0.17, 2.0], 0.0);
-            pen.p.line(
-                [a[0] as f32, a[1] as f32],
-                [b[0] as f32, b[1] as f32],
-                dot * 0.6,
-                0.8 * v.ppp as f32,
-                chalk,
-            );
-        }
     }
 }
 

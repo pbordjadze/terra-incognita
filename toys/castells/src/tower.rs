@@ -41,9 +41,20 @@ pub const WARN: f64 = 0.55;
 pub const HANG: f64 = 1.3;
 /// How long the pinya takes to form round the baixos (s): the time fingers have to gather before the climb.
 pub const FORMING: f64 = 2.2;
+/// A finger held this long is bracing (s); a quicker one is only a push, and claims nothing.
+pub const HOLDING: f64 = 0.4;
+/// The least claim (a share of a fall held off, times seconds) that wins a tower: below it the tower is the
+/// colla's own, and nobody's at the table.
+pub const CLAIM: f64 = 0.015;
+/// How fast a held hand's claim fades (s): it claims for the lean it came down against.
+pub const FRESH: f64 = 1.6;
+/// How far toward a hand's side the tower must lean when it comes down for it to be a save.
+pub const SAVE: f64 = 0.15;
+/// The most seats the tower keeps claims for.
+pub const SEATS: usize = 6;
 
 /// What the colla's own pinya holds, the instability a level adds, and what each finger brings.
-const K0: f64 = 7.9;
+const K0: f64 = 6.6;
 const KG: f64 = 0.18;
 const KF: f64 = 1.15;
 const K_FOLRE: f64 = 3.0;
@@ -112,6 +123,10 @@ pub struct Hand {
     pub since: f64,
     /// whose: the seat the finger came down in
     pub seat: u8,
+    /// how much of the tower's lean this hand has caught where it leaned (its save)
+    pub caught: f64,
+    /// it came down as the tower leaned toward it, at least `SAVE` of a fall: only such a hand can catch
+    pub saving: bool,
 }
 
 /// A doll the finger brought: it runs in, braces, and steps back when the finger lifts.
@@ -190,6 +205,17 @@ pub struct Castell {
     pub reach: f64,
     /// how long the tower has been in danger (s; 0 when it isn't)
     pub warn: f64,
+    /// each seat's claim on this tower: its best catch over the climb, a hand that came down where the tower
+    /// leaned and held it there (one save counts, so more fingers or more tries win nothing more)
+    pub claim: [f64; SEATS],
+    /// whose the tower is: the seat whose hands held it best when the enxaneta's hand went up (None: the
+    /// colla's own, or not up yet)
+    pub crown: Option<u8>,
+    /// the night is won: the seat whose colla the plaza cheers (set by the game)
+    pub fete: Option<u8>,
+    /// the seats that reach both sides of the pinya (the bottom and top of the screen): their catches count
+    /// half, as they can catch a lean either way and the side seats only theirs (set by the game)
+    pub spans: [bool; SEATS],
 }
 
 impl Castell {
@@ -216,6 +242,10 @@ impl Castell {
             bold: false,
             reach: REACH,
             warn: 0.0,
+            claim: [0.0; SEATS],
+            crown: None,
+            fete: None,
+            spans: [false; SEATS],
         }
     }
 
@@ -227,11 +257,27 @@ impl Castell {
         self.lean = 0.0;
         self.turn = 0.0;
         self.warn = 0.0;
+        self.claim = [0.0; SEATS];
+        self.crown = None;
         self.bodies.clear();
         self.carregat = false;
         self.gathered = self.hands.len();
         self.bold = self.rng.unit() < 0.35;
         self.plan = Plan::for_hands(self.gathered, self.bold);
+    }
+
+    /// The tableau at the night's end: the last tower standing whole again, still, the hand up in
+    /// `crown`'s colours (it stays so until the next `form`).
+    pub fn raise(&mut self, crown: Option<u8>) {
+        self.stage = Stage::Aleta;
+        self.age = 1.0;
+        self.built = self.plan.levels as f64;
+        self.carregat = true;
+        self.crown = crown;
+        self.lean = 0.0;
+        self.turn = 0.0;
+        self.warn = 0.0;
+        self.bodies.clear();
     }
 
     pub fn standing(&self) -> bool {
@@ -248,6 +294,50 @@ impl Castell {
             Stage::Fallen if self.carregat => Some(Outcome::Carregat(self.plan.levels)),
             Stage::Fallen => Some(Outcome::Intent(self.plan.levels)),
             _ => None,
+        }
+    }
+
+    /// The seat whose hands hold the tower best so far, if its claim is enough and more than any other's.
+    pub fn leader(&self) -> Option<u8> {
+        let (mut best, mut second, mut who) = (0.0, 0.0, None);
+        for (k, &c) in self.claim.iter().enumerate() {
+            if c > best {
+                second = best;
+                best = c;
+                who = Some(k as u8);
+            } else if c > second {
+                second = c;
+            }
+        }
+        who.filter(|_| best >= CLAIM && best > second + 1e-9)
+    }
+
+    /// Whose colour the enxaneta wears: the crown once her hand is up, the leader as she climbs.
+    pub fn colours(&self) -> Option<u8> {
+        if self.carregat {
+            self.crown
+        } else {
+            self.leader()
+        }
+    }
+
+    /// Each hand's catch, this step: a hand that came down where the tower leans catches it, most just after
+    /// it lands; a seat's claim is its best catch (one save, however many fingers or tries).
+    fn hold_claims(&mut self, dt: f64) {
+        let s = self.lean.signum();
+        let o = self.over_by();
+        let (t, reach) = (self.t, self.reach);
+        for h in self.hands.iter_mut() {
+            if !h.saving || t - h.since < HOLDING {
+                continue;
+            }
+            // the save, not the standing there: a hand held on and on still braces, but catches ever less
+            let fresh = (-(t - h.since - HOLDING) / FRESH).exp();
+            let k = (h.seat as usize).min(SEATS - 1);
+            let half = if self.spans[k] { 0.5 } else { 1.0 };
+            let w = ((h.x / reach).clamp(-1.0, 1.0) * s).max(0.0) * fresh * half;
+            h.caught += dt * o * o * w;
+            self.claim[k] = self.claim[k].max(h.caught);
         }
     }
 
@@ -309,6 +399,8 @@ impl Castell {
             x,
             since: self.t,
             seat,
+            caught: 0.0,
+            saving: self.standing() && self.lean * x > 0.0 && self.over_by() >= SAVE,
         });
         self.gathered = self.gathered.max(self.hands.len());
         let more = Plan::for_hands(self.gathered, self.bold);
@@ -414,6 +506,10 @@ impl Castell {
         self.age += dt;
         self.gasp += dt;
         self.run_joiners(dt);
+        if self.fete.is_some() {
+            // the tableau holds still
+            return;
+        }
         match self.stage {
             Stage::Forming => {
                 if self.age > FORMING {
@@ -427,6 +523,7 @@ impl Castell {
             Stage::Climbing => self.climbing(dt),
             Stage::Aleta => {
                 if !self.carregat && self.age > 0.6 {
+                    self.crown = self.leader();
                     self.carregat = true;
                     self.events.push(Event::Aleta);
                 }
@@ -440,6 +537,9 @@ impl Castell {
             Stage::Descending => self.descending(dt),
             Stage::Done => {}
             Stage::Fallen => self.run_bodies(dt),
+        }
+        if matches!(self.stage, Stage::Climbing) {
+            self.hold_claims(dt);
         }
         if self.standing() {
             self.sway(dt);
@@ -660,3 +760,7 @@ mod grow {
         assert_eq!(c.plan.levels, 9, "{:?} built {}", c.plan, c.built);
     }
 }
+
+#[cfg(test)]
+#[path = "tower_claims.rs"]
+mod claims;

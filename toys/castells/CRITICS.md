@@ -75,3 +75,60 @@ Evidence (`party-toys/castells/`): `start.mp4` (alone, the opening 30 s with sou
 on the table, three players' fingers and dyes, their rows), `r2-leaning.png` and `r2-fallen.png` (a phone round
 the table: a side lets go, the tower hangs over, then the iris on the pile), `r2-alone-made.png` (alone, a six
 brought down whole: its mark, the record line, the barrera's ringed chalk), `r2-fall.mp4`, `pitch.png`.
+
+**Verdict, round 2 (ship: no).** The iPad still of three seats is a real party image (a sepia arena under
+arcades, a white tower in a dark crowd, coloured dolls per player at the front); the phone's leaning nine is the
+best frame; the lean as warning landed (it leans about 2 s before it goes, toward the side that let go), and the
+wait after a fall improved. But nobody new can read who is winning: each seat's tally is an abstract dot-bottle
+at its edge; there is no visible ending, so nothing to call "another round"; the chrome (rings, dot clusters,
+bars at every edge) takes decoding. Ranked: (1) each seat's levels as a number or stacked figures in its colour,
+and one clear winner moment, such as the enxaneta's raised hand in the winner's colour; (2) a real ending, first
+to X or best of three, then a final tableau; (3) a thin vertical seam in the stands; (4) the crowd sways on the
+side the tower leans to; (5) break up the tiled stands. Sound: the swell after a fall, with the pinya's arms
+going up, reads as cheering the fall: make the fall a gasp, and the cheer come with a tower crowned. And the
+playtest bots (Dec 29): an idle table held more towers in a row than any touching one.
+
+## Round 3
+
+What changed, by the verdict's list:
+
+- **The game (the playtest).** Each seat is now a colla of its own in the one pinya (`Play::Against`, first to
+  three). A tower is won by the seat whose hand *caught* it: a finger put down on the side the tower leans to,
+  while it leans at least 15% of the way to a fall, earns most just after it lands, by how far over the tower is
+  (squared); a seat's claim is its best single catch, so more fingers or more tries win nothing more, and a
+  finger held on and on still braces but earns ever less. A seat spanning the whole width (the bottom, the top)
+  can catch either way, so its catches count half. A fall, or a tower nobody caught, is nobody's. The colla's
+  own pinya holds a little less (an idle table's towers fall about a third of the time), so the tower leans
+  often enough to be caught. `examples/claims.rs` measures it without pictures (150 towers a lineup): idle,
+  a finger held still, two held wide and a masher win 0%; a person catching wins about 40% alone, 33-37% each
+  against another, and beats a lift-and-replace thumb 34-18%; mashing beside them makes 55% of towers fall.
+  The kit's playtest (240 s, two seeds): no idle, mash, tapper or holder seat won a tower; a swiper 2 of 18,
+  flail 1-3 (one night won by flail in every seat). It flags "every thumb wins about as often (0-11%)": every bot loses, because winning needs aim.
+- **(1) Who is winning.** At each played seat's edge, the right way up for that player, in its dye: a little
+  chalk casteller, arm raised, for each tower it has won, on three chalk marks (room to the night's three).
+  The pom de dalt climbs dyed in the colours of the best catch so far, and once the enxaneta's hand is up the
+  tower is that seat's; brought down whole, its casteller is struck big into the row. The record line, the
+  strike-through, the climbing dots and the barrera's chalk tally are gone.
+- **(2) The ending.** The third tower ends the night: the print is stencilled in the winner's dye, as Pathé
+  tinted a last reel; the last tower stands whole again, still, the winner's colours on top, the hand up; the
+  winner's row stands tall and bobs, the others' fade; the winner's dolls raise both arms, the rest stand back;
+  the plaza claps on. After 6.5 s (or a touch after 2.5 s) a new night starts with clean rows.
+- **(3) The seam.** The stands' sections were cut where a stepped warp jumped, a seam wherever it missed a
+  stairway: the warp is smooth now, so every edge falls in its stairway. The print's wandering scratch, a thin
+  full-height line, is gone too (dust stays).
+- **(4) The crowd.** The stands on the side the tower leans toward rock and lift together, and stand out a little
+  from the muted rest, from a quarter of the way to a fall (not under Reduce Motion, which holds the stands still).
+- **(5) The stands.** Each section's rows have their own height and offset and its seats their own width.
+- **Sound.** The fall's cry is now a gasp: an unvoiced intake of breath, sharp in and gone in a fifth of a second,
+  then the bodies landing and a hush that stays until the next pinya. The pinya catches with arms forward at the
+  chest, not up. The roar and clapping come only at the aleta and with a tower down whole; the night's win claps
+  longer.
+- Text: the demo "A human tower in Tarragona. Put a finger down where it leans."; the rules say whose the tower
+  is and first to three. Museum labels carry their places (`.at`, `.here`).
+
+Evidence (`party-toys/castells/`): `r3-night-end.mp4` (a phone round the table, three players, the last
+tower of the night with sound: the climb in green, the descent, the third green casteller, the tableau, the next
+night's clean rows), `r3-phone-leaning.png`, `r3-phone-crowned.png`, `r3-phone-scored.png`,
+`r3-phone-tableau.png`, `r3-ipad-high.png` (an iPad, three seats, the pom de dalt in green over a nine),
+`r3-ipad-tableau.png`, `pitch.png`. All from `plans/night.json` (and an iPad night) written by
+`tools/toys/castells/table_plan.py`, which plays each person over the toy's trace.
