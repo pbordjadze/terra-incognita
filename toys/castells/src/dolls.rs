@@ -75,6 +75,8 @@ pub struct Pen<'a> {
     pub strip: f64,
     /// each dye's stencil laid a little off the picture this print (px)
     pub reg: [[f64; 2]; 6],
+    /// how strongly the dye takes where it is brushed (0..1; faint for the night's losers at its end)
+    pub dye_alpha: f32,
 }
 
 /// A doll's pose, all in world metres.
@@ -206,7 +208,8 @@ impl Pen<'_> {
         let c = DYES[k];
         // the dye spreads a little past the stencil's edge
         let r = (r * STRIP + 0.5) as f32;
-        self.p.line(q(a), q(b), r, 0.9, [c[0], c[1], c[2], 0.92]);
+        let k = self.dye_alpha.clamp(0.0, 1.0);
+        self.p.line(q(a), q(b), r, 0.9, [c[0], c[1], c[2], k]);
     }
 
     /// The whole picture `size` (px) stencilled in one dye, `alpha` of the way.
@@ -226,7 +229,7 @@ impl Pen<'_> {
     }
 
     /// A ring of dye, centre `c` and radius `r` on the picture (px).
-    pub fn stencil_ring(&mut self, c: [f64; 2], r: f64, w: f64, dye: u8) {
+    pub fn stencil_ring(&mut self, c: [f64; 2], r: f64, w: f64, dye: u8, alpha: f32) {
         let k = (dye as usize).min(DYES.len() - 1);
         let o = self.reg[k];
         let q = [
@@ -239,7 +242,7 @@ impl Pen<'_> {
             (r * STRIP) as f32,
             (w * STRIP + 0.6) as f32,
             0.9,
-            [col[0], col[1], col[2], 0.92],
+            [col[0], col[1], col[2], alpha],
         );
     }
 

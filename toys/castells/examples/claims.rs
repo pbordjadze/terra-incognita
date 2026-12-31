@@ -1,5 +1,5 @@
 //! Who wins a tower, without pictures: rounds of the castell played by a few kinds of seat, and how often
-//! each kind's seat is crowned (the tower brought down whole and that seat's hands held it best where it
+//! each kind's seat is crowned (the enxaneta's hand up while that seat's hands held it best where it
 //! leaned), how often it falls, and how often it is nobody's. To tune `tower::CLAIM` and the claims.
 //! `cd toys && cargo run --release -p castells --example claims [-- <rounds a lineup>]`
 //!
@@ -120,8 +120,10 @@ fn lineup(kinds: &[Kind], rounds: u64) {
             t += dt;
             if let Some(o) = c.over() {
                 match (o, c.crown) {
-                    (Outcome::Descarregat(_), Some(w)) => crowned[w as usize] += 1,
-                    (Outcome::Descarregat(_), None) => nobody += 1,
+                    (Outcome::Descarregat(_) | Outcome::Carregat(_), Some(w)) => {
+                        crowned[w as usize] += 1
+                    }
+                    (Outcome::Descarregat(_) | Outcome::Carregat(_), None) => nobody += 1,
                     _ => fell += 1,
                 }
                 break;

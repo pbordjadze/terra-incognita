@@ -160,15 +160,16 @@ impl Game {
         }
     }
 
-    /// The tower ended so, crowned for `crown` (the seat whose hands held it when the hand went up): down
-    /// whole, it is that seat's; fallen, or held by no one, it is nobody's.
+    /// The tower is decided, crowned for `crown` (the seat whose hands held it when the hand went up): the
+    /// hand up (carregat) or down whole, it is that seat's; fallen before the hand, or held by no one, it is
+    /// nobody's. Called once a tower: when the enxaneta's hand goes up, or when it falls before.
     pub fn point(&mut self, o: Outcome, crown: Option<u8>, t: f64) {
         if !self.m.playing() {
             return;
         }
         let who = crown
             .map(usize::from)
-            .filter(|&i| matches!(o, Outcome::Descarregat(_)) && self.m.is_in(i));
+            .filter(|&i| !matches!(o, Outcome::Intent(_)) && self.m.is_in(i));
         match who {
             Some(i) => {
                 self.won_at = Some((t, i));
@@ -188,7 +189,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_tower_down_whole_is_its_crowns_and_a_fall_is_nobodys() {
+    fn a_tower_crowned_is_its_crowns_and_a_fall_is_nobodys() {
         let mut g = Game::new([400.0, 800.0]);
         g.m.touch(0.0);
         let _ = g.take_events();
@@ -197,9 +198,12 @@ mod tests {
         g.update(1.0 + CHEER + 0.1);
         assert!(g.playing());
         g.point(Outcome::Carregat(8), Some(1), 10.0);
+        assert_eq!(g.m.scores(), &[0, 2, 0], "the hand up is enough");
         g.update(10.0 + CHEER + 0.1);
         g.point(Outcome::Descarregat(6), None, 20.0);
-        assert_eq!(g.m.scores(), &[0, 1, 0]);
+        g.update(20.0 + CHEER + 0.1);
+        g.point(Outcome::Intent(9), Some(2), 30.0);
+        assert_eq!(g.m.scores(), &[0, 2, 0]);
     }
 
     #[test]

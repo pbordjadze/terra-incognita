@@ -480,8 +480,9 @@ impl Castell {
         let base = match (down, kid) {
             (false, false) => 3.0,
             (false, true) => 2.0,
-            (true, false) => 2.2,
-            (true, true) => 1.5,
+            // coming down is quicker than going up: one after another, down the outside
+            (true, false) => 1.0,
+            (true, true) => 0.6,
         };
         if self.on[GRALLA] {
             base

@@ -103,10 +103,34 @@ impl Row<'_> {
     }
 }
 
+/// A row's figures' height and how far in from its edge they stand (points).
+fn row_size(big: bool) -> (f64, f64) {
+    if big {
+        (50.0, 26.0)
+    } else {
+        (34.0, 18.0)
+    }
+}
+
+/// Whether a ring `r` points round `at` (screen points) lies over any played seat's row.
+fn over_a_row(game: &Game, at: [f64; 2], r: f64, big: bool) -> bool {
+    let (h, inset) = row_size(big);
+    let half = h * 0.85 * 1.35 + h * 0.5;
+    game.seats.iter().enumerate().any(|(i, seat)| {
+        if !game.sat.get(i).copied().unwrap_or(false) {
+            return false;
+        }
+        let q = seat.to_local(at);
+        let mid = seat.size()[0] * 0.5;
+        let dx = ((q[0] - mid).abs() - half).max(0.0);
+        let dy = (q[1] - (inset + h * 1.6)).max(0.0) + (-q[1]).max(0.0);
+        (dx * dx + dy * dy).sqrt() < r
+    })
+}
+
 /// Every played seat's row: a figure for each tower it has won, room for the rest.
 pub fn rows(pen: &mut Pen, game: &Game, t: f64, ppp: f64, big: bool) {
-    let h = if big { 50.0 } else { 34.0 };
-    let inset = if big { 26.0 } else { 18.0 };
+    let (h, inset) = row_size(big);
     let gap = h * 0.85;
     let winner = game.winner();
     let scores = game.m.scores();
@@ -125,7 +149,7 @@ pub fn rows(pen: &mut Pen, game: &Game, t: f64, ppp: f64, big: bool) {
         // at the night's end the winner's row stands tall; the others' fade
         let (k, alpha) = match winner {
             Some(w) if w == i => (1.35 + 0.08 * (t * 3.0).sin(), 1.0),
-            Some(_) => (0.85, 0.35),
+            Some(_) => (0.85, 0.55),
             None => (1.0, 1.0),
         };
         let fresh = match game.won_at {
@@ -152,20 +176,89 @@ pub fn rows(pen: &mut Pen, game: &Game, t: f64, ppp: f64, big: bool) {
     }
 }
 
-/// A ring of dye under each finger, the seat's own: drawn on the print round the fingertip.
-pub fn rings(pen: &mut Pen, fingers: &[Finger], t: f64, ppp: f64) {
+/// A ring of dye under each finger, the seat's own: drawn on the print round the fingertip, faint where it
+/// would lie over a row of the score (drawn after it, on top).
+pub fn rings(pen: &mut Pen, fingers: &[Finger], game: &Game, t: f64, ppp: f64, big: bool) {
     for f in fingers.iter().take(RINGS) {
         let c = [f.at[0] * ppp, f.at[1] * ppp];
         // it lands wide and closes in on the finger
         let age = (t - f.since).clamp(0.0, 0.4) / 0.4;
-        let r = (46.0 - 10.0 * age) * ppp;
+        let r_pt = 46.0 - 10.0 * age;
+        let r = r_pt * ppp;
+        let k = if over_a_row(game, f.at, r_pt + 4.0, big) {
+            0.22
+        } else {
+            1.0
+        };
         pen.p.ring(
             [c[0] as f32, c[1] as f32],
             r as f32,
             (3.0 * ppp) as f32,
             (1.0 * ppp) as f32,
-            pm([CHALK[0], CHALK[1], CHALK[2], 0.85]),
+            pm([CHALK[0], CHALK[1], CHALK[2], 0.85 * k]),
         );
-        pen.stencil_ring(c, r, 5.0 * ppp, f.seat);
+        pen.stencil_ring(c, r, 5.0 * ppp, f.seat, 0.92 * k);
+    }
+}
+
+/// The sign at the very start, chalked on the print as the score is: a hand pointing down at the pinya on
+/// the side the tower leans, pressing, and a ring where its finger lands. `at` in points, `alpha` its
+/// strength.
+pub fn hint(pen: &mut Pen, at: [f64; 2], t: f64, ppp: f64, alpha: f64, still: bool) {
+    if alpha <= 0.01 {
+        return;
+    }
+    // it presses down and lifts, about once a second (held still under Reduce Motion)
+    let press = if still {
+        1.0
+    } else {
+        let u = (t * 0.9).fract();
+        ((u - 0.35) / 0.15).clamp(0.0, 1.0) * ((0.9 - u) / 0.15).clamp(0.0, 1.0)
+    };
+    let a = alpha.clamp(0.0, 1.0) as f32;
+    // the painter premultiplies: chalk as it is, and a dark edge under it so it stands off the crowd
+    let chalk = |k: f32| [CHALK[0], CHALK[1], CHALK[2], a * k];
+    let edge = [0.08, 0.06, 0.05, 0.7 * a];
+    let p = |q: [f64; 2]| {
+        [
+            (at[0] + q[0]) * ppp,
+            (at[1] + q[1] - 10.0 * (1.0 - press)) * ppp,
+        ]
+    };
+    let line = |pen: &mut Pen, a: [f64; 2], b: [f64; 2], w: f64, k: f32, dark: bool| {
+        let (pa, pb) = (p(a), p(b));
+        let (pa, pb) = ([pa[0] as f32, pa[1] as f32], [pb[0] as f32, pb[1] as f32]);
+        if dark {
+            pen.p
+                .line(pa, pb, ((w + 2.5) * ppp) as f32, (1.2 * ppp) as f32, edge);
+        } else {
+            pen.p
+                .line(pa, pb, (w * ppp) as f32, (0.8 * ppp) as f32, chalk(k));
+        }
+    };
+    // the ring where it lands, wider while the finger is down
+    let r = (24.0 + 10.0 * press) * ppp;
+    let c = [(at[0] * ppp) as f32, (at[1] * ppp) as f32];
+    pen.p
+        .ring(c, r as f32, (5.0 * ppp) as f32, (1.2 * ppp) as f32, edge);
+    pen.p.ring(
+        c,
+        r as f32,
+        (2.6 * ppp) as f32,
+        (1.0 * ppp) as f32,
+        chalk(0.6 + 0.4 * press as f32),
+    );
+    // the hand from above: the pointing finger, the fist of the others, the thumb, the cuff
+    let hand: [([f64; 2], [f64; 2], f64, f32); 5] = [
+        ([0.0, -2.0], [0.0, -30.0], 4.5, 1.0),
+        ([1.0, -38.0], [3.0, -50.0], 11.5, 1.0),
+        ([-9.0, -36.0], [-14.0, -28.0], 3.8, 1.0),
+        ([3.0, -60.0], [5.0, -82.0], 8.0, 0.85),
+        ([-6.0, -63.0], [14.0, -64.0], 2.2, 1.0),
+    ];
+    for dark in [true, false] {
+        for &(a, b, w, k) in &hand {
+            line(pen, a, b, w, k, dark);
+        }
     }
 }

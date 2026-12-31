@@ -175,6 +175,49 @@ fn climbing(c: &Castell, l: u8, i: usize, g: f64, s: f64, at: [f64; 2]) -> Doll 
     d
 }
 
+/// A climber on the way down level `l`, upright, one hand above holding on and stepping down the outside of
+/// the level below: `g` 1 in place, 0 on the pinya's backs. In the crown's dye once the hand has been up.
+fn climbing_down(c: &Castell, l: u8, i: usize, g: f64, s: f64, at: [f64; 2]) -> Doll {
+    let side = if at[0] < -0.01 || (at[0].abs() <= 0.01 && i.is_multiple_of(2)) {
+        -1.0
+    } else {
+        1.0
+    };
+    let u = ease(g);
+    // first a little out from the level, then straight down its outside
+    let out = (at[0].abs() + 0.32 * s) * side;
+    let x = out + (at[0] - out) * ((u - 0.85) / 0.15).clamp(0.0, 1.0);
+    let y = 1.55 + (at[1] - 1.55) * u;
+    let (dx, tilt) = bend(c, y);
+    let hip = [x + dx, y];
+    let kid = l + 2 >= c.plan.levels;
+    let mut d = Doll::standing(hip, 0.3, s, if kid { WHITE } else { SHIRT });
+    d.helmet = kid;
+    d.tilt = tilt;
+    let step = if ((g * 7.0).round() as i64).rem_euclid(2) == 0 {
+        1.0
+    } else {
+        -1.0
+    };
+    let sh = d.shoulders();
+    // one hand up on the level it is leaving, the other at the shoulder of the one below
+    d.hands = [
+        [hip[0] - side * 0.16 * s, sh[1] + (0.42 + 0.1 * step) * s],
+        [hip[0] - side * 0.2 * s, sh[1] - 0.05 * s],
+    ];
+    d.feet = [
+        [hip[0] - 0.1 * s, hip[1] - (0.7 + 0.12 * step) * s],
+        [hip[0] + 0.1 * s, hip[1] - (0.7 - 0.12 * step) * s],
+    ];
+    d.moved = 0.6;
+    if c.carregat {
+        d.dye = c.crown;
+    } else if kid {
+        d.dye = c.colours();
+    }
+    d
+}
+
 /// The tower's people now, back to front.
 pub fn tower(c: &Castell, out: &mut Vec<Doll>) {
     if matches!(c.stage, Stage::Fallen) {
@@ -208,7 +251,9 @@ pub fn tower(c: &Castell, out: &mut Vec<Doll>) {
             let g = if here >= 1.0 {
                 1.0
             } else if descending {
-                ((here - lag * 0.6) / (1.0 - 0.36)).clamp(0.0, 1.0)
+                // one at a time: the outer ones first, then the middle
+                let k = [0, 2, 1][i.min(2)].min(n - 1) as f64;
+                (1.0 - ((1.0 - here) * n as f64 - k)).clamp(0.0, 1.0)
             } else {
                 ((here - lag) / (1.0 - 0.36)).clamp(0.0, 1.0)
             };
@@ -218,7 +263,11 @@ pub fn tower(c: &Castell, out: &mut Vec<Doll>) {
             if g < 1.0 {
                 // set by hand a few poses a climb, each held: a climber jumps from pose to pose
                 let g = ((g * 7.0).floor() / 7.0).max(0.05);
-                out.push(climbing(c, l, i, g, s, *at));
+                if descending {
+                    out.push(climbing_down(c, l, i, g, s, *at));
+                } else {
+                    out.push(climbing(c, l, i, g, s, *at));
+                }
                 continue;
             }
             out.push(standing(c, l, i, n, s, *at));

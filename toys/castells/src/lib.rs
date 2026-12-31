@@ -68,6 +68,14 @@ pub struct Castells {
     still: bool,
     /// the camera's pixels a metre, easing to fit each round's tower
     zoom: f64,
+    /// this tower is decided (the hand went up, or it fell before): it scores once
+    scored: bool,
+    /// the round's pause is over but the tower is still coming down: the next pinya forms once it is down
+    next: bool,
+    /// a finger has come down since the toy opened: the chalk hand that shows where stops
+    touched: bool,
+    /// the side (−1 left, 1 right) the chalk hand shows: where the tower last leaned far enough to see
+    hint: f64,
     /// `CASTELLS_TRACE` set: each step's tower and score on stderr, for `tools/toys/castells/table_plan.py`
     trace: bool,
 }
@@ -134,6 +142,7 @@ impl Castells {
         near.sort_by(|a, b| a.z.total_cmp(&b.z));
         dolls.extend(near);
         scene::bodies(c, &mut dolls);
+        let hint_at = self.pinya_pt(0.78 * self.hint);
         let seed = if self.still { 7 } else { d as u64 };
         let mut reg = [[0.0; 2]; 6];
         let mut r = Rng::new(seed ^ 0x57E2);
@@ -148,20 +157,41 @@ impl Castells {
             miss: if self.still { 0.0 } else { 0.012 },
             strip: v.size[1],
             reg,
+            dye_alpha: 0.92,
         };
-        scene::shadow(&mut pen, scene::OUTER);
-        for doll in &dolls {
-            pen.doll(doll);
-        }
-        self.dolls = dolls;
-        let big = v.size[0].min(v.size[1]) / self.ppp >= 700.0;
-        if let Some((w, for_s)) = self.game.won_for() {
-            // the night won: the print stencilled in the winner's dye, coming in, then going as it ends
+        let won = self.game.won_for();
+        if let Some((w, for_s)) = won {
+            // the night won: the print stencilled in the winner's dye, coming in, then going as it ends;
+            // under the dolls' own dyes, so the others' colours still show, faintly
             let k = (for_s / 0.8).min(1.0) * ((game::WON - for_s) / 0.8).clamp(0.0, 1.0);
             pen.wash(w as u8, 0.8 * k, v.size);
         }
+        scene::shadow(&mut pen, scene::OUTER);
+        for doll in &dolls {
+            pen.dye_alpha = match (won, doll.dye) {
+                (Some((w, _)), Some(k)) if k as usize != w => 0.6,
+                _ => 0.92,
+            };
+            pen.doll(doll);
+        }
+        pen.dye_alpha = 0.92;
+        self.dolls = dolls;
+        let big = v.size[0].min(v.size[1]) / self.ppp >= 700.0;
+        if !self.touched && self.t < HINT {
+            // the very start: a chalk hand on the side the tower leans, where a finger goes
+            let o = (self.tower.over_by() / tower::SAVE).min(1.0);
+            let fade = ((HINT - self.t) / 1.5).clamp(0.0, 1.0) * (self.t / 0.8).min(1.0);
+            marks::hint(
+                &mut pen,
+                hint_at,
+                self.t,
+                self.ppp,
+                (0.55 + 0.45 * o) * fade,
+                self.still,
+            );
+        }
+        marks::rings(&mut pen, &self.fingers, &self.game, self.t, self.ppp, big);
         marks::rows(&mut pen, &self.game, self.t, self.ppp, big);
-        marks::rings(&mut pen, &self.fingers, self.t, self.ppp);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
             &ctx.gpu,
@@ -190,22 +220,29 @@ impl Castells {
                     vel: v as f32 * 0.6,
                 }),
                 Event::Aleta => {
+                    // the hand is up: the tower is decided, the crown's casteller struck into its row now
                     self.toc.set(Part::Aleta, t, &self.sound);
-                    self.sound.hit(Hit::Voice { kind: 1, vel: 0.7 });
-                    ctx.feel(Haptic::Firm);
-                }
-                Event::Down => {
-                    // crowned and down whole: the plaza's cheer, the clapping, the gralles' sortida
-                    self.toc.set(Part::Sortida, t, &self.sound);
-                    self.sound.hit(Hit::Voice { kind: 1, vel: 1.0 });
-                    self.sound.hit(Hit::Clap { secs: 5.0 });
-                    if let Some(o) = self.tower.over() {
+                    self.sound.hit(Hit::Voice { kind: 1, vel: 0.8 });
+                    if !self.scored {
+                        self.scored = true;
+                        let o = game::Outcome::Carregat(self.tower.plan.levels);
                         self.game.point(o, self.tower.crown, t);
+                        if self.tower.crown.is_some() {
+                            self.sound.hit(Hit::Clap { secs: 4.0 });
+                        }
                     }
                     if self.game.winner().is_some() {
                         // the night won: a longer roar and the clapping going on
+                        self.sound.hit(Hit::Voice { kind: 1, vel: 1.0 });
                         self.sound.hit(Hit::Clap { secs: 8.0 });
                     }
+                    ctx.feel(Haptic::Firm);
+                }
+                Event::Down => {
+                    // down whole: the plaza's cheer, the clapping, the gralles' sortida
+                    self.toc.set(Part::Sortida, t, &self.sound);
+                    self.sound.hit(Hit::Voice { kind: 1, vel: 1.0 });
+                    self.sound.hit(Hit::Clap { secs: 3.0 });
                     ctx.feel(Haptic::Firm);
                 }
                 Event::Fell { .. } => {
@@ -213,7 +250,8 @@ impl Castells {
                     // the plaza's gasp as it goes, then the bodies landing, then a hush: no cheering
                     self.sound.hit(Hit::Voice { kind: 2, vel: 1.0 });
                     self.sound.hit(Hit::Thud { vel: 1.0 });
-                    if let Some(o) = self.tower.over() {
+                    if let Some(o) = self.tower.over().filter(|_| !self.scored) {
+                        self.scored = true;
                         self.game.point(o, None, t);
                     }
                     ctx.feel(Haptic::Thud);
@@ -230,7 +268,54 @@ impl Castells {
         self.tower.events.clear();
     }
 
+    /// The match after the tower's step: the night's tableau, and the next pinya once the last tower is down.
+    fn run_rounds(&mut self, t: f64) {
+        self.game.update(t);
+        let fete = self.game.winner().map(|w| w as u8);
+        if fete.is_some() && self.tower.fete.is_none() {
+            // the night won: its last tower raised again for the photograph, the winner's colours on top
+            self.tower.raise(fete);
+            self.posed.clone_from(&self.tower);
+        }
+        // the night's tableau gives way to the next night's first pinya at once
+        let ended = self.tower.fete.is_some() && fete.is_none();
+        self.tower.fete = fete;
+        self.tower.spans = self.game.spans(self.size_pt()[0]);
+        for e in self.game.take_events() {
+            if e == RoundEvent::Go {
+                self.next = true;
+            }
+        }
+        // the next pinya forms as soon as the last tower is down (or its fall's iris has opened again)
+        let down = match self.tower.stage {
+            Stage::Done => self.tower.age > 0.5,
+            Stage::Fallen => self.tower.age > AFTER_IRIS + 0.4,
+            Stage::Forming | Stage::Climbing => true,
+            Stage::Aleta | Stage::Descending => ended,
+        };
+        if self.next && down {
+            self.new_round(t);
+        }
+    }
+
+    /// The tower and the score this step, on stderr (`CASTELLS_TRACE`).
+    fn print_trace(&self, t: f64) {
+        let c = &self.tower;
+        eprintln!(
+            "trace {t:.4} {:?} {} {:.4} {:.3} {:?} {:?} {:?}",
+            c.stage,
+            c.built.floor(),
+            c.lean,
+            c.over_by(),
+            c.claim.map(|x| (x * 1000.0).round() / 1000.0),
+            c.hands.iter().map(|h| (h.id, h.seat)).collect::<Vec<_>>(),
+            self.game.m.scores()
+        );
+    }
+
     fn new_round(&mut self, t: f64) {
+        self.scored = false;
+        self.next = false;
         self.tower.form();
         self.posed = self.tower.clone();
         self.toc.set(Part::Quiet, t, &self.sound);
@@ -315,6 +400,10 @@ impl Toy for Castells {
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
             zoom: 0.0,
+            scored: false,
+            next: false,
+            touched: false,
+            hint: 1.0,
             trace: std::env::var_os("CASTELLS_TRACE").is_some(),
         })
     }
@@ -343,6 +432,7 @@ impl Toy for Castells {
         let seat = self.game.seats.finger(&e).unwrap_or(0).min(5) as u8;
         match e.phase {
             Phase::Down => {
+                self.touched = true;
                 // after a fall, a touch starts the next run at once
                 self.game.touch(e.t);
                 self.game.sat(seat);
@@ -390,33 +480,13 @@ impl Toy for Castells {
             }
             self.stage = self.tower.stage;
         }
-        self.game.update(t);
-        let fete = self.game.winner().map(|w| w as u8);
-        if fete.is_some() && self.tower.fete.is_none() {
-            // the night won: its last tower raised again for the photograph, the winner's colours on top
-            self.tower.raise(fete);
-            self.posed.clone_from(&self.tower);
-        }
-        self.tower.fete = fete;
-        self.tower.spans = self.game.spans(self.size_pt()[0]);
-        for e in self.game.take_events() {
-            if e == RoundEvent::Go {
-                self.new_round(t);
-            }
-        }
+        self.run_rounds(t);
         self.run_iris(dt);
+        if self.tower.standing() && self.tower.over_by() > 0.12 {
+            self.hint = self.tower.lean.signum();
+        }
         if self.trace {
-            let c = &self.tower;
-            eprintln!(
-                "trace {t:.4} {:?} {} {:.4} {:.3} {:?} {:?} {:?}",
-                c.stage,
-                c.built.floor(),
-                c.lean,
-                c.over_by(),
-                c.claim.map(|x| (x * 1000.0).round() / 1000.0),
-                c.hands.iter().map(|h| (h.id, h.seat)).collect::<Vec<_>>(),
-                self.game.m.scores()
-            );
+            self.print_trace(t);
         }
         let pace = if self.tower.on[tower::GRALLA] {
             1.0
@@ -554,13 +624,11 @@ impl Toy for Castells {
     }
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
-        let strokes = vec![
-            info::Stroke::hold(0.4, 4.0, self.pinya_pt(-0.8)),
-            info::Stroke::hold(0.9, 3.5, self.pinya_pt(0.1)),
-            info::Stroke::hold(1.4, 3.0, self.pinya_pt(0.8)),
-        ];
+        // one finger, put down on the side the tower leans to: the catch
+        let side = if self.tower.lean < 0.0 { -0.8 } else { 0.8 };
+        let strokes = vec![info::Stroke::hold(0.6, 3.0, self.pinya_pt(side))];
         Some(info::Demo::new(
-            "A human tower in Tarragona. Put a finger down where it leans.",
+            "A human tower. When it leans, catch it: a finger down on that side.",
             strokes,
         ))
     }
@@ -570,7 +638,7 @@ impl Toy for Castells {
             "In Tarragona's old bullring, castellers stand on each other's shoulders, up to ten high. The child on top raises a hand, then all must come down whole.",
             "The rules are above.",
             "Every finger is a pair of hands in the pinya, in your side's colour. When the tower leans your way, put a finger down there.",
-            "The child on top wears the colour of the hands that caught it. Brought down whole, it is yours. First to three towers wins the night.",
+            "The child on top wears the colour of the hands that caught it. Once the child's hand is up, the tower is yours. First to three towers wins the night.",
         ]))
     }
 
@@ -640,6 +708,9 @@ impl Toy for Castells {
 fn sheet_size(size: [u32; 2]) -> [u32; 2] {
     [size[0], size[1] + size[1].div_ceil(4)]
 }
+
+/// How long the chalk hand shows at the start, if no finger comes down first (s).
+const HINT: f64 = 24.0;
 
 /// How long a fall's iris stays closed on the pile (s).
 const AFTER_IRIS: f64 = 1.8;

@@ -24,7 +24,11 @@ fn crowns(rounds: u64) -> [usize; 3] {
             }
             c.run(dt);
             if let Some(o) = c.over() {
-                if let (crate::game::Outcome::Descarregat(_), Some(w)) = (o, c.crown) {
+                if let (
+                    crate::game::Outcome::Descarregat(_) | crate::game::Outcome::Carregat(_),
+                    Some(w),
+                ) = (o, c.crown)
+                {
                     won[w as usize] += 1;
                 }
                 break;

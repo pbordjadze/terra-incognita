@@ -132,3 +132,47 @@ night's clean rows), `r3-phone-leaning.png`, `r3-phone-crowned.png`, `r3-phone-s
 `r3-phone-tableau.png`, `r3-ipad-high.png` (an iPad, three seats, the pom de dalt in green over a nine),
 `r3-ipad-tableau.png`, `pitch.png`. All from `plans/night.json` (and an iPad night) written by
 `tools/toys/castells/table_plan.py`, which plays each person over the toy's trace.
+
+**Verdict, round 3 (ship: no, but close; what's left is polish and pacing).** The ending stencilled in the
+winner's dye is the best frame the toy has had; the chalk tallies read; the cheer now comes with the win. Ranked:
+(1) keep the winner's dye on the climbers through the descent, and bring the casteller in the moment the hand
+goes up, not after the tower is down; (2) make the descent read as a climb-down (upright, one at a time, shorter)
+and cut the empty pinya's two seconds: the last 7 s before the win looked like a collapse, then the table was
+told it won; (3) the finger rings cover the players' own tallies (red's ring on red's row on the phone, green's on
+the iPad); (4) the winner's tableau swallows the losers' colours; (5) a one-time sign at the very start of where
+to put a finger, in the style's own drawing. Also: "what do I do" isn't shown; the demo line and the first
+seconds should teach catching the tower on the side it leans.
+
+## Final pass
+
+What changed, by the verdict's list:
+
+- **(1) The casteller with the hand.** A tower is decided when the enxaneta's hand goes up: the crown's
+  casteller is struck into its row then, with the clapping, and the climbers come down in the crown's dye, the
+  tronc too. A tower that falls before the hand is nobody's; one that falls after it stays won, as a carregat
+  counts at the Concurs. The night's third tower goes straight to the tableau from the hand: no descent first.
+  The rules say "Once the child's hand is up, the tower is yours."
+  `examples/claims.rs` again (150 towers a lineup): idle, held, two-wide and mashing seats still win 0%; a person
+  catching alone 52%, against another 36-44% each, against a lift-and-replace thumb 48-21%.
+- **(2) The climb-down.** Each climber comes down upright, one hand up on the level it leaves, stepping down the
+  outside, one at a time (the outer ones first); a level takes 1.0 s (the pom de dalt 0.6 s), not 2.2 s and
+  1.5 s, so a seven is down in about 5 s. The next pinya forms half a second after the tower is down: the round's
+  pause runs during the descent instead of after it.
+- **(3) The rings.** A finger's ring is faint where it lies over any played seat's row, and the rows are drawn
+  after the rings, on top.
+- **(4) The losers' colours.** The winner's wash goes on first and the dolls' dyes over it, the losers' at
+  two thirds' strength, so their colours stay, faintly; their rows fade to a little over half, not a third.
+- **(5) The sign.** Until the first finger, for the first tower, a chalk hand with a dark edge (drawn as the
+  tallies are) points down at the pinya on the side the tower leans, pressing about once a second, a ring where
+  its finger lands; it changes side as the tower does and is still under Reduce Motion.
+- **What to do.** The demo is "A human tower. When it leans, catch it: a finger down on that side." and its one
+  ghost finger goes down on the side the tower leans to (it was three fingers held everywhere).
+
+Evidence (`party-toys/castells/`): `final-night.mp4` (a phone round the table, three players, 50-88 s with
+sound: a climb with catches, the casteller struck as the hand goes up, the climb-down in green, the last tower,
+the tableau in the winner's dye and the next night's pinya), `final-phone-hint.png` (the chalk hand at the start),
+`final-phone-catch.png`, `final-phone-crowned.png`, `final-phone-climbing-down.png`, `final-phone-tableau.png`,
+`final-ipad-crowned.png`, `final-ipad-tableau.png` (losers faint in their dyes, the rings faint over the rows),
+`pitch.png`. From `plans/night.json` and an iPad night, both written by `tools/toys/castells/table_plan.py`.
+
+Closed after 3 rounds (the cap).
