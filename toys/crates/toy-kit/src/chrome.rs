@@ -268,6 +268,13 @@ pub enum Out {
     File,
     /// A time in a toy ended (`Toy::take_visits`).
     Visit { visit: Visit },
+    /// Share a gift (`Toy::take_share`): the platform's share sheet with `url` (`gift::BASE` and `link`; the web
+    /// puts its own address before `link`) and `words`.
+    Share {
+        url: String,
+        link: String,
+        words: String,
+    },
     /// Something else a host notes for where the toys are weighed (`Toy::take_notes`).
     Note { note: crate::play::Note },
 }
@@ -314,6 +321,8 @@ pub enum In {
     Reader { on: bool },
     /// The reader's reaction to what is open changed in the frame's control (`Chrome::reaction`).
     React(Reaction),
+    /// The app was opened by a link with a gift in it (`gift`): the link, or its part after `#`.
+    Gift { link: String },
     /// The reader picked a wing's Earth in the frame's switch (`Chrome::halls`).
     Hall { kind: Kind },
 }
@@ -332,7 +341,8 @@ impl In {
             | In::Text { .. }
             | In::Wing { .. }
             | In::Hall { .. }
-            | In::React(_) => None,
+            | In::React(_)
+            | In::Gift { .. } => None,
         }
     }
 }
@@ -456,6 +466,15 @@ impl<T: Toy> Host<T> {
             .collect()
     }
 
+    /// The platform's back: it closes what shows first (the sheet, the demo), as the platforms' back does.
+    fn back(&mut self, t: f64) {
+        if self.info.is_open() {
+            self.info.close();
+        } else {
+            self.toy.go_back(&mut self.ctx, t);
+        }
+    }
+
     /// What the reader did in the frame's controls (`send`, which measures it: play.rs).
     pub(crate) fn apply(&mut self, e: In) {
         match e {
@@ -489,17 +508,11 @@ impl<T: Toy> Host<T> {
             }
             In::Switch { i, on } => self.set_switch(i, on),
             In::Press { i, t } => self.press(i, t),
-            In::Back { t } => {
-                // back closes what shows first (the sheet, the demo), as the platforms' back does
-                if self.info.is_open() {
-                    self.info.close();
-                } else {
-                    self.toy.go_back(&mut self.ctx, t);
-                }
-            }
+            In::Back { t } => self.back(t),
             In::Text { scale } => self.set_text_scale(scale),
             In::Reader { on } => self.reader = on,
             In::React(r) => self.toy.react(r),
+            In::Gift { link } => self.gift(&link),
             In::Hall { kind } => self.toy.hall(kind),
         }
     }
@@ -548,7 +561,36 @@ impl<T: Toy> Host<T> {
                 note: self.noted(note),
             });
         }
+        if let Some(share) = self.toy.take_share() {
+            match share.link() {
+                Some(link) => {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    crate::gift::shared(&link);
+                    out.push(Out::Share {
+                        url: format!("{}#{link}", crate::gift::BASE),
+                        link,
+                        words: share.words,
+                    })
+                }
+                None => crate::log(&format!(
+                    "{}: a gift of {} bytes: too big to share",
+                    share.toy,
+                    share.bytes.len()
+                )),
+            }
+        }
         out
+    }
+
+    /// A gift opened from a link (`In::Gift`): the toy gets it if the link is whole, and says if it can't read it.
+    pub fn gift(&mut self, link: &str) {
+        let taken = crate::gift::open(link).is_some_and(|g| self.toy.received(&mut self.ctx, g));
+        if !taken {
+            crate::log(&format!(
+                "a gift's link that couldn't be read ({} characters)",
+                link.len()
+            ));
+        }
     }
 }
 
