@@ -240,6 +240,11 @@ impl Life {
         self.present.iter().any(|p| p[w])
     }
 
+    /// Whether light `i` has a place in the wing shown (in Games, only a game's).
+    pub fn here_now(&self, i: usize) -> bool {
+        self.present[i][crate::halls::wing(self.halls.kind)]
+    }
+
     /// Light `i`'s card's words in the wing shown (its name, place and line in Place).
     pub fn words(&self, i: usize) -> [&'static str; 3] {
         self.words[i][crate::halls::wing(self.halls.kind)]

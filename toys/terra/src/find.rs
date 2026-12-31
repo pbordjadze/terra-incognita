@@ -169,7 +169,8 @@ impl Terra {
                 }
             }
         }
-        let mut all: Vec<usize> = (0..at.len()).collect();
+        // (in Games only the games: the rest have no light there)
+        let mut all: Vec<usize> = (0..at.len()).filter(|&i| self.life.here_now(i)).collect();
         all.sort_by_key(|&i| (self.life.doors[i].name.to_lowercase(), i));
         for i in all {
             out.push((self.life.doors[i].name.into(), at[i], Some(i)));
