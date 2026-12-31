@@ -32,6 +32,8 @@
   .glass, #marks button { touch-action: manipulation; }
   #caption { pointer-events: none; border-radius: 14px; padding: 8px 14px; font-size: 1rem; line-height: 1.3;
     text-align: center; white-space: pre-line; transition-duration: .35s; max-width: min(calc(100vw - 48px), 560px); box-sizing: border-box; }
+  #shared { pointer-events: none; border-radius: 14px; padding: 8px 14px; font-size: 1rem; text-align: center;
+    left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 56px); }
   #card { border-radius: 16px; padding: 14px 16px; box-sizing: border-box; overflow-y: auto; display: none; }
   #card p { margin: 0 0 7px; font-size: 1rem; line-height: 1.35; }
   #card p.note { font-size: .8125rem; color: rgba(255,255,255,.64); margin: 6px 0 0; }
@@ -104,6 +106,7 @@
 <div id="marks" role="group"></div>
 <div id="title" aria-live="polite"></div>
 <div id="caption" class="glass" role="status" aria-live="polite"></div>
+<div id="shared" class="glass" role="status" aria-live="polite"></div>
 <div id="card" class="glass" role="dialog"></div>
 <div id="label" aria-live="polite"></div>
 <button id="react" hidden class="glass" aria-label="Your reaction" aria-haspopup="menu" aria-expanded="false">♡</button>
@@ -196,10 +199,11 @@ async function main() {
   // (a page can't tell whether a screen reader runs: the lights come as buttons always)
   shell.send(JSON.stringify({ reader: { on: true } }));
   try { const s = localStorage.getItem(KEY); if (s) shell.restore(s); } catch (e) { /* no storage: start fresh */ }
-  // a link's #<toy id> (e.g. #bats) opens that toy a second in, as a touch on its light would
-  let link = location.hash.slice(1);
-  try { link = decodeURIComponent(link); } catch (_) { /* a malformed escape: the hash as it is */ }
-  if (link && !shell.open_toy(link)) console.log(`no toy "${link}" in Terra`);
+  // a link's #<toy id> (e.g. #bats) opens that toy a second in, as a touch on its light would; a friend's gift
+  // (#<toy id>/~<gift>: toy-kit's gift.rs) opens it too and hands the gift to it, here and nowhere else (a browser
+  // never sends what follows # to a server)
+  openLink();
+  addEventListener('hashchange', openLink);
   tellTextScale();
   dark.addEventListener('change', e => { if (!stopped) shell.set_night(e.matches); });
   still.addEventListener('change', e => { if (!stopped) shell.set_reduce_motion(e.matches); });
@@ -512,15 +516,44 @@ addEventListener('keydown', e => {
   else send({ back: { t: now() } });
 });
 
-// what Terra asks of the page: a haptic as a buzz, a visit sent on
+// what Terra asks of the page: a haptic as a buzz, a visit sent on, a gift shared
 function events(ev) {
   for (const e of JSON.parse(ev)) {
     if (e.event === 'haptic' && navigator.vibrate) navigator.vibrate(BUZZ[e.haptic] ?? 8);
     if (e.event === 'visit' || e.event === 'note') unsent.push({ ...e[e.event], platform: 'web' });
+    if (e.event === 'share') share(e);
   }
   sendVisits();
 }
 
+// ---- gifts (toy-kit's gift.rs): a link's hash opens its toy, and its gift if it holds one
+function openLink() {
+  let link = location.hash.slice(1);
+  try { link = decodeURIComponent(link); } catch (_) { /* a malformed escape: the hash as it is */ }
+  if (!link) return;
+  if (link.includes('/~')) send({ gift: { link } });
+  else if (!shell.open_toy(link)) console.log(`no toy "${link}" in Terra`);
+}
+// a gift the toy made, as a link to this very page (wherever it is served) with the gift after #: the system's
+// share sheet where the browser has one, else the link copied
+function share(e) {
+  const url = location.origin + location.pathname + '#' + e.link;
+  const copied = () => note('The link is copied. Send it to someone.');
+  if (navigator.share) {
+    navigator.share({ title: 'Terraforma', text: e.words, url }).catch(err => {
+      if (err && err.name !== 'AbortError') copy(url).then(copied, () => note(url));
+    });
+  } else copy(url).then(copied, () => note(url));
+}
+const copy = text => navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard'));
+let noteTimer = 0;
+function note(text) {
+  const el = $('shared');
+  el.textContent = text;
+  el.classList.add('on');
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => el.classList.remove('on'), 3500);
+}
 // ---- the museum's wings as Earths of their own (toy-kit chrome.rs Halls; Terra's halls.rs): a tab for each wing,
 // the one showing selected; a pick dissolves the Earth into that wing's and moves each light to where its film, its
 // instrument or its study came from. Shown only on the bare Earth.
