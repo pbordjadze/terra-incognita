@@ -1,0 +1,25 @@
+[package]
+name = "beigoma"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Beigoma (a working title): Tokyo's cast-iron spinning tops wound with cord and thrown onto a canvas sagging over a bucket, knocking each other off; drawn as Jun'ichi Kōuchi's cut-out animation of 1917."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "beigoma-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

@@ -172,6 +172,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "beigoma"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "bell"
 version = "0.1.0"
 dependencies = [
@@ -1950,6 +1962,7 @@ dependencies = [
  "bats",
  "battir",
  "batumi",
+ "beigoma",
  "biobay",
  "bore",
  "bottle",

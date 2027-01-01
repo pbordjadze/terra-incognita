@@ -266,5 +266,16 @@ pub(super) fn games() -> Vec<Door> {
             museum: carrom::museum,
             open: rooms::open::<carrom::Carrom>,
         },
+        Door {
+            id: "beigoma",
+            name: "Beigoma",
+            place: "Beigoma museum, Kawaguchi",
+            line: "Wind the cord and throw. Knock their top off the canvas.",
+            at: [beigoma::PLACE.0, beigoma::PLACE.1],
+            tint: [0.86, 0.60, 0.32],
+            degree: 2,
+            museum: beigoma::museum,
+            open: rooms::open::<beigoma::Beigoma>,
+        },
     ]
 }
