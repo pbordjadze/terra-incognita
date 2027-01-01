@@ -373,8 +373,8 @@ impl Toy for Oware {
     }
 }
 
-/// The museum's wall labels.
-fn museum() -> Vec<info::Exhibit> {
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<info::Exhibit> {
     use toy_kit::info::Exhibit;
     vec![
         Exhibit::look(
@@ -385,13 +385,17 @@ fn museum() -> Vec<info::Exhibit> {
         .see(
             "Read Cooper Hewitt's account",
             "https://www.cooperhewitt.org/2018/09/07/adinkra-message-and-medium/",
-        ),
+        )
+        // Ntonso, the adinkra village about 15 km north of Kumasi (SOURCES.md)
+        .at(-1.62, 6.84),
         Exhibit::sound(
             "Amponsah",
             "The Kumasi Trio, Zonophone, London, 1928",
             "Among the first highlife records: Kwame Asare's two-finger palm-wine guitar. Here the sowing plucks it.",
         )
-        .see("Read about it", "https://en.wikipedia.org/wiki/Kwame_Asare"),
+        .see("Read about it", "https://en.wikipedia.org/wiki/Kwame_Asare")
+        // London, where Zonophone recorded it
+        .at(-0.13, 51.51),
         Exhibit::real(
             "Oware abapa",
             "The Akan of Ghana; the Oware Society's rules",
@@ -400,7 +404,9 @@ fn museum() -> Vec<info::Exhibit> {
         .see(
             "See an Asante board at Colgate",
             "https://emuseum.colgate.edu/objects/20486/gameboard",
-        ),
+        )
+        // the Akan game as played at Kumasi, the toy's own place
+        .here(),
         Exhibit::place(
             "Kumasi, Ghana",
             "The Asante capital; Ntonso, the adinkra village, is to its north",
