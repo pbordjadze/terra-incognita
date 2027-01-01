@@ -40,12 +40,14 @@ pub fn company(id: &str) -> Company {
         // left for a friend
         | "bottle" | "barrel" | "cairn"
         // games people play the world over
-        | "chess" | "nardi" | "oware" | "xiangqi" | "go" | "ur" | "checkers" | "shogi" | "carrom" | "beigoma" => {
-            Company::Two
-        }
+        | "chess" | "nardi" | "oware" | "xiangqi" | "go" | "ur" | "checkers" | "shogi" | "carrom" | "beigoma"
+        // family games: two at a board
+        | "terni" => Company::Two,
         // three or more on one phone
         "kecak" | "castells" | "ringing" | "swarm" | "fiddlers" | "applause" | "pebbles"
         | "antbridge" | "vacancy" | "laguna"
+        // family games: up to four round the phone
+        | "dominoes"
         // phones round one big screen
         | "howl" | "crickets" | "dragonboats" | "weaverants"
         // everyone at once
