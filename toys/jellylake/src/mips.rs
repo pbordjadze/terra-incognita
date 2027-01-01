@@ -5,8 +5,8 @@
 use toy_kit::gpu::textures::Texture;
 use toy_kit::Gpu;
 
-/// Output rows of the next level boxed down per slice.
-const BAND: usize = 128;
+/// Output rows of the next level boxed down per slice (128 were up to 2 ms here).
+const BAND: usize = 32;
 
 pub struct Mipping {
     texture: wgpu::Texture,

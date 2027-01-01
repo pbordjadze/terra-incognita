@@ -1,0 +1,3 @@
+{ "_": "A finger held on the reef sets the middle table's polyps (their bundles swelling pink in the mouths, a cymbal rolling), and let go just as the reef lets go: the table's bundles rise with everyone's and its eggs meet the others' sperm. Then a drag along the water blows the slick.", "size": [1179, 2556], "ppp": 3, "seconds": 40, "fps": 24,
+  "events": [ {"t": 4.5, "hold": "mine", "for": 2.4}, {"t": 16.0, "drag": [[300, 200], [100, 210]], "for": 0.8} ],
+  "film": {"from": 0.0, "to": 40.0, "every": 0.0833, "fingers": true}, "shots": [5.0, 6.8, 8.0, 12.0, 20.0, 36.0], "audio": true }

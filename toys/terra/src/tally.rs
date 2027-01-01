@@ -58,6 +58,10 @@ pub struct Tallies {
     pub left: Option<toy_kit::play::Left>,
     #[serde(skip)]
     wait_ms: Option<u32>,
+    /// The clock when the way back began, while the toy shrinks away: the visit it ended waits for its
+    /// `close_ms` (`closed`).
+    #[serde(skip)]
+    closing: Option<f64>,
     /// The cards, the times in front and the toys that could not open (`notes.rs`).
     #[serde(skip)]
     pub notes: crate::notes::Notes,
@@ -115,6 +119,7 @@ impl Tallies {
             reaction: t.reaction,
             left: Some(left),
             wait_ms,
+            close_ms: None,
             screen: None,
             play: Default::default(),
         };
@@ -139,8 +144,24 @@ impl Tallies {
         self.toys.entry(toy.to_string()).or_default().reaction = r;
     }
 
+    /// The way back began at `clock` (after `end`): the visit just ended is held until `closed`.
+    pub fn closing(&mut self, clock: f64) {
+        self.closing = Some(clock);
+    }
+
+    /// The Earth answers again at `clock`: the visit the way back ended goes, with how long that took.
+    pub fn closed(&mut self, clock: f64) {
+        let Some(c) = self.closing.take() else { return };
+        if let Some(v) = self.waiting.last_mut() {
+            if v.close_ms.is_none() && v.left != Some(toy_kit::play::Left::Away) {
+                v.close_ms = Some(((clock - c).max(0.0) * 1000.0).round().min(60_000.0) as u32);
+            }
+        }
+    }
+
     /// The app was put away at `clock`: the time in a toy ends, and the time in front.
     pub fn away(&mut self, clock: f64) {
+        self.closing = None;
         self.left = Some(toy_kit::play::Left::Away);
         self.end();
         self.notes.away(clock);
@@ -148,6 +169,9 @@ impl Tallies {
 
     /// The visits waiting, taken.
     pub fn take(&mut self) -> Vec<Visit> {
+        if self.closing.is_some() {
+            return Vec::new();
+        }
         let v = std::mem::take(&mut self.waiting);
         self.sending = !v.is_empty();
         v
@@ -175,6 +199,28 @@ impl Tallies {
 mod tests {
     use super::*;
     use toy_kit::Feel;
+
+    #[test]
+    fn the_way_back_holds_its_visit_until_the_earth_answers() {
+        let mut t = Tallies::default();
+        t.open("bats", 100, 0.0);
+        t.step(10.0);
+        t.end();
+        t.closing(10.0);
+        assert!(t.take().is_empty(), "held while the toy shrinks away");
+        t.closed(10.27);
+        let v = t.take();
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].close_ms, Some(270));
+        // put away while shrinking: the visit goes, with no time to close
+        t.open("bats", 100, 20.0);
+        t.step(30.0);
+        t.end();
+        t.closing(30.0);
+        t.away(30.1);
+        let v = t.take();
+        assert_eq!((v.len(), v[0].close_ms), (1, None));
+    }
 
     #[test]
     fn a_visit_is_its_toy_its_time_and_its_reaction() {

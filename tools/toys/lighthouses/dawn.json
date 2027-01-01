@@ -1,0 +1,1 @@
+{"_": "A whole night left alone, small, for the evidence's dawn still and to see the fog thicken and the tally fill: `cd toys && cargo run --release -p lighthouses --bin lighthouses-check -- play ../tools/toys/lighthouses/dawn.json <out>` (about a minute).", "size": [590, 1278], "ppp": 1.5, "seconds": 140, "fps": 10, "events": [], "shots": [30, 60, 90, 120, 131, 134, 138]}

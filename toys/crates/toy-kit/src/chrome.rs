@@ -49,6 +49,9 @@ pub struct Chrome {
     /// The reader's reaction to what is open, while one can be given (`Toy::reaction`): a small control of the
     /// frame's own, by the mark, and `In::React` when it changes. None: no such control now.
     pub reaction: Option<Reaction>,
+    /// Friends can play what is open with you, each on their own phone (`Toy::together`): the frame offers
+    /// "Play together" (a new code), "Join" (a code typed) and, in a room, its code to share and "Leave".
+    pub together: Option<crate::together::Shown>,
     /// The museum's wings as Earths of their own (Terra's halls, `Toy::halls`): the frame's small switch between
     /// them, and `In::Hall` when the reader picks one. None: no such switch now.
     pub halls: Option<Halls>,
@@ -109,6 +112,9 @@ pub struct Visit {
     /// Milliseconds from the touch that asked to go in to the toy open (its making, and the card growing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wait_ms: Option<u32>,
+    /// Milliseconds from the way back to the Earth answering again (the toy shrinking into its card).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub close_ms: Option<u32>,
     /// The screen's kind (`play::screen`), and how it was played (`play::Play`): the host fills both in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub screen: Option<String>,
@@ -268,6 +274,8 @@ pub enum Out {
     File,
     /// A time in a toy ended (`Toy::take_visits`).
     Visit { visit: Visit },
+    /// What the socket to friends should do (`together::Op`).
+    Together { together: crate::together::Op },
     /// Share a gift (`Toy::take_share`): the platform's share sheet with `url` (`gift::BASE` and `link`; the web
     /// puts its own address before `link`) and `words`.
     Share {
@@ -321,10 +329,16 @@ pub enum In {
     Reader { on: bool },
     /// The reader's reaction to what is open changed in the frame's control (`Chrome::reaction`).
     React(Reaction),
+    /// "Play together", "Join", "Leave", or the socket's word (`together::Ask`).
+    Together(crate::together::Ask),
     /// The app was opened by a link with a gift in it (`gift`): the link, or its part after `#`.
     Gift { link: String },
     /// The reader picked a wing's Earth in the frame's switch (`Chrome::halls`).
     Hall { kind: Kind },
+    /// The phone's thermal state changed: 0 as usual, 1 warm, 2 hot enough to slow itself, 3 critical (iOS's
+    /// `ProcessInfo.ThermalState`, Android's thermal status folded to the same four). Only measured
+    /// (`play.rs`'s `hot`).
+    Heat { level: u8 },
 }
 
 impl In {
@@ -342,7 +356,9 @@ impl In {
             | In::Wing { .. }
             | In::Hall { .. }
             | In::React(_)
-            | In::Gift { .. } => None,
+            | In::Together(_)
+            | In::Gift { .. }
+            | In::Heat { .. } => None,
         }
     }
 }
@@ -446,6 +462,7 @@ impl<T: Toy> Host<T> {
             senses: self.toy.senses(),
             calm,
             reaction: self.toy.reaction(),
+            together: self.toy.together().map(|t| self.ctx.together.shown(&t)),
             halls: self.toy.halls(),
         }
     }
@@ -485,21 +502,8 @@ impl<T: Toy> Host<T> {
             }
             In::Mark { t } => self.open_mark(t),
             In::Rules => self.rules_page(),
-            In::Origins => {
-                if self.info.origins().is_none() && self.marks.origins {
-                    self.wing = wings(&self.toy.museum())
-                        .first()
-                        .copied()
-                        .unwrap_or(Kind::Look);
-                    self.open_origins();
-                }
-            }
-            In::Wing { kind } => {
-                self.wing = kind;
-                if self.info.origins().is_none() && self.marks.origins {
-                    self.open_origins();
-                }
-            }
+            In::Origins => self.origins_page(None),
+            In::Wing { kind } => self.origins_page(Some(kind)),
             In::Demo { t } => self.open_info(t),
             In::Close => {
                 if self.info.sheet_open() {
@@ -509,11 +513,38 @@ impl<T: Toy> Host<T> {
             In::Switch { i, on } => self.set_switch(i, on),
             In::Press { i, t } => self.press(i, t),
             In::Back { t } => self.back(t),
-            In::Text { scale } => self.set_text_scale(scale),
-            In::Reader { on } => self.reader = on,
+            e @ (In::Text { .. } | In::Reader { .. } | In::Heat { .. }) => self.phone(e),
             In::React(r) => self.toy.react(r),
+            In::Together(a) => self.ctx.together.ask(a, self.toy.together().as_ref()),
             In::Gift { link } => self.gift(&link),
             In::Hall { kind } => self.toy.hall(kind),
+        }
+    }
+
+    /// The sheet on its museum card (`In::Origins`: at its first wing), or on wing `kind` (`In::Wing`).
+    fn origins_page(&mut self, kind: Option<Kind>) {
+        match kind {
+            Some(kind) => self.wing = kind,
+            None if self.info.origins().is_none() && self.marks.origins => {
+                self.wing = wings(&self.toy.museum())
+                    .first()
+                    .copied()
+                    .unwrap_or(Kind::Look);
+            }
+            None => return,
+        }
+        if self.info.origins().is_none() && self.marks.origins {
+            self.open_origins();
+        }
+    }
+
+    /// What the phone says of itself: the reader's text size, a screen reader, the heat.
+    fn phone(&mut self, e: In) {
+        match e {
+            In::Text { scale } => self.set_text_scale(scale),
+            In::Reader { on } => self.reader = on,
+            In::Heat { level } => self.play.heat(level),
+            _ => {}
         }
     }
 
@@ -561,6 +592,13 @@ impl<T: Toy> Host<T> {
                 note: self.noted(note),
             });
         }
+        out.extend(
+            self.ctx
+                .together
+                .take_ops()
+                .into_iter()
+                .map(|together| Out::Together { together }),
+        );
         if let Some(share) = self.toy.take_share() {
             match share.link() {
                 Some(link) => {
@@ -662,6 +700,7 @@ mod tests {
                 },
                 left: Some(crate::play::Left::Away),
                 wait_ms: None,
+                close_ms: None,
                 screen: Some("small".into()),
                 play: crate::play::Play {
                     touches: 7,

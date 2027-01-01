@@ -27,6 +27,8 @@ FEW = 5
 FPS_LOW, SLOW_HIGH, LAGGY_HIGH = 45, 10.0, 0.10
 # A visit shorter than this is "left quickly".
 QUICK = 10
+# Near the limit: the 1-in-20 frame's GPU time over this (a 60 Hz frame is 16.7 ms, less the Earth and the system).
+GPU_TIGHT = 12
 
 
 def queries(since):
@@ -43,7 +45,10 @@ def queries(since):
   SUM(demo IS NOT NULL) AS demos, SUM(rounds) AS rounds, SUM("left" = 'away') AS away,
   ROUND(AVG(wait_ms)) AS wait_ms
 FROM visits WHERE {w} GROUP BY toy""",
-        'cards': f"""SELECT toy, COUNT(*) AS raised, SUM(opened) AS opened, ROUND(AVG(warm_ms)) AS warm_ms,
+        # (a card raised by a link opens its toy by itself: left out of raised and opened, so "went in" is the
+        # reader's choice)
+        'cards': f"""SELECT toy, SUM(how != 'link') AS raised, SUM(how != 'link' AND opened) AS opened,
+  ROUND(AVG(warm_ms)) AS warm_ms,
   SUM(how = 'link') AS links, SUM(how = 'reader') AS reader
 FROM cards WHERE {w} GROUP BY toy""",
         'troubles': f"""SELECT toy, what, platform, os, COUNT(*) AS n FROM troubles WHERE {w}
@@ -54,6 +59,9 @@ GROUP BY toy, what, platform, os ORDER BY n DESC""",
 FROM sessions WHERE {w} GROUP BY platform""",
         'perf': f"""SELECT toy, platform, screen, COUNT(*) AS n, ROUND(AVG(fps)) AS fps, ROUND(AVG(slow), 1) AS slow
 FROM visits WHERE {w} AND fps IS NOT NULL GROUP BY toy, platform, screen HAVING COUNT(*) >= 3""",
+        'speed': f"""SELECT toy, platform, tier, COUNT(*) AS n, ROUND(AVG(gpu_ms), 1) AS gpu_ms,
+  ROUND(AVG(gpu_slow_ms), 1) AS gpu_slow_ms, SUM(hot >= 2) AS hot, SUM(hot IS NOT NULL) AS heat_known
+FROM visits WHERE {w} AND (gpu_ms IS NOT NULL OR hot IS NOT NULL) GROUP BY toy, platform, tier HAVING COUNT(*) >= 3""",
         'days': f"""SELECT day, COUNT(*) AS visits, ROUND(SUM(seconds) / 60.0) AS minutes FROM visits
 WHERE {w} GROUP BY day ORDER BY day""",
     }
@@ -215,6 +223,24 @@ def perf_t(r):
     ])
 
 
+def speed_t(r):
+    def gpu(p):
+        if p['gpu_slow_ms'] is None:
+            return '–'
+        flag = ' <span class="flag">near the limit</span>' if p['gpu_slow_ms'] > GPU_TIGHT else ''
+        return f"{p['gpu_ms']:.0f} ms, 1 in 20 {p['gpu_slow_ms']:.0f} ms{flag}"
+    return table('Room to spare by phone',
+                 f'The GPU\'s own time for a frame (not held to the screen\'s rate) and visits where the phone got hot, '
+                 f'by phone group; over {GPU_TIGHT} ms for the 1-in-20 frame is near what a 60 Hz screen allows.',
+                 sorted(r.get('speed', []), key=lambda p: -(p['gpu_slow_ms'] or 0))[:30], [
+        ('Toy', False, lambda p: f'<b>{e(p["toy"])}</b>'),
+        ('Phone', False, lambda p: f"{e(p['platform'])}, {e(p['tier'] or 'group unknown')}"),
+        ('GPU time', False, gpu),
+        ('Got hot', False, lambda p: f"{pct(p['hot'] or 0, p['heat_known']):.0f}%" if p['heat_known'] else '–'),
+        ('Visits', False, lambda p: f"{p['n']}"),
+    ])
+
+
 def sections_of(rows, r):
     enough = [x for x in rows if not x['few']]
     sess = r.get('sessions', [])
@@ -231,6 +257,7 @@ def sections_of(rows, r):
         passed_t(passed),
         platform_t(sess),
         perf_t(r),
+        speed_t(r),
     ])
 
 
@@ -306,12 +333,15 @@ def made_up(db):
         day = f'2026-12-{1 + i % 28:02d}'
         f = rnd.random()
         feel = 'love' if f < love else 'meh' if f < love + meh else None
+        gpu_ms = rnd.randint(2, 6) if fps > 40 else rnd.randint(10, 18)
         con.execute('INSERT INTO visits (day, toy, seconds, again, feel, laggy, platform, "left", screen, '
-                    'first_touch_ms, touches, fps, slow, demo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                    'first_touch_ms, touches, fps, slow, demo, gpu_ms, gpu_slow_ms, hot, tier) '
+                    'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                     (day, toy, int(rnd.expovariate(1 / mean)) + 2, rnd.random() < .3, feel, fps < 40 and rnd.random() < .3,
                      rnd.choice(['ios', 'android', 'web']), rnd.choice(['back', 'pinch', 'away']), 'small',
                      None if rnd.random() < .1 else rnd.randint(300, 5000), rnd.randint(1, 40),
-                     fps + rnd.randint(-5, 3), 2 if fps > 40 else 25, rnd.choice([None, 'watched', 'cut'])))
+                     fps + rnd.randint(-5, 3), 2 if fps > 40 else 25, rnd.choice([None, 'watched', 'cut']),
+                     gpu_ms, gpu_ms + rnd.randint(1, 5), rnd.choice([0, 0, 0, 1, 2]), rnd.choice(['a12-a13', 'a16-a17'])))
         con.execute('INSERT INTO cards (day, toy, how, seconds, opened, warm_ms, platform) VALUES (?,?,?,?,?,?,?)',
                     (day, toy, 'light', rnd.randint(1, 9), rnd.random() < .6, rnd.randint(50, 900), 'web'))
     for i in range(60):

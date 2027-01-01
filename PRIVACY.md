@@ -1,6 +1,6 @@
 # Terra Forma: Privacy Policy
 
-*Last updated December 28, 2026*
+*Last updated December 29, 2026*
 
 Terra Forma is the whole Earth at night with a light for each of its toys, on your iPhone, iPad, Android
 phone or in a web browser. It has no accounts, no ads, no tracking and no third-party SDKs. The one thing it
@@ -15,12 +15,14 @@ Each time you leave a toy, the app sends one note:
 - how many seconds you spent in it (counted up to 30 minutes);
 - whether you had opened that toy on an earlier day too;
 - your reaction to it, if you chose one from the heart button: Love it, Meh, or Feels laggy;
-- how you left it (the back button, a pinch, or putting the app away) and how long it took to open;
+- how you left it (the back button, a pinch, or putting the app away) and how long it took to open and to close;
 - how it was played, as counts: how long until your first touch, how many touches, whether you opened its
   rules, switches, museum card or demo (and whether you cut the demo short), how many switches you flipped and
   how many you left off, and, in games, how many rounds you played, the best score, how many players, and
   whether you started or joined a game with a friend by link (and whether that failed);
-- how smoothly it ran: the frame rate you saw and the share of slow frames.
+- how smoothly it ran: the frame rate you saw, the share of slow frames, how long your device's graphics chip
+  took to draw a frame (where it can say), and whether your device grew warm (on iPhone, iPad and Android 10 or
+  later).
 
 The app also sends three other kinds of note:
 
@@ -28,14 +30,18 @@ The app also sends three other kinds of note:
   screen reader or from a link, how long the card was up, whether you went in, and how long the toy took to
   load;
 - each time you put the app away: how long it was open, how many cards you raised and toys you opened,
-  whether it was the very first time you opened the app, how many times you touched the Earth itself, and the
-  Earth's frame rate;
+  whether it was the very first time you opened the app, how many times you touched the Earth itself, and how
+  smoothly the Earth ran, as above;
 - if a toy can't open on your device: which toy, and whether your device's graphics couldn't make it or it
   failed some other way.
 
 Every note also says the platform (iPhone or iPad, Android, or web), the app's build number and the system's
-version (iOS's major version, such as 18, or Android's API level, such as 35; not on the web). The notes about a
-toy and about the app being open also say whether the screen is phone-sized or larger.
+version (iOS's major version, such as 18, or Android's API level, such as 35; not on the web). It also says
+roughly how new or capable the device is, in a few broad groups and never the model: on an iPhone, which of
+four generations of Apple's chips it has; on Android, and in Chrome on the web, whether it has under 4 GB of
+memory, 4 to 8, or 8 or more (or that the system calls it a low-memory device). Safari and Firefox don't say, so
+nothing is sent from them. The notes about a toy and about the app being open also say whether the screen is
+phone-sized or larger.
 
 That is all. The notes carry no name, account, email address, advertising identifier or any identifier of
 you or your device, and no location, no time of day, and nothing of where on the screen you touched. Nothing in them can be
@@ -59,6 +65,17 @@ handles the notes for us under its own terms.
 
 Notes are kept as long as they help us weigh the toys. Because a note carries nothing that ties it to you,
 we can't find or delete the notes that came from one person; there is nothing to find them by.
+
+## Playing with friends
+
+Some toys can be played together on separate phones. One of you starts a game and gets a four-letter code (or
+a link holding it) to send to friends you choose; there is no list of players, no names, no chat and no way to
+find strangers. While you play, your moves in that toy (taps, where your piece is, the game's state) pass
+through a small relay of ours on Cloudflare to the others who have the same code, as they happen. The relay
+keeps nothing: it holds the open connections of a game only while someone is in it, stores no move, code or
+address, and forgets the game when the last player leaves. Like the note above, it sees your IP address only
+to limit how often one address can start a connection, and doesn't store it. Nothing is sent unless you start or join a
+game.
 
 ## Everything else stays on your device
 

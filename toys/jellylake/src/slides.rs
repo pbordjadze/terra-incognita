@@ -191,9 +191,22 @@ fn canopy(g: &mut Glass, x: usize, y: usize, u: f32, v: f32, aspect: f32) {
     }
 }
 
-/// The water slide, painted a band of rows at a time.
+/// Rows of a painted slide read out as RGBA8 in one warm slice (the water's 1,214 rows at once were 4 ms).
+const READ_ROWS: usize = 128;
+
+/// A slide's glass read out as RGBA8 (`disc::rgba`'s bytes) `READ_ROWS` rows a slice, once it is painted:
+/// true once all of it is.
+fn read_out(glass: &Glass, rgba: &mut Vec<u8>) -> bool {
+    let done = rgba.len() / 4 / glass.w;
+    let end = (done + READ_ROWS).min(glass.h);
+    crate::disc::rgba_rows(glass, done..end, rgba);
+    end >= glass.h
+}
+
+/// The water slide, painted a band of rows at a time, then read out as RGBA8 (`rgba`) a band at a time.
 pub struct WaterPainting {
     pub glass: Glass,
+    pub rgba: Vec<u8>,
     next: usize,
 }
 
@@ -202,18 +215,23 @@ impl WaterPainting {
         let h = ((WATER_W as f32 * aspect).round() as usize).clamp(64, 4096);
         WaterPainting {
             glass: Glass::clear(WATER_W, h),
+            rgba: Vec::new(),
             next: 0,
         }
     }
 
-    /// Paints the next rows; true once the slide is done.
+    /// Paints the next rows, or once they are all painted reads the next band out; true once the slide is
+    /// painted and read out.
     pub fn step(&mut self, rows: usize) -> bool {
+        if self.next >= self.glass.h {
+            return read_out(&self.glass, &mut self.rgba);
+        }
         let end = (self.next + rows).min(self.glass.h);
         for y in self.next..end {
             water_row(&mut self.glass, y);
         }
         self.next = end;
-        self.next >= self.glass.h
+        false
     }
 }
 
@@ -222,6 +240,7 @@ impl WaterPainting {
 /// took 15 to 25 ms here, past the kit's 25 ms slice on a busy runner).
 pub struct RaysPainting {
     pub glass: Glass,
+    pub rgba: Vec<u8>,
     shafts: Vec<(f32, f32, f32)>,
     next: usize,
 }
@@ -245,14 +264,19 @@ impl RaysPainting {
             .collect();
         RaysPainting {
             glass: Glass::clear(w, h),
+            rgba: Vec::new(),
             shafts,
             next: 0,
         }
     }
 
-    /// Paints the next rows; true once the slide is done.
+    /// Paints the next rows, or once they are all painted reads the next band out; true once the slide is
+    /// painted and read out.
     pub fn step(&mut self, rows: usize) -> bool {
         let [w, h] = RAYS;
+        if self.next >= h {
+            return read_out(&self.glass, &mut self.rgba);
+        }
         let end = (self.next + rows).min(h);
         for y in self.next..end {
             let r = y as f32 / h as f32;
@@ -276,7 +300,7 @@ impl RaysPainting {
             }
         }
         self.next = end;
-        self.next >= h
+        false
     }
 }
 
@@ -316,14 +340,27 @@ pub fn grain() -> Vec<u8> {
 mod tests {
     use super::*;
 
-    /// The rays slide in its warm slices' bands is the slide painted in one go.
+    /// The rays slide in its warm slices' bands is the slide painted in one go, and so is its read-out.
     #[test]
     fn the_rays_in_bands_are_the_rays_in_one_go() {
         let mut banded = RaysPainting::new();
-        while !banded.step(16) {}
+        while !banded.step(4) {}
         let mut whole = RaysPainting::new();
-        assert!(whole.step(RAYS[1]));
+        assert!(!whole.step(RAYS[1]));
         assert_eq!(banded.glass.t, whole.glass.t);
+        assert_eq!(banded.rgba, crate::disc::rgba(&whole.glass));
+    }
+
+    /// The water slide, painted and read out in its warm slices' bands, is the slide painted and read out
+    /// whole.
+    #[test]
+    fn the_water_in_bands_is_the_water_in_one_go() {
+        let mut banded = WaterPainting::new(2.17);
+        while !banded.step(4) {}
+        let mut whole = WaterPainting::new(2.17);
+        assert!(!whole.step(4096));
+        assert_eq!(banded.glass.t, whole.glass.t);
+        assert_eq!(banded.rgba, crate::disc::rgba(&whole.glass));
     }
 
     #[test]

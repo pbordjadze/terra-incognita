@@ -1,0 +1,25 @@
+[package]
+name = "barnraising"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Barn Raising (a working title): a Pennsylvania barn's bents pegged on the floor and raised by many hands with pike poles, in time to the call, kept even so they don't rack; played with friends on their own phones, each a crew. Shown as posed photographs on thin glass projected by a lantern through a ratchet wheel, as Henry Heyl's Phasmatrope showed them (Philadelphia, 1870)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "barnraising-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

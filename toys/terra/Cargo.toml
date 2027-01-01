@@ -75,10 +75,28 @@ floods = { path = "../floods" }
 ijen = { path = "../ijen" }
 paradise = { path = "../paradise" }
 fakarava = { path = "../fakarava" }
+lighthouses = { path = "../lighthouses" }
+tides = { path = "../tides" }
+pteroptyx = { path = "../pteroptyx" }
+wrens = { path = "../wrens" }
+silbo = { path = "../silbo" }
+tungara = { path = "../tungara" }
+spawning = { path = "../spawning" }
+sofar = { path = "../sofar" }
+honeyguide = { path = "../honeyguide" }
+muskox = { path = "../muskox" }
+chasqui = { path = "../chasqui" }
+chappe = { path = "../chappe" }
+carousel = { path = "../carousel" }
+weavers = { path = "../weavers" }
+seine = { path = "../seine" }
+barnraising = { path = "../barnraising" }
+go = { path = "../go" }
 bottle = { path = "../bottle" }
 barrel = { path = "../barrel" }
 quebrada = { path = "../quebrada" }
 tigerfish = { path = "../tigerfish" }
+battir = { path = "../battir" }
 
 [[bin]]
 name = "terra-check"

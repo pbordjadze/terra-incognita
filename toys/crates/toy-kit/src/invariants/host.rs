@@ -210,7 +210,7 @@ fn setup(r: &mut Rng) -> Setup {
 /// What a frame could send: the `In` messages as JSON, with indices that are stale or past the end, and junk.
 fn message(r: &mut Rng, t: f64) -> String {
     let i = r.below(8);
-    match r.below(14) {
+    match r.below(15) {
         0 => format!(r#"{{"frame": {{"native_chrome": {}}}}}"#, r.chance(0.5)),
         1 => format!(r#"{{"mark": {{"t": {t}}}}}"#),
         2 => r#""rules""#.into(),
@@ -255,12 +255,27 @@ fn message(r: &mut Rng, t: f64) -> String {
                 r.chance(0.5)
             )
         }
+        14 => {
+            let ask = [
+                r#""start""#,
+                r#"{"join": "BKTW"}"#,
+                r#"{"join": "AEIOU"}"#,
+                r#""leave""#,
+                r#""opened""#,
+                r#""closed""#,
+                r#"{"got": "{\"you\":1,\"here\":[0,1]}"}"#,
+                r#"{"got": "{\"from\":0,\"m\":\"x\"}"}"#,
+                r#"{"got": "{\"full\":true}"}"#,
+                r#"{"got": "]["}"#,
+            ];
+            format!(r#"{{"together": {}}}"#, ask[r.below(ask.len())])
+        }
         _ => format!(r#"{{"switch": {{"i": {}, "on": false}}}}"#, 1usize << 60),
     }
 }
 
 /// Where a `null` may stand in the chrome's JSON (an absent optional part); anywhere else is a number lost.
-const NULLABLE: [&str; 13] = [
+const NULLABLE: [&str; 15] = [
     ".about",
     ".sheet",
     ".caption",
@@ -273,6 +288,8 @@ const NULLABLE: [&str; 13] = [
     ".events",
     ".reaction",
     ".reaction.feel",
+    ".together",
+    ".together.code",
     ".halls",
 ];
 

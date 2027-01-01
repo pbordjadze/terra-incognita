@@ -28,6 +28,8 @@ pub struct Frame<T: Toy> {
     origin: Origin,
     /// Frames in a row the surface gave none (`Run`).
     missed: Run,
+    /// The GPU's time for each frame, where the device can time (`gpu/timer.rs`; the visits' `gpu_ms`).
+    timer: Option<crate::gpu::timer::Timer>,
 }
 
 /// Frames in a row the surface gave no texture (a timeout, the window hidden): the first is logged, then one
@@ -101,6 +103,7 @@ impl<T: Toy> Frame<T> {
         crate::step("the device and the surface");
         // (the first scale is held as `Host::resize` holds a later one; with no last to keep, 1)
         let scale = crate::scale_or(scale, 1.0);
+        let timer = crate::gpu::timer::Timer::new(&gpu);
         let ctx = Ctx::new(gpu, assets, width.max(1), height.max(1), scale);
         let host = Host::<T>::new(ctx)?;
         Ok(Frame {
@@ -117,6 +120,7 @@ impl<T: Toy> Frame<T> {
             started: None,
             origin: Origin::default(),
             missed: Run::default(),
+            timer,
         })
     }
 
@@ -168,7 +172,16 @@ impl<T: Toy> Frame<T> {
         };
         self.missed.end();
         let view = frame.texture.create_view(&Default::default());
+        if let Some(timer) = &mut self.timer {
+            timer.begin(&self.host.ctx.gpu);
+        }
         self.host.draw(&view);
+        if let Some(timer) = &mut self.timer {
+            timer.end(&self.host.ctx.gpu);
+            for ms in timer.take(&self.host.ctx.gpu) {
+                self.host.gpu_time(ms);
+            }
+        }
         self.host.ctx.gpu.queue.present(frame);
         self.drawn += 1;
         let since = t - *self.started.get_or_insert(t);

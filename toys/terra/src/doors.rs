@@ -19,6 +19,7 @@ pub use fan::FAN_AT;
 mod kept;
 mod places;
 pub mod play;
+mod together;
 pub use places::doors;
 
 pub type Opener = fn(&Ctx, &Arc<dyn Assets>) -> anyhow::Result<Box<dyn Room>>;
