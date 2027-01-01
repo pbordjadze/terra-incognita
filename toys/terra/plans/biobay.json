@@ -1,7 +1,7 @@
 {
  "strict_taps": true,
  "_": "Mosquito Bay (painting-company row 359), its light on Vieques, Puerto Rico, the bay's water glowing where it is stirred. Touched, its card comes up with the toy playing in it; the card touched, it grows to the glass; the Earth mark, and the toy shrinks back into its card (row 355).",
- "seconds": 13,
+ "seconds": 14.6,
  "fps": 20,
  "events": [
   {
@@ -10,10 +10,14 @@
   },
   {
    "t": 2.6,
+   "tap": "biobay"
+  },
+  {
+   "t": 4.2,
    "tap": "card"
   },
   {
-   "t": 8.0,
+   "t": 9.6,
    "tap": "earth"
   }
  ],
@@ -23,27 +27,27 @@
    "name": "the-light"
   },
   {
-   "t": 2.2,
+   "t": 3.8,
    "name": "light-touched"
   },
   {
-   "t": 2.2,
+   "t": 3.8,
    "name": "card"
   },
   {
-   "t": 3.0,
+   "t": 4.6,
    "name": "opening"
   },
   {
-   "t": 6.5,
+   "t": 8.1,
    "name": "inside"
   },
   {
-   "t": 9.0,
+   "t": 10.6,
    "name": "back-to-card"
   },
   {
-   "t": 12.8,
+   "t": 14.4,
    "name": "back"
   }
  ],

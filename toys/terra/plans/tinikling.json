@@ -1,0 +1,39 @@
+{
+ "strict_taps": true,
+ "_": "Tinikling, its light at Palo, Leyte, Philippines: touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":125.0,\"lat\":11.2,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"scramble\",\"monarchs\",\"biobay\",\"shimmering\",\"sardines\",\"marsh\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"basilisk\",\"flyingfish\",\"mousing\",\"tinikling\",\"barnraising\",\"battir\",\"beigoma\",\"cairn\",\"carousel\",\"carrom\",\"chappe\",\"chasqui\",\"checkers\",\"chess\",\"dominoes\",\"go\",\"honeyguide\",\"lighthouses\",\"muskox\",\"nardi\",\"oware\",\"pteroptyx\",\"seine\",\"shogi\",\"silbo\",\"sofar\",\"spawning\",\"terni\",\"tides\",\"tungara\",\"ur\",\"weavers\",\"wrens\",\"xiangqi\"]}",
+ "seconds": 18.5,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "tinikling"
+  },
+  {
+   "t": 5.5,
+   "tap": "card"
+  },
+  {
+   "t": 13.5,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 5.3,
+   "name": "card"
+  },
+  {
+   "t": 11.5,
+   "name": "open"
+  },
+  {
+   "t": 17.5,
+   "name": "back"
+  }
+ ]
+}

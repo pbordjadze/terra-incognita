@@ -141,6 +141,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "basilisk"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "bats"
 version = "0.1.0"
 dependencies = [
@@ -627,6 +637,16 @@ dependencies = [
  "bytemuck",
  "serde",
  "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "flyingfish"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
  "toy-kit",
  "wgpu",
 ]
@@ -1188,6 +1208,16 @@ dependencies = [
  "anyhow",
  "bytemuck",
  "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "mousing"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
  "toy-kit",
  "wgpu",
 ]
@@ -2029,6 +2059,7 @@ dependencies = [
  "aurora",
  "barnraising",
  "barrel",
+ "basilisk",
  "bats",
  "battir",
  "batumi",
@@ -2053,6 +2084,7 @@ dependencies = [
  "elkmont",
  "fakarava",
  "floods",
+ "flyingfish",
  "flytrap",
  "frost",
  "gates",
@@ -2076,6 +2108,7 @@ dependencies = [
  "minarets",
  "monarchs",
  "moonbow",
+ "mousing",
  "murmuration",
  "muskox",
  "naneghat",
@@ -2107,6 +2140,7 @@ dependencies = [
  "throats",
  "tides",
  "tigerfish",
+ "tinikling",
  "toy-kit",
  "tungara",
  "uluru",
@@ -2211,6 +2245,16 @@ dependencies = [
 
 [[package]]
 name = "tigerfish"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "tinikling"
 version = "0.1.0"
 dependencies = [
  "anyhow",

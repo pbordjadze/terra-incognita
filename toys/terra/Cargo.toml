@@ -109,6 +109,10 @@ xiangqi = { path = "../xiangqi" }
 ur = { path = "../ur" }
 checkers = { path = "../checkers" }
 cairn = { path = "../cairn" }
+basilisk = { path = "../basilisk" }
+flyingfish = { path = "../flyingfish" }
+mousing = { path = "../mousing" }
+tinikling = { path = "../tinikling" }
 
 [[bin]]
 name = "terra-check"
