@@ -1744,6 +1744,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "shogi"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "silbo"
 version = "0.1.0"
 dependencies = [
@@ -1982,6 +1994,7 @@ dependencies = [
  "serde",
  "serde_json",
  "shimmering",
+ "shogi",
  "silbo",
  "singingice",
  "skyglow",

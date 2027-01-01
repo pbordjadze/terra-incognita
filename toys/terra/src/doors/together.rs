@@ -232,15 +232,28 @@ pub(super) fn gifts() -> Vec<Door> {
 
 /// Games people play, at home where they are played.
 pub(super) fn games() -> Vec<Door> {
-    vec![Door {
-        id: "go",
-        name: "Go",
-        place: "Jakkō-ji, Kyoto",
-        line: "Slate and shell on kaya, cut from paper and moved by hand.",
-        at: [go::PLACE.0, go::PLACE.1],
-        tint: [0.90, 0.78, 0.52],
-        degree: 5,
-        museum: go::museum,
-        open: rooms::open::<go::Go>,
-    }]
+    vec![
+        Door {
+            id: "go",
+            name: "Go",
+            place: "Jakkō-ji, Kyoto",
+            line: "Slate and shell on kaya, cut from paper and moved by hand.",
+            at: [go::PLACE.0, go::PLACE.1],
+            tint: [0.90, 0.78, 0.52],
+            degree: 5,
+            museum: go::museum,
+            open: rooms::open::<go::Go>,
+        },
+        Door {
+            id: "shogi",
+            name: "Shogi",
+            place: "Janjan Yokocho, Osaka",
+            line: "Taken pieces fight again, for whoever took them.",
+            at: [shogi::PLACE.0, shogi::PLACE.1],
+            tint: [0.94, 0.62, 0.30],
+            degree: 2,
+            museum: shogi::museum,
+            open: rooms::open::<shogi::Shogi>,
+        },
+    ]
 }

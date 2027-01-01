@@ -92,6 +92,7 @@ weavers = { path = "../weavers" }
 seine = { path = "../seine" }
 barnraising = { path = "../barnraising" }
 go = { path = "../go" }
+shogi = { path = "../shogi" }
 bottle = { path = "../bottle" }
 barrel = { path = "../barrel" }
 quebrada = { path = "../quebrada" }
