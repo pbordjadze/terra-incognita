@@ -29,13 +29,18 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.pbordjadze.widgetpack.judge]
         NSHealthShareUsageDescription: Shows today's steps, distance, active energy and flights climbed in your widgets. It stays on this iPhone.
         # App Store Connect asks for this one too, though nothing is written.
         NSHealthUpdateUsageDescription: Widget Pack only reads Health. It never adds or changes anything.
+        NSPhotoLibraryUsageDescription: Finds the worst photo you took each month and frames it in your widget. It stays on this iPhone.
     entitlements:
       path: Generated/App.entitlements
       properties:
         com.apple.developer.healthkit: true
+        # What the app and the widgets share (SharedStore). First in the list, so it is the default.
+        keychain-access-groups: [$(AppIdentifierPrefix)com.pbordjadze.widgetpack.shared]
         com.apple.developer.healthkit.background-delivery: true
   HealthWidgets:
     type: app-extension
@@ -54,12 +59,15 @@ targets:
         NSHealthShareUsageDescription: Shows today's steps, distance, active energy and flights climbed in your widgets. It stays on this iPhone.
         # App Store Connect asks for this one too, though nothing is written.
         NSHealthUpdateUsageDescription: Widget Pack only reads Health. It never adds or changes anything.
+        NSPhotoLibraryUsageDescription: Finds the worst photo you took each month and frames it in your widget. It stays on this iPhone.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
       path: Generated/Widgets.entitlements
       properties:
         com.apple.developer.healthkit: true
+        # What the app and the widgets share (SharedStore). First in the list, so it is the default.
+        keychain-access-groups: [$(AppIdentifierPrefix)com.pbordjadze.widgetpack.shared]
   Tests:
     type: bundle.unit-test
     platform: iOS

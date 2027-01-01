@@ -1,3 +1,4 @@
+import BackgroundTasks
 import HealthKit
 import SwiftUI
 import WidgetKit
@@ -5,7 +6,41 @@ import WidgetKit
 @main
 struct WidgetPackApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    var body: some Scene { WindowGroup { TodayScreen() } }
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup { Widgets() }
+            .onChange(of: phase) { if phase == .background { Self.judgeLater() } }
+            .backgroundTask(.appRefresh(Self.judging)) {
+                await Self.judgeLater()
+                await Judge.shared.run()
+            }
+    }
+
+    /// In project.yml's BGTaskSchedulerPermittedIdentifiers too.
+    private static let judging = "com.pbordjadze.widgetpack.judge"
+
+    /// New photos are scored without the app being opened, when iOS finds a moment for it.
+    private static func judgeLater() {
+        let request = BGAppRefreshTaskRequest(identifier: judging)
+        request.earliestBeginDate = .now.addingTimeInterval(2 * 60 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+}
+
+/// One tab for each widget.
+struct Widgets: View {
+    enum Tab { case today, worstPhoto }
+    @State private var tab = ProcessInfo.processInfo.arguments.contains("-worst-photo") ? Tab.worstPhoto : .today
+
+    var body: some View {
+        TabView(selection: $tab) {
+            TodayScreen().tabItem { Label("Today", systemImage: "figure.walk") }.tag(Tab.today)
+            WorstPhotoScreen().tabItem { Label("Worst Photo", systemImage: "photo.artframe") }.tag(Tab.worstPhoto)
+        }
+        // The Worst Photo widget opens its own tab.
+        .onOpenURL { if $0.host() == "worst-photo" { tab = .worstPhoto } }
+    }
 }
 
 /// Health wakes the app in the background when there are new steps, and the app reloads the

@@ -30,6 +30,8 @@ jobs:
           xcodebuild archive -project WidgetPack.xcodeproj -scheme WidgetPack -destination 'generic/platform=iOS' \
             -archivePath build/WidgetPack.xcarchive CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
             DEVELOPMENT_TEAM="$TEAM" CODE_SIGNING_ALLOWED=NO -quiet
+          # The team's prefix, which only Xcode's own signing would have filled in.
+          sed -i '' "s/\$(AppIdentifierPrefix)/$TEAM./" Generated/*.entitlements
           # The export signs with what each bundle's own signature asks for. The extension first.
           APP=build/WidgetPack.xcarchive/Products/Applications/WidgetPack.app
           codesign --force --sign - --entitlements Generated/Widgets.entitlements "$APP/PlugIns/HealthWidgets.appex"
@@ -49,6 +51,12 @@ jobs:
           xcodebuild -exportArchive -archivePath build/WidgetPack.xcarchive -exportOptionsPlist build/export.plist \
             -exportPath build/export -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          # Both must hold the shared keychain group, or the widget never sees the app's photos.
+          unzip -q build/export/*.ipa -d build/ipa
+          for BUNDLE in build/ipa/Payload/WidgetPack.app build/ipa/Payload/WidgetPack.app/PlugIns/HealthWidgets.appex; do
+            codesign -d --entitlements - --xml "$BUNDLE" 2>/dev/null | grep -q "$TEAM.com.pbordjadze.widgetpack.shared" \
+              || { echo "::error::$BUNDLE is missing the shared keychain group"; exit 1; }
+          done
       - name: Upload
         if: steps.register.outputs.record == 'yes'
         run: xcrun altool --upload-app -f build/export/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
