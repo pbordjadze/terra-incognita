@@ -38,6 +38,52 @@ use toy_kit::rounds::{Match, Play as Plays, Rules as MatchRules};
 use toy_kit::seats::Seats;
 use toy_kit::{info, Ctx, PointerEvent, Synth, Toy};
 
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Oil on black oilcloth",
+            "Niko Pirosmani, Tbilisi, 1900s–1910s",
+            "A painter of tavern signs who painted on black oilcloth in one thin layer, leaving the black for the dark.",
+        )
+        .see(
+            "Read the essay",
+            "https://www.tretyakovgallerymagazine.com/articles/1-2009-22/niko-pirosmani-glory-right-hand",
+        )
+        // Tbilisi, the toy's own place
+        .here(),
+        Exhibit::sound(
+            "Urban music of Tiflis",
+            "Taverns and courtyards of Tbilisi, about 1900",
+            "Duduki over a held drone, the doli under them. Here the duduki calls each throw.",
+        )
+        .see(
+            "Read about it",
+            "https://www.uni-saarland.de/fachrichtung/musikwissenschaft/gfm-tagung-2023/programm-gfm-tagung-2023/zwischen-stadt-und-nation-die-urbane-musikkultur-von-tiflis/tbilissi-um-1900.html",
+        )
+        // Tbilisi, the toy's own place
+        .here(),
+        Exhibit::real(
+            "Vijârishn i Chatrang",
+            "A Sasanian Persian text, tr. J. C. Tarapore, 1932",
+            "The board made like the earth, thirty pieces like the days and nights, the turning like the sky.",
+        )
+        .see("Read the text", "https://www.avesta.org/mp/chatrang.htm")
+        // Ctesiphon, the Sasanian capital (SOURCES.md)
+        .at(44.58, 33.09),
+        Exhibit::place(
+            "Old Tbilisi, Georgia",
+            "Courtyards, parks and pavements below Narikala",
+            "Nardi is played on boards on knees and doorsteps here. Listen for the dice called, and the box slammed shut.",
+        )
+        .see(
+            "Read a visitor's account",
+            "https://ukbgf.com/triumphs-and-tribulations-in-tbilisi/",
+        ),
+    ]
+}
+
 /// Where it is: the old town of Tbilisi, below Narikala (lon, lat).
 pub const PLACE: (f64, f64) = (44.8085, 41.6895);
 
@@ -391,42 +437,7 @@ impl Toy for Nardi {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Oil on black oilcloth",
-                "Niko Pirosmani, Tbilisi, 1900s–1910s",
-                "A painter of tavern signs who painted on black oilcloth in one thin layer, leaving the black for the dark.",
-            )
-            .see(
-                "Read the essay",
-                "https://www.tretyakovgallerymagazine.com/articles/1-2009-22/niko-pirosmani-glory-right-hand",
-            ),
-            Exhibit::sound(
-                "Urban music of Tiflis",
-                "Taverns and courtyards of Tbilisi, about 1900",
-                "Duduki over a held drone, the doli under them. Here the duduki calls each throw.",
-            )
-            .see(
-                "Read about it",
-                "https://www.uni-saarland.de/fachrichtung/musikwissenschaft/gfm-tagung-2023/programm-gfm-tagung-2023/zwischen-stadt-und-nation-die-urbane-musikkultur-von-tiflis/tbilissi-um-1900.html",
-            ),
-            Exhibit::real(
-                "Vijârishn i Chatrang",
-                "A Sasanian Persian text, tr. J. C. Tarapore, 1932",
-                "The board made like the earth, thirty pieces like the days and nights, the turning like the sky.",
-            )
-            .see("Read the text", "https://www.avesta.org/mp/chatrang.htm"),
-            Exhibit::place(
-                "Old Tbilisi, Georgia",
-                "Courtyards, parks and pavements below Narikala",
-                "Nardi is played on boards on knees and doorsteps here. Listen for the dice called, and the box slammed shut.",
-            )
-            .see(
-                "Read a visitor's account",
-                "https://ukbgf.com/triumphs-and-tribulations-in-tbilisi/",
-            ),
-        ]
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
