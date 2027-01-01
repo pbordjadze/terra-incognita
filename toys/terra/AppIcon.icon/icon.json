@@ -1,0 +1,110 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.23529,0.29020,0.47843,1.00000",
+          "srgb:0.91373,0.62745,0.41569,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0.0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.08627,0.14118,0.23529,1.00000",
+          "srgb:0.02745,0.05098,0.09412,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0.0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1.0
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Gathering",
+      "layers": [
+        {
+          "name": "Late birds",
+          "glass": true,
+          "image-name-specializations": [
+            {
+              "value": "gathering.png"
+            },
+            {
+              "appearance": "dark",
+              "value": "gathering-dark.png"
+            },
+            {
+              "appearance": "tinted",
+              "value": "gathering-dark.png"
+            }
+          ]
+        }
+      ],
+      "lighting": "individual",
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.0
+      }
+    },
+    {
+      "name": "Flock",
+      "layers": [
+        {
+          "name": "Ball of birds",
+          "glass": false,
+          "image-name-specializations": [
+            {
+              "value": "flock.png"
+            },
+            {
+              "appearance": "dark",
+              "value": "flock-dark.png"
+            },
+            {
+              "appearance": "tinted",
+              "value": "flock-dark.png"
+            }
+          ]
+        }
+      ],
+      "lighting": "combined",
+      "specular": false,
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

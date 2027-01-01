@@ -11,7 +11,8 @@
 # own toy-log.txt (the kit's launch steps, its GPU errors), its stdout and stderr (Metal's validation
 # messages), any crash report, and screenshots: `screen.png` at rest, then the shell's rules card
 # opened (TOY_OPEN, main.swift) at 30 s as `rules.png` and, if the toy has one, its origins card at
-# 60 s as `origins.png`. (A hosted Mac's first `simctl io screenshot` took 140 s and later ones up to
+# 60 s as `origins.png`; the app opened a second time, as a reader comes back, as `again.png`; an app with an Icon Composer icon, the home screen in the light and dark looks
+# (`home-light.png`, `home-dark.png`). (A hosted Mac's first `simctl io screenshot` took 140 s and later ones up to
 # 22 s, so the Simulator's screen is warmed up first and the cards are 30 s apart.) A toy may keep a
 # `toys/<toy>/sim.env` of KEY=value lines, passed to the app (Terra's TERRA_PASSAGE plays a passage into a
 # held toy and out); SIM_DEVICE=iPad (the environment, or that file) opens it on an iPad instead; SIM_ALSO=iPad there
@@ -33,9 +34,10 @@ BUNDLE="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['bundl
 
 # the toy's own environment for the app (sim.env), and the device
 SIM_ENV="$ROOT/toys/$TOY/sim.env"
+TOY_ENV=()
 if [ -f "$SIM_ENV" ]; then
   while IFS='=' read -r k v; do
-    case "$k" in ''|\#*|SIM_ALSO) continue ;; SIM_DEVICE) SIM_DEVICE="${SIM_DEVICE:-$v}" ;; *) export "SIMCTL_CHILD_$k=$v" ;; esac
+    case "$k" in ''|\#*|SIM_ALSO) continue ;; SIM_DEVICE) SIM_DEVICE="${SIM_DEVICE:-$v}" ;; *) export "SIMCTL_CHILD_$k=$v"; TOY_ENV+=("SIMCTL_CHILD_$k") ;; esac
   done < "$SIM_ENV"
 fi
 DEVICE="${SIM_DEVICE:-iPhone}"
@@ -101,6 +103,39 @@ DATA="$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data 2> /dev/null || tr
 reports | head -n $(( $(reports | wc -l) - before )) |
   while read -r f; do cp ~/Library/Logs/DiagnosticReports/"$f" "$OUT/"; echo "crash report: $f"; done || true
 xcrun simctl terminate "$UDID" "$BUNDLE" 2> /dev/null || true
+# opened a second time, as a reader comes back (the first visit's demo done), without the toy's sim.env
+# (Terra's passage into a toy): `again.png`, 8 s in
+if [ "$alive" = 1 ]; then
+  for k in ${TOY_ENV[@]+"${TOY_ENV[@]}"}; do unset "$k"; done
+  # (and the way back taken once, 3 s in: Terra comes back with the last toy's card up, and the bare Earth
+  # under it is what this shot is for, its museum switch at the foot)
+  export SIMCTL_CHILD_TOY_OPEN=back SIMCTL_CHILD_TOY_OPEN_AFTER=3
+  xcrun simctl launch "$UDID" "$BUNDLE" > /dev/null 2>> "$OUT/screenshots.txt" && sleep 8 &&
+    xcrun simctl io "$UDID" screenshot "$OUT/again.png" > /dev/null 2>> "$OUT/screenshots.txt" || echo "no again.png" >> "$OUT/screenshots.txt"
+  xcrun simctl terminate "$UDID" "$BUNDLE" 2> /dev/null || true
+fi
+# an app whose icon is an Icon Composer one (build.sh: Terra's AppIcon.icon) on the home screen, in the light
+# look and the dark (`home-light.png`, `home-dark.png`): the Liquid Glass the system draws it in, seen
+if [ -n "$(find "$ROOT/toys/$TOY" -maxdepth 1 -name AppIcon.icon)" ]; then
+  for look in dark light; do
+    xcrun simctl ui "$UDID" appearance "$look" 2>> "$OUT/screenshots.txt" || true
+    # (the home screen redraws its icons for the new look a while after it switches)
+    sleep 12
+    xcrun simctl io "$UDID" screenshot "$OUT/home-$look.png" > /dev/null 2>> "$OUT/screenshots.txt" || echo "no home-$look.png" >> "$OUT/screenshots.txt"
+  done
+  # the looks the Simulator can't be switched to from here (clear, tinted) as Icon Composer's own tool draws
+  # them, with light and dark, `icon-<look>.png` (ictool's flags are its own, unpublished: its help is kept)
+  ICTOOL="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
+  if [ -x "$ICTOOL" ]; then
+    "$ICTOOL" --help > "$OUT/ictool-help.txt" 2>&1 || true
+    for look in Light Dark ClearLight ClearDark TintedLight TintedDark; do
+      "$ICTOOL" "$ROOT/toys/$TOY/AppIcon.icon" --export-preview iOS "$look" 512 512 1 "$OUT/icon-$look.png" >> "$OUT/screenshots.txt" 2>&1 ||
+        echo "no icon-$look.png" >> "$OUT/screenshots.txt"
+    done
+  else
+    echo "no ictool at $ICTOOL" >> "$OUT/screenshots.txt"
+  fi
+fi
 echo "== toy-log.txt"; cat "$OUT/toy-log.txt" 2> /dev/null || echo "(none)"
 # a GPU error the toy only logged (a pipeline Apple's compiler refused draws nothing on the phone)
 if grep -q "gpu: " "$OUT/toy-log.txt" 2> /dev/null && grep -q -E "gpu: .*(Error|error|lost)" "$OUT/toy-log.txt"; then
