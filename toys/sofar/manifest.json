@@ -1,0 +1,4 @@
+{
+  "_": "The files the toy loads, by the names the code uses, and where each is in this repository (tools/toys/assets.py assembles them; the IPA bundles them as data/). Sofar loads none at run time: its chart of the sea round Bermuda (data/sea.bin, built by tools/toys/sofar/sea.py from Globe/terrain.png and Globe/geo.png; never hand-edit it) is compiled in.",
+  "files": {}
+}

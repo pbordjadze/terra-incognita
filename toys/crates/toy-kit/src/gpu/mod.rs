@@ -2,6 +2,7 @@
 //! the data, and an offscreen target for the checks. (Engineering.)
 
 pub mod textures;
+pub mod timer;
 pub mod view;
 pub(crate) mod watch;
 
@@ -72,9 +73,15 @@ impl Gpu {
             .map_err(|e| anyhow::anyhow!("no adapter: {e}"))?;
         let adapter_info = adapter.get_info();
         log::info!("adapter: {adapter_info:?}");
-        let required_features = wgpu::Features::empty();
+        let required_features = features(&adapter);
         let required_limits = required_limits(&adapter, &adapter_info, required_features)?;
-        let (device, queue) = device(&adapter, required_limits, surface.is_some()).await?;
+        let (device, queue) = device(
+            &adapter,
+            required_limits,
+            required_features,
+            surface.is_some(),
+        )
+        .await?;
         if surface.is_some() {
             // the device: wgpu's default answer to an error it cannot return is a panic, which on the
             // phone is a crash; a toy is better drawn wrong than gone, so the error is logged instead
@@ -393,9 +400,9 @@ impl Offscreen {
 async fn device(
     adapter: &wgpu::Adapter,
     required_limits: wgpu::Limits,
+    required_features: wgpu::Features,
     on_screen: bool,
 ) -> anyhow::Result<(wgpu::Device, wgpu::Queue)> {
-    let required_features = wgpu::Features::empty();
     let descriptor = |required_limits| wgpu::DeviceDescriptor {
         label: Some("toy"),
         required_features,
@@ -428,8 +435,19 @@ async fn device(
     }
 }
 
+/// The one feature the kit asks for, where the GPU has it: timestamps, for the frame's GPU time
+/// (`timer.rs`); never needed (a device without them draws the same). Under KIT_IPHONE_LIMITS only what an
+/// iPhone grants.
+fn features(adapter: &wgpu::Adapter) -> wgpu::Features {
+    let mut f = adapter.features() & wgpu::Features::TIMESTAMP_QUERY;
+    if crate::budget::iphone() {
+        f &= crate::budget::iphone_features();
+    }
+    f
+}
+
 /// What the kit asks of the device: WebGPU's default limits, the adapter's texture sizes (at least
-/// 4096), no features. Under KIT_IPHONE_LIMITS=1 (the launch check) the same request is made with an
+/// 4096), and only the optional timestamps (`features`). Under KIT_IPHONE_LIMITS=1 (the launch check) the same request is made with an
 /// iPhone's limits in place of this adapter's, and it must fit what an iPhone grants, so a buffer,
 /// binding or pipeline the phone's device would refuse fails here too. On WebGL2 (the web's fallback)
 /// WebGL2's own limits instead: no compute or storage there.

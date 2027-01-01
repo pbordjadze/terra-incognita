@@ -1,0 +1,3 @@
+{"_": "The rules' switches: with 'Komi for White' off, the six and a half counters by White's bowl are gone at once; with 'Ko waits a move' off, the ko square on the board goes too (and the game may take back at once).", "size": [1179, 2556], "ppp": 3, "seconds": 8, "fps": 20,
+ "events": [{"t": 2, "tap": "switches"}, {"t": 2.4, "switch": [2, false]}, {"t": 3.6, "switch": [0, false]}, {"t": 5.0, "tap": "switches"}],
+ "shots": [{"t": 2.2, "name": "open"}, {"t": 3.0, "name": "no komi"}, {"t": 7.5, "name": "closed"}], "audio": true}

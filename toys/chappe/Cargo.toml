@@ -1,0 +1,25 @@
+[package]
+name = "chappe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Line (a working title): the Chappe telegraph from Lille to Paris in August 1794, towers copying each other's arms by telescope, mist and night stopping the line; played alone or by friends, each a tower; painted on both sides of a calico cloth and lit from before and behind, as Daguerre painted and lit his Diorama."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "chappe-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

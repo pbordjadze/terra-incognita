@@ -69,6 +69,7 @@ fn value_for(key: &str) -> Value {
         "scale" => json!(1.25),
         "join" => json!("BKTW"),
         "got" => json!(r#"{"you":1,"here":[0,1]}"#),
+        "level" => json!(2),
         "link" => json!("bottle/~AQID"),
         _ => panic!("a frame sends `{key}`, which this test has no value for: add it to value_for"),
     }
@@ -354,6 +355,7 @@ fn events() -> Vec<Out> {
         reaction: Reaction { feel, laggy: false },
         left: Some(crate::play::Left::Back),
         wait_ms: Some(400),
+        close_ms: None,
         screen: Some("large".into()),
         play: crate::play::Play {
             touches: 3,

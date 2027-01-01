@@ -27,7 +27,7 @@ and which are built as IPAs on the shared macOS runners. Prints `check=<json lis
   tests, launch check and monkeys run whole. On main, and when the branch changed anything else (Terra itself, the kit,
   the tools, the globe's data, Rust's version), it plays every plan. A toy's change can't reach another toy's plan, which opens only that toy.
 - a toy joining Terra (tools/toys/terra/register.py): what it adds to the workspace's members, Cargo.lock (the new
-  crates, and Terra's needing them), Terra's dependencies and manifest, a door in places.rs (lines added, none
+  crates, and Terra's needing them), Terra's dependencies and manifest, a door in places.rs or together.rs (lines added, none
   changed), manifest.py's HELD and every Terra plan's `known` list is not a change to the shared parts or to Terra:
   the new toy is checked, and Terra, playing its plans that aren't any one toy's, the new toy's own, and those of
   the toys whose lights are near enough to gather with the new one's (NEAR_DEG), as for a change to a toy (on
@@ -137,6 +137,7 @@ JOINING = {
     'toys/terra/Cargo.toml': lambda a, b: grown(tomllib.loads(a), tomllib.loads(b), 'dependencies'),
     'toys/terra/manifest.json': lambda a, b: grown(json.loads(a), json.loads(b), 'files'),
     'toys/terra/src/doors/places.rs': doors_added,
+    'toys/terra/src/doors/together.rs': doors_added,
     'tools/toys/terra/manifest.py': held_grown,
 }
 
@@ -144,8 +145,8 @@ JOINING = {
 def joining(files, a, b):
     """Those of `files` that between commits `a` and `b` only took in a new toy (JOINING; a Terra plan's `known`).
     Whatever can't be judged (a picture, a file that won't parse) is a change."""
-    places = 'toys/terra/src/doors/places.rs'
-    fresh = set(door_ids(show(b, places) or '')) - set(door_ids(show(a, places) or ''))
+    doors = [f for f in JOINING if f.startswith('toys/terra/src/doors/')]
+    fresh = set(door_ids(''.join(show(b, f) or '' for f in doors))) - set(door_ids(''.join(show(a, f) or '' for f in doors)))
     plan = lambda f: f.startswith('toys/terra/plans/') and f.endswith('.json')
     out = set()
     for f in files:

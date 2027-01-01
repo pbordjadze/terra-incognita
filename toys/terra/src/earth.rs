@@ -4,7 +4,7 @@
 
 use toy_kit::{Ctx, Phase, PointerEvent};
 
-use crate::{earth_spot, State, Terra, EARTH_REACH};
+use crate::{State, Terra};
 
 impl Terra {
     /// The Earth mark (a small globe: its rim, a meridian, the equator), on the marks' dark ground.
@@ -113,3 +113,10 @@ impl Terra {
         }
     }
 }
+
+/// The Earth mark: bottom left, as the toy's own mark is bottom right (toy-kit info.rs).
+pub(crate) fn earth_spot(points: [f64; 2]) -> [f64; 2] {
+    let m = toy_kit::info::Info::mark_scale(points);
+    [26.0 * m, points[1] - 34.0 * m]
+}
+pub(crate) const EARTH_REACH: f64 = 24.0;

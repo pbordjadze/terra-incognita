@@ -1,0 +1,110 @@
+{
+ "_": "A friend whose line drops (a tunnel, a phone put away): two phones build together, then the friend's line drops at 9.5 s and the kit's line tries again by itself. On this phone their weaver flies off with a falling whistle and their blue straws stay and a pair of the colony's birds moves into their chamber; when the line is back their weaver flies in again from the page's edge, its straws blue again, and both phones go on with the same day. The friend's shots and film are in <out>/friend/.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 24,
+ "fps": 24,
+ "lag": 0.15,
+ "events": [
+  {
+   "t": 0.5,
+   "together": "start"
+  },
+  {
+   "t": 3.5,
+   "tap": "nest"
+  },
+  {
+   "t": 6.0,
+   "tap": "middle"
+  },
+  {
+   "t": 14.0,
+   "tap": "nest"
+  },
+  {
+   "t": 18.0,
+   "tap": "nest"
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 24.0,
+  "every": 0.041666667,
+  "fingers": true
+ },
+ "audio": true,
+ "shots": [
+  {
+   "t": 3.0,
+   "name": "together"
+  },
+  {
+   "t": 8.0,
+   "name": "friend-built"
+  },
+  {
+   "t": 10.3,
+   "name": "dropped"
+  },
+  {
+   "t": 14.0,
+   "name": "back"
+  },
+  {
+   "t": 20.0,
+   "name": "on"
+  }
+ ],
+ "friend": {
+  "events": [
+   {
+    "t": 1.0,
+    "together": "join"
+   },
+   {
+    "t": 4.0,
+    "tap": "nest"
+   },
+   {
+    "t": 6.5,
+    "tap": "nest"
+   },
+   {
+    "t": 9.5,
+    "together": "drop"
+   }
+  ],
+  "film": {
+   "from": 0.0,
+   "to": 24.0,
+   "every": 0.041666667,
+   "fingers": true
+  },
+  "shots": [
+   {
+    "t": 3.0,
+    "name": "together"
+   },
+   {
+    "t": 8.0,
+    "name": "friend-built"
+   },
+   {
+    "t": 10.3,
+    "name": "dropped"
+   },
+   {
+    "t": 14.0,
+    "name": "back"
+   },
+   {
+    "t": 20.0,
+    "name": "on"
+   }
+  ]
+ }
+}

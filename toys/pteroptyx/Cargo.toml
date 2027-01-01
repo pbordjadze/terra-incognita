@@ -1,0 +1,28 @@
+[package]
+name = "pteroptyx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Pteroptyx (a working title): fireflies on the berembang trees of the Selangor River at Kampung Kuantan, each nudging its clock by the flashes it sees; tap a tree on the beat of another and bring the river into one rhythm before dawn, alone or with friends on their own phones."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "pteroptyx-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

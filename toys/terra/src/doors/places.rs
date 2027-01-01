@@ -3,10 +3,11 @@
 use super::Door;
 use crate::rooms;
 
-/// Every toy Terra holds, one entry each. A new toy: its crate in Cargo.toml, its entry here (its name, where
-/// it is and one line for its postcard, where it opens, its colour, its note, its museum card: `<toy>::museum`,
-/// every label of which says where it comes from), and its name in
-/// tools/toys/terra/manifest.py. That is all: every light is the same plain light of its colour.
+/// Every toy Terra holds, one entry each (those played with friends by link in together.rs). A new toy: its crate
+/// in Cargo.toml, its entry here (its name, where it is and one line for its postcard, where it opens, its colour,
+/// its note, its museum card: `<toy>::museum`, every label of which says where it comes from), and its name in
+/// tools/toys/terra/manifest.py (tools/toys/terra/register.py does all three). That is all: every light is the
+/// same plain light of its colour.
 pub fn doors() -> Vec<Door> {
     let mut all = globes();
     all.extend(scenes());
@@ -24,7 +25,10 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
-    all.extend(gifts());
+    all.extend(super::together::together());
+    all.extend(super::together::gifts());
+    all.extend(super::together::games());
+    all.extend(super::together::room());
     all.extend(reflex_games());
     // (a study of the Earth crowded, for the headless check only: `crowd.rs`)
     let study = super::crowd::doors(&all[1]);
@@ -593,6 +597,17 @@ fn caucasus_and_iran() -> Vec<Door> {
             open: rooms::open::<minarets::Minarets>,
             museum: minarets::museum,
         },
+        Door {
+            id: "battir",
+            name: "Battir",
+            place: "Battir, Palestine",
+            line: "Eight families, one spring, a week of eight days.",
+            at: [battir::PLACE.0, battir::PLACE.1],
+            tint: [0.86, 0.70, 0.44],
+            degree: 3,
+            open: rooms::open::<battir::Battir>,
+            museum: battir::museum,
+        },
     ]
 }
 
@@ -757,78 +772,6 @@ fn fire_and_reef() -> Vec<Door> {
             degree: 8,
             museum: fakarava::museum,
             open: rooms::open::<fakarava::Fakarava>,
-        },
-        Door {
-            id: "howl",
-            name: "Howl",
-            place: "Algonquin Park, Ontario",
-            line: "Howl, and the far pack answers.",
-            at: [howl::PLACE.0, howl::PLACE.1],
-            tint: [0.86, 0.62, 0.34],
-            degree: 2,
-            museum: howl::museum::labels,
-            open: rooms::open::<howl::Howl>,
-        },
-        Door {
-            id: "crickets",
-            name: "Crickets",
-            place: "Medford, Massachusetts",
-            line: "Crickets keep time by the heat.",
-            at: [crickets::PLACE.0, crickets::PLACE.1],
-            tint: [0.52, 0.86, 0.40],
-            degree: 4,
-            museum: crickets::museum::labels,
-            open: rooms::open::<crickets::Crickets>,
-        },
-        Door {
-            id: "dragonboats",
-            name: "Dragon Boats",
-            place: "Miluo River, Hunan",
-            line: "Drum as one, and the boat runs.",
-            at: [dragonboats::PLACE.0, dragonboats::PLACE.1],
-            tint: [0.90, 0.36, 0.26],
-            degree: 5,
-            museum: dragonboats::museum,
-            open: rooms::open::<dragonboats::Dragonboats>,
-        },
-        Door {
-            id: "weaverants",
-            name: "Weaver Ants",
-            place: "Daintree, Queensland",
-            line: "Pull the leaves together. The larvae sew.",
-            at: [weaverants::PLACE.0, weaverants::PLACE.1],
-            tint: [0.94, 0.62, 0.20],
-            degree: 1,
-            museum: weaverants::museum,
-            open: rooms::open::<weaverants::WeaverAnts>,
-        },
-    ]
-}
-
-/// Toys you leave for a friend: the gift rides in the link.
-fn gifts() -> Vec<Door> {
-    vec![
-        Door {
-            id: "bottle",
-            name: "The Bottle",
-            place: "The North Atlantic",
-            line: "A bottle drifting for the real days.",
-            at: [bottle::PLACE.0, bottle::PLACE.1],
-            tint: [0.80, 0.86, 0.92],
-            degree: 3,
-            museum: bottle::museum,
-            open: rooms::open::<bottle::Bottle>,
-        },
-        Door {
-            id: "barrel",
-            name: "The Barrel Post",
-            place: "Floreana, Galápagos",
-            line: "Leave a card; a passing ship takes it.",
-            at: [barrel::PLACE.0, barrel::PLACE.1],
-            tint: [0.88, 0.64, 0.40],
-            degree: 3,
-            museum: barrel::museum,
-            open: rooms::open::<barrel::Barrel>,
         },
     ]
 }

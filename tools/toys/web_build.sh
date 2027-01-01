@@ -20,7 +20,7 @@ cd "$ROOT/toys"
 cargo build --release --target wasm32-unknown-unknown -p terra-web
 rm -rf "$OUT"
 mkdir -p "$OUT"
-wasm-bindgen --target web --no-typescript --out-dir "$OUT" target/wasm32-unknown-unknown/release/terra_web.wasm
+wasm-bindgen --target web --no-typescript --out-dir "$OUT" "${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/terra_web.wasm"
 if command -v wasm-opt > /dev/null 2>&1; then wasm-opt -O3 -o "$OUT/terra_web_bg.wasm" "$OUT/terra_web_bg.wasm"; fi
 cp terra-web/index.html "$OUT/index.html"
 cp terra/icon.png "$OUT/icon.png"

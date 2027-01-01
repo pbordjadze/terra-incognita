@@ -33,7 +33,8 @@ def held_crates() -> dict[str, Path]:
 
 def doors() -> dict[str, str]:
     """Each door's id and the crate it opens."""
-    places = (TOYS / "terra" / "src" / "doors" / "places.rs").read_text()
+    here = TOYS / "terra" / "src" / "doors"
+    places = "".join((here / f).read_text() for f in ("places.rs", "together.rs"))
     out = {}
     for block in re.split(r"\bDoor \{", places)[1:]:
         i = re.search(r'id: "(\w+)"', block)

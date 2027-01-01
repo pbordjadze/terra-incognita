@@ -1,0 +1,44 @@
+{
+ "_": "Stopping: she sings three phrases then nothing; the male misses his cue twice and the song ends there, the holes in its line; the next song is the same length.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 16,
+ "fps": 20,
+ "events": [
+  {
+   "t": 6.264,
+   "tap": [
+    196.5,
+    466.0
+   ]
+  },
+  {
+   "t": 6.993,
+   "tap": [
+    196.5,
+    466.0
+   ]
+  },
+  {
+   "t": 7.571,
+   "tap": [
+    196.5,
+    466.0
+   ]
+  }
+ ],
+ "shots": [
+  {
+   "t": 8.6,
+   "name": "stopped"
+  },
+  {
+   "t": 10.5,
+   "name": "broken"
+  }
+ ],
+ "audio": true
+}

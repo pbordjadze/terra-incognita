@@ -1,6 +1,6 @@
 {
  "_": "The Scramble, its light at Shibuya Crossing in Tokyo: touched, its card comes up with the crossing under way; the card touched, it opens and the crowds cross, their pens drawing lanes; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":135.0,\"lat\":33.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"hatchlings\",\"grunion\",\"victoria\",\"moonbow\",\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"scramble\",\"monarchs\",\"sardines\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"calving\",\"uyuni\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"howl\",\"crickets\",\"dragonboats\",\"weaverants\"]}",
+ "restore": "{\"camera\":{\"lon\":135.0,\"lat\":33.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"hatchlings\",\"grunion\",\"victoria\",\"moonbow\",\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"scramble\",\"monarchs\",\"sardines\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"calving\",\"uyuni\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"lighthouses\",\"tides\",\"pteroptyx\",\"wrens\",\"silbo\",\"tungara\",\"spawning\",\"sofar\",\"honeyguide\",\"muskox\",\"chasqui\",\"chappe\",\"carousel\",\"weavers\",\"seine\",\"barnraising\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"battir\",\"go\",\"howl\",\"crickets\",\"dragonboats\",\"weaverants\"]}",
  "seconds": 22.0,
  "fps": 20,
  "events": [
@@ -14,10 +14,14 @@
   },
   {
    "t": 7.0,
+   "tap": "scramble"
+  },
+  {
+   "t": 9.5,
    "tap": "card"
   },
   {
-   "t": 17.0,
+   "t": 19.5,
    "tap": "earth"
   }
  ],
@@ -27,29 +31,29 @@
    "name": "the-light"
   },
   {
-   "t": 6.8,
+   "t": 9.3,
    "name": "card"
   },
   {
-   "t": 8.0,
+   "t": 10.5,
    "name": "opening"
   },
   {
-   "t": 15.5,
+   "t": 18.0,
    "name": "inside"
   },
   {
-   "t": 18.0,
+   "t": 20.5,
    "name": "back-to-card"
   },
   {
-   "t": 21.8,
+   "t": 24.3,
    "name": "back"
   }
  ],
  "film": {
   "from": 0.5,
-  "to": 22.0,
+  "to": 24.5,
   "every": 0.1
  }
 }

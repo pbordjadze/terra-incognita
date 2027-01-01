@@ -112,6 +112,9 @@ pub struct Visit {
     /// Milliseconds from the touch that asked to go in to the toy open (its making, and the card growing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wait_ms: Option<u32>,
+    /// Milliseconds from the way back to the Earth answering again (the toy shrinking into its card).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub close_ms: Option<u32>,
     /// The screen's kind (`play::screen`), and how it was played (`play::Play`): the host fills both in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub screen: Option<String>,
@@ -332,6 +335,10 @@ pub enum In {
     Gift { link: String },
     /// The reader picked a wing's Earth in the frame's switch (`Chrome::halls`).
     Hall { kind: Kind },
+    /// The phone's thermal state changed: 0 as usual, 1 warm, 2 hot enough to slow itself, 3 critical (iOS's
+    /// `ProcessInfo.ThermalState`, Android's thermal status folded to the same four). Only measured
+    /// (`play.rs`'s `hot`).
+    Heat { level: u8 },
 }
 
 impl In {
@@ -350,7 +357,8 @@ impl In {
             | In::Hall { .. }
             | In::React(_)
             | In::Together(_)
-            | In::Gift { .. } => None,
+            | In::Gift { .. }
+            | In::Heat { .. } => None,
         }
     }
 }
@@ -494,8 +502,8 @@ impl<T: Toy> Host<T> {
             }
             In::Mark { t } => self.open_mark(t),
             In::Rules => self.rules_page(),
-            In::Origins => self.origins_page(),
-            In::Wing { kind } => self.wing_page(kind),
+            In::Origins => self.origins_page(None),
+            In::Wing { kind } => self.origins_page(Some(kind)),
             In::Demo { t } => self.open_info(t),
             In::Close => {
                 if self.info.sheet_open() {
@@ -505,8 +513,7 @@ impl<T: Toy> Host<T> {
             In::Switch { i, on } => self.set_switch(i, on),
             In::Press { i, t } => self.press(i, t),
             In::Back { t } => self.back(t),
-            In::Text { scale } => self.set_text_scale(scale),
-            In::Reader { on } => self.reader = on,
+            e @ (In::Text { .. } | In::Reader { .. } | In::Heat { .. }) => self.phone(e),
             In::React(r) => self.toy.react(r),
             In::Together(a) => self.ctx.together.ask(a, self.toy.together().as_ref()),
             In::Gift { link } => self.gift(&link),
@@ -514,22 +521,30 @@ impl<T: Toy> Host<T> {
         }
     }
 
-    /// The sheet on its museum card, at the card's first wing (`In::Origins`).
-    fn origins_page(&mut self) {
+    /// The sheet on its museum card (`In::Origins`: at its first wing), or on wing `kind` (`In::Wing`).
+    fn origins_page(&mut self, kind: Option<Kind>) {
+        match kind {
+            Some(kind) => self.wing = kind,
+            None if self.info.origins().is_none() && self.marks.origins => {
+                self.wing = wings(&self.toy.museum())
+                    .first()
+                    .copied()
+                    .unwrap_or(Kind::Look);
+            }
+            None => return,
+        }
         if self.info.origins().is_none() && self.marks.origins {
-            self.wing = wings(&self.toy.museum())
-                .first()
-                .copied()
-                .unwrap_or(Kind::Look);
             self.open_origins();
         }
     }
 
-    /// The museum card's wing `kind`, opening the card if it isn't open (`In::Wing`).
-    fn wing_page(&mut self, kind: Kind) {
-        self.wing = kind;
-        if self.info.origins().is_none() && self.marks.origins {
-            self.open_origins();
+    /// What the phone says of itself: the reader's text size, a screen reader, the heat.
+    fn phone(&mut self, e: In) {
+        match e {
+            In::Text { scale } => self.set_text_scale(scale),
+            In::Reader { on } => self.reader = on,
+            In::Heat { level } => self.play.heat(level),
+            _ => {}
         }
     }
 
@@ -685,6 +700,7 @@ mod tests {
                 },
                 left: Some(crate::play::Left::Away),
                 wait_ms: None,
+                close_ms: None,
                 screen: Some("small".into()),
                 play: crate::play::Play {
                     touches: 7,

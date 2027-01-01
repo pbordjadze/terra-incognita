@@ -174,6 +174,7 @@ object Say {
     fun hall(kind: String) = """{"hall":{"kind":"$kind"}}"""
     fun reader(on: Boolean) = """{"reader":{"on":$on}}"""
     fun react(feel: String?, laggy: Boolean) = """{"react":{"feel":${feel?.let { "\"$it\"" } ?: "null"},"laggy":$laggy}}"""
+    fun heat(level: Int) = """{"heat":{"level":$level}}"""
     fun text(scale: Float) = """{"text":{"scale":$scale}}"""
     fun join(code: String) = """{"together":{"join":${JSONObject.quote(code)}}}"""
     fun got(text: String) = """{"together":{"got":${JSONObject.quote(text)}}}"""

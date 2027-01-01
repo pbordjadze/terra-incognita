@@ -1,0 +1,4 @@
+{ "_": "Playing alone: drag your orca round the ball, tap the water and it rolls to flash its white belly and blows bubbles (strokes stand out round it), tap the ball and its tail strikes (a solid star where it lands, the low keys of the harmonium); the ball tightens to the boil.", "size": [1179, 2556], "ppp": 3, "seconds": 20, "fps": 24,
+  "events": [ { "t": 1.0, "drag": ["left", "right"], "for": 1.5 }, { "t": 3.5, "tap": "water" }, { "t": 6.0, "tap": "water" }, { "t": 9.0, "tap": "ball" }, { "t": 12.5, "tap": "ball" }, { "t": 15.0, "tap": "water" } ],
+  "film": { "from": 0.0, "to": 20.0, "every": 0.041666667, "fingers": true },
+  "shots": [{ "t": 3.7, "name": "flash" }, { "t": 9.6, "name": "slap" }, { "t": 16.0, "name": "boil" }], "audio": true }

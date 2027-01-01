@@ -1,0 +1,25 @@
+[package]
+name = "chasqui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Chasqui (a working title): relay runners on the Inca road between Cusco and Quito, each running a stage hut to hut and passing on a spoken message and a quipu; hold to run, let go to get your breath back, tap to blow the conch for the next runner; alone or with friends on their own phones, each running a stage in turn."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "chasqui-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

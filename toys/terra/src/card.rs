@@ -7,9 +7,12 @@
 use crate::veil::Lay;
 
 /// Seconds for a card to rise (or fall away).
-pub const RISE: f64 = 0.38;
-/// Seconds for a card to grow to the glass (or shrink back).
-pub const GROW: f64 = 0.55;
+pub const RISE: f64 = 0.28;
+/// Seconds for a card to grow to the glass, and to shrink back: about what the iPhone's own app opening and
+/// closing take, and quick at the start, so the toy answers the touch (0.55 s, eased in and out, read as slow
+/// on a phone: every toy's wait to open was 505 to 537 ms in the play data, Dec 31 2026).
+pub const GROW: f64 = 0.32;
+pub const SHRINK: f64 = 0.26;
 /// The least time between two cards rising or changing toys (a new toy's, or one put away and touched again):
 /// a card is a large patch of the screen changing at once, its dark glass over the bright Earth and a dark
 /// toy's picture after a bright one's, so lights hopped faster than this flashed past WCAG 2.3.1's three a
@@ -131,6 +134,17 @@ pub fn ease(u: f64) -> f64 {
     u * u * (3.0 - 2.0 * u)
 }
 
+/// Quick at the start and settling at the end (a cubic ease-out, near the iPhone's own spring), for a
+/// motion that answers a touch.
+pub fn ease_out(u: f64) -> f64 {
+    1.0 - (1.0 - u.clamp(0.0, 1.0)).powi(3)
+}
+
+/// The `u` at which `ease_out` is `y`.
+pub fn ease_out_at(y: f64) -> f64 {
+    1.0 - (1.0 - y.clamp(0.0, 1.0)).cbrt()
+}
+
 fn mix(a: [f64; 4], b: [f64; 4], t: f64) -> [f64; 4] {
     [0, 1, 2, 3].map(|i| a[i] + (b[i] - a[i]) * t)
 }
@@ -165,7 +179,8 @@ pub fn lay(
     let dy = (1.0 - ease(rise)) * (h - s.card[1] + 24.0);
     let down = |r: [f64; 4]| [r[0], r[1] + dy, r[2], r[3] + dy];
     let full = [0.0, 0.0, w, h];
-    let e = ease(g);
+    // (`g` comes eased: `Terra::growth`)
+    let e = g;
     let card = mix(down(s.card), full, e);
     let pic = mix(down(s.pic), full, e);
     // the frame covers the picture (no edge of it ever shows), its point `at` at the picture's middle, kept
