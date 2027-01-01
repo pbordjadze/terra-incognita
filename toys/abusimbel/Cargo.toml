@@ -1,0 +1,23 @@
+[package]
+name = "abusimbel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Abu Simbel (a working title): the Great Temple of Ramesses II, where on about 22 February and 22 October the rising sun shines down the 60 m axis onto three of the four gods in the sanctuary, never Ptah. Drawn and shot as the Frenkel brothers made Egypt's first cartoons, Mish-Mish Effendi (Cairo, 1936): painted backgrounds and inked cels under a home-built camera stand, on black-and-white nitrate."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "abusimbel-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

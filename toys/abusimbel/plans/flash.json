@@ -1,0 +1,4 @@
+{ "_": "Taps: each is a phone in the crowd taking a picture, its flash lighting the sanctuary for an instant with a shutter's click.", "size": [1179, 2556], "ppp": 3, "seconds": 8, "fps": 24,
+  "events": [ { "t": 1.0, "tap": "gods" }, { "t": 2.5, "tap": "right" }, { "t": 4.0, "tap": "left" } ],
+  "film": { "from": 0.0, "to": 8.0, "every": 0.041666667, "fingers": true },
+  "shots": [0.9, 1.06, 2.56, 4.06, 6.0], "audio": true }

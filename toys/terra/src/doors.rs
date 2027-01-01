@@ -14,6 +14,7 @@ mod crowd;
 mod dozen;
 pub use dozen::OPEN_AT;
 mod fan;
+mod far_lands;
 mod fresh;
 pub use fan::FAN_AT;
 mod kept;

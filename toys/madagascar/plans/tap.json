@@ -1,0 +1,4 @@
+{ "_": "From a quiet troop on the left trunks: a tap on the sand and they cross, led by the one nearest the tap; a second tap sends the next one over at once.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 24,
+  "restore": "0",
+  "events": [ { "t": 1.0, "tap": "sand" }, { "t": 2.0, "tap": "tree-right" } ],
+  "film": {"from": 0.0, "to": 12.0, "every": 0.0833, "fingers": true}, "shots": [0.9, 1.6, 2.6, 4.0, 7.0, 11.9], "audio": true }

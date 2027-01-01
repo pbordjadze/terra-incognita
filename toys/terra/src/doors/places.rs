@@ -28,10 +28,14 @@ pub fn doors() -> Vec<Door> {
     all.extend(super::together::together());
     all.extend(super::together::gifts());
     all.extend(super::together::games());
-    all.extend(reflex_games());
+    all.extend(super::far_lands::reflex_games());
     // (a study of the Earth crowded, for the headless check only: `crowd.rs`)
     let study = super::crowd::doors(&all[1]);
     all.extend(study);
+    all.extend(super::far_lands::lakes_and_ice());
+    all.extend(super::far_lands::herds_and_falls());
+    all.extend(super::far_lands::rain_and_sea());
+    all.extend(super::far_lands::trees_and_ice());
     all
 }
 
@@ -771,78 +775,6 @@ fn fire_and_reef() -> Vec<Door> {
             degree: 8,
             museum: fakarava::museum,
             open: rooms::open::<fakarava::Fakarava>,
-        },
-    ]
-}
-
-/// The one-player games of timing and aim.
-fn reflex_games() -> Vec<Door> {
-    vec![
-        Door {
-            id: "quebrada",
-            name: "La Quebrada",
-            place: "Acapulco, Guerrero, Mexico",
-            line: "Divers who leap before the wave has come in.",
-            at: [quebrada::PLACE.0, quebrada::PLACE.1],
-            tint: [0.96, 0.52, 0.40],
-            degree: 5,
-            museum: quebrada::museum,
-            open: rooms::open::<quebrada::Quebrada>,
-        },
-        Door {
-            id: "tigerfish",
-            name: "Tigerfish",
-            place: "Mapungubwe, Limpopo, South Africa",
-            line: "A fish that leaps out of the lake to take a swallow.",
-            at: [tigerfish::PLACE.0, tigerfish::PLACE.1],
-            tint: [0.92, 0.78, 0.36],
-            degree: 2,
-            museum: tigerfish::museum,
-            open: rooms::open::<tigerfish::Tigerfish>,
-        },
-        Door {
-            id: "basilisk",
-            name: "Basilisk",
-            place: "Corcovado, Osa Peninsula, Costa Rica",
-            line: "A lizard that runs across the creek on the water.",
-            at: [basilisk::PLACE.0, basilisk::PLACE.1],
-            tint: [0.55, 0.86, 0.42],
-            degree: 3,
-            museum: basilisk::museum,
-            open: rooms::open::<basilisk::Basilisk>,
-        },
-        Door {
-            id: "flyingfish",
-            name: "Flying Fish",
-            place: "Off Speightstown, Barbados",
-            line: "A fish that leaves the sea to get away from the one below.",
-            at: [flyingfish::PLACE.0, flyingfish::PLACE.1],
-            tint: [0.48, 0.74, 0.98],
-            degree: 6,
-            museum: flyingfish::museum,
-            open: rooms::open::<flyingfish::FlyingFish>,
-        },
-        Door {
-            id: "mousing",
-            name: "Mousing",
-            place: "South Bohemia, Czech Republic",
-            line: "A fox that hears a vole under the snow and dives for it.",
-            at: [mousing::PLACE.0, mousing::PLACE.1],
-            tint: [0.95, 0.60, 0.32],
-            degree: 4,
-            museum: mousing::museum,
-            open: rooms::open::<mousing::Mousing>,
-        },
-        Door {
-            id: "tinikling",
-            name: "Tinikling",
-            place: "Palo, Leyte, Philippines",
-            line: "A dance between two bamboo poles that clap shut.",
-            at: [tinikling::PLACE.0, tinikling::PLACE.1],
-            tint: [0.88, 0.80, 0.58],
-            degree: 7,
-            museum: tinikling::museum,
-            open: rooms::open::<tinikling::Tinikling>,
         },
     ]
 }

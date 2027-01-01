@@ -1,0 +1,26 @@
+[package]
+name = "sthelena"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "St Helena (a working title): whale sharks gathering off Jamestown, shown as a cranked moving panorama; tap the sea for spawning tuna, drag to crank the cloth."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "sthelena-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

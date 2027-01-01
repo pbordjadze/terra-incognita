@@ -1,0 +1,23 @@
+[package]
+name = "madagascar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Sifakas (a working title): Verreaux's sifakas crossing the open sand between the trees at Berenty, Madagascar, in sideways leaps; a tap calls them across, a held finger is danger on the ground. Shown as Ottomar Anschütz showed his series photographs in the Schnellseher (Berlin, 1887)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "madagascar-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

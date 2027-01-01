@@ -1,0 +1,22 @@
+[package]
+name = "kerguelen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Kerguelen (a working title): the summer bloom fed by the Kerguelen Islands' iron, carried east by the current and wound into ribbons by eddies; tap to add iron, drag to stir."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "kerguelen-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

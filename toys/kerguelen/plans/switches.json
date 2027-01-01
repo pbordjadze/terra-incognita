@@ -1,0 +1,6 @@
+{ "_": "The rules switched off one at a time and back: without iron from shore and shallows the water by the islands clears and the clear water follows the bloom downstream; without the current everything stands and the bloom pools round the islands; without eddies the plume runs on as a straight band.", "size": [1179, 2556], "ppp": 3, "seconds": 26, "fps": 20,
+  "events": [ {"t": 1.0, "tap": "rules"}, {"t": 1.3, "switch": [0, false]}, {"t": 1.8, "tap": [195, 253], "inert": true},
+              {"t": 8.0, "tap": "rules"}, {"t": 8.3, "switch": [0, true]}, {"t": 8.5, "switch": [1, false]}, {"t": 9.0, "tap": [195, 253], "inert": true},
+              {"t": 14.0, "tap": "rules"}, {"t": 14.3, "switch": [1, true]}, {"t": 14.5, "switch": [2, false]}, {"t": 15.0, "tap": [195, 253], "inert": true},
+              {"t": 23.0, "tap": "rules"}, {"t": 23.3, "switch": [2, true]}, {"t": 23.6, "tap": [195, 253], "inert": true} ],
+  "shots": [ {"t": 0.9, "name": "all-on"}, {"t": 7.8, "name": "no-iron"}, {"t": 13.8, "name": "no-current"}, {"t": 22.8, "name": "no-eddies"}, {"t": 25.9, "name": "back"} ], "audio": true }
