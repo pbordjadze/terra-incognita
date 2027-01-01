@@ -332,5 +332,16 @@ pub(super) fn games() -> Vec<Door> {
             museum: ur::museum,
             open: rooms::open::<ur::Ur>,
         },
+        Door {
+            id: "checkers",
+            name: "Checkers",
+            place: "Vine City, Atlanta",
+            line: "Soda caps slapped on plywood, cut in linoleum.",
+            at: [checkers::PLACE.0, checkers::PLACE.1],
+            tint: [0.93, 0.89, 0.80],
+            degree: 2,
+            museum: checkers::museum,
+            open: rooms::open::<checkers::Checkers>,
+        },
     ]
 }

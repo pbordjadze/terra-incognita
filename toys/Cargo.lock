@@ -430,6 +430,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "checkers"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "chess"
 version = "0.1.0"
 dependencies = [
@@ -2009,6 +2021,7 @@ dependencies = [
  "catatumbo",
  "chappe",
  "chasqui",
+ "checkers",
  "chess",
  "delta",
  "elkmont",

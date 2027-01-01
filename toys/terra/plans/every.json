@@ -1,7 +1,7 @@
 {
  "strict_taps": true,
  "_": "Every globe toy's light entered in turn and left again (Fireflies), the Earth turned by hand to it: each toy opens inside Terra and closes, one at a time, its memory freed (the peak: watch VmHWM while it plays).",
- "seconds": 46.7,
+ "seconds": 48.3,
  "fps": 10,
  "events": [
   {
@@ -46,20 +46,24 @@
   },
   {
    "t": 38.8,
+   "tap": "fireflies"
+  },
+  {
+   "t": 40.4,
    "tap": "card"
   },
   {
-   "t": 43.2,
+   "t": 44.8,
    "tap": "earth"
   }
  ],
  "shots": [
   {
-   "t": 38.4,
+   "t": 40.0,
    "name": "card"
   },
   {
-   "t": 41.7,
+   "t": 43.3,
    "name": "fireflies"
   }
  ]
