@@ -321,5 +321,16 @@ pub(super) fn games() -> Vec<Door> {
             museum: xiangqi::museum,
             open: rooms::open::<xiangqi::Xiangqi>,
         },
+        Door {
+            id: "ur",
+            name: "The Royal Game of Ur",
+            place: "the Royal Cemetery, Ur",
+            line: "Shell and lapis; the score rolled out in wet clay by a seal.",
+            at: [ur::PLACE.0, ur::PLACE.1],
+            tint: [0.92, 0.72, 0.46],
+            degree: 5,
+            museum: ur::museum,
+            open: rooms::open::<ur::Ur>,
+        },
     ]
 }
