@@ -64,12 +64,12 @@ def plan(
 def main() -> int:
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/crowd")
     out.mkdir(parents=True, exist_ok=True)
-    # the lights on the Earth: the places and the toys played together by link
+    # the lights on the Earth: every file of doors/ (places.rs, together.rs and the groups split from them)
     doors = TERRA / "src" / "doors"
     held = [
         name
-        for file in ("places.rs", "together.rs")
-        for name in re.findall(r'id: "(\w+)"', (doors / file).read_text())
+        for file in sorted(doors.glob("*.rs"))
+        for name in re.findall(r'id: "(\w+)"', file.read_text())
     ]
     every = held + [
         line.split()[0] for line in PLACES.read_text().splitlines() if line.strip()
