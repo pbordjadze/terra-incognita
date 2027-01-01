@@ -17,6 +17,7 @@ pub const SWITCHES: [&str; 3] = [
     "Exact throw to bear off",
 ];
 
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
 pub fn museum() -> Vec<Exhibit> {
     vec![
         Exhibit::look(
@@ -27,7 +28,9 @@ pub fn museum() -> Vec<Exhibit> {
         .see(
             "See it in the British Museum",
             "https://artsandculture.google.com/asset/lapis-lazuli-cylinder-seal/eAGHetPBOwCC5w",
-        ),
+        )
+        // cut for Pu-abi's grave at Ur, the toy's own place
+        .here(),
         Exhibit::sound(
             "Lyre with a bull's head",
             "Grave 789, the King's Grave, Royal Cemetery of Ur, about 2450 BC",
@@ -36,7 +39,9 @@ pub fn museum() -> Vec<Exhibit> {
         .see(
             "See it in the Penn Museum",
             "https://artsandculture.google.com/asset/lyre-fragment-bull-head/xwFWpRfCWqVzUg",
-        ),
+        )
+        // from the King's Grave at Ur, the toy's own place
+        .here(),
         Exhibit::real(
             "The Royal Game of Ur",
             "Royal Cemetery of Ur, 2600 to 2400 BC",
@@ -45,7 +50,9 @@ pub fn museum() -> Vec<Exhibit> {
         .see(
             "See the board in the British Museum",
             "https://artsandculture.google.com/asset/the-royal-game-of-ur/MwE2MMZNSKiTwQ",
-        ),
+        )
+        // found in the Royal Cemetery at Ur, the toy's own place
+        .here(),
         Exhibit::place(
             "Ur, Iraq",
             "Tell el-Muqayyar, Dhi Qar",

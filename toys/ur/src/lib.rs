@@ -33,6 +33,11 @@ use toy_kit::rounds::{Match, Outcome, Play, Stage};
 use toy_kit::seats::Seats;
 use toy_kit::{info, Ctx, Haptic, Phase as Finger, PointerEvent, Synth, Toy};
 
+/// The museum card (`Toy::museum`), for the wings' globes in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    words::museum()
+}
+
 /// Where it is: Ur, Tell el-Muqayyar, Dhi Qar, Iraq (lon, lat).
 pub const PLACE: (f64, f64) = (46.1031, 30.9626);
 
@@ -408,7 +413,7 @@ impl Toy for Ur {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        words::museum()
+        museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
