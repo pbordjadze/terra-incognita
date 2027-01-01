@@ -1,0 +1,23 @@
+[package]
+name = "flyingfish"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Flying Fish (a working title): off Speightstown, Barbados, a flying fish taxis on its tail, glides and dips its tail to fly on, away from a dolphinfish below and frigatebirds above. Painted flat on cels after the first films of ICAIC's animation department (Havana, 1960)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "flyingfish-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
