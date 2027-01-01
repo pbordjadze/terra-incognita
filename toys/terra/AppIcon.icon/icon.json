@@ -44,6 +44,7 @@
       "layers": [
         {
           "name": "Late birds",
+          "glass": true,
           "image-name-specializations": [
             {
               "value": "gathering.png"
@@ -51,9 +52,12 @@
             {
               "appearance": "dark",
               "value": "gathering-dark.png"
+            },
+            {
+              "appearance": "tinted",
+              "value": "gathering-dark.png"
             }
-          ],
-          "glass": true
+          ]
         }
       ],
       "lighting": "individual",
@@ -72,6 +76,7 @@
       "layers": [
         {
           "name": "Ball of birds",
+          "glass": false,
           "image-name-specializations": [
             {
               "value": "flock.png"
@@ -79,9 +84,12 @@
             {
               "appearance": "dark",
               "value": "flock-dark.png"
+            },
+            {
+              "appearance": "tinted",
+              "value": "flock-dark.png"
             }
-          ],
-          "glass": false
+          ]
         }
       ],
       "lighting": "combined",

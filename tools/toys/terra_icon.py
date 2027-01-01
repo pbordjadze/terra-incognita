@@ -191,8 +191,10 @@ def gradient(top, bottom):
 
 def manifest():
     def birds(name, image, dark, glass):
-        return {'name': name, 'image-name-specializations': [{'value': image}, {'appearance': 'dark', 'value': dark}],
-                'glass': glass}
+        # (the tinted looks are made from the picture's lightness: the pale night birds, or the dark look's tint
+        # lost the flock, nearly black on black)
+        return {'name': name, 'glass': glass, 'image-name-specializations': [
+            {'value': image}, {'appearance': 'dark', 'value': dark}, {'appearance': 'tinted', 'value': dark}]}
     return {
         'fill-specializations': [{'value': gradient(*SKY)}, {'appearance': 'dark', 'value': gradient(*NIGHT_SKY)}],
         # front first: the late birds, standing off the flock and shadowing it; then the ball of birds
