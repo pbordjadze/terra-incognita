@@ -1,0 +1,166 @@
+{
+ "_": "Two phones in one room through a whole day and night: this one starts it and the friend joins, their weaver pencilled in at the page's edge and inked in blue as it flies to its own chamber. Each taps the nest; a pencil ring marks the place, their weaver carries a long straw of its own ink there and works it in, and it lands bold in that ink (red for this phone, blue for the friend, the same on both). When the genet climbs both tap it, the colony mobs it, and it runs back down the trunk and off over the sand. At dusk the chambers frost over and thaw warm one by one; every bird warm, the colony streams out of the doors at dawn, a new chamber is drawn and a pair flies in, the same moment on both phones. Then the friend leaves: their weaver flies up over the crown and away on both phones, their blue straws stay, and a pair of the colony's birds moves into their chamber. The friend's shots and film are in <out>/friend/.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 41,
+ "fps": 24,
+ "lag": 0.12,
+ "audio": true,
+ "events": [
+  {
+   "t": 0.5,
+   "together": "start"
+  },
+  {
+   "t": 3.0,
+   "tap": "nest"
+  },
+  {
+   "t": 5.0,
+   "tap": "nest"
+  },
+  {
+   "t": 7.0,
+   "tap": "middle"
+  },
+  {
+   "t": 9.0,
+   "tap": "genet"
+  },
+  {
+   "t": 10.0,
+   "tap": "genet"
+  },
+  {
+   "t": 13.5,
+   "tap": "nest"
+  },
+  {
+   "t": 15.5,
+   "tap": "nest"
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 41.0,
+  "every": 0.083333333,
+  "fingers": true
+ },
+ "shots": [
+  {
+   "t": 3.2,
+   "name": "arrived"
+  },
+  {
+   "t": 6.2,
+   "name": "straws"
+  },
+  {
+   "t": 10.0,
+   "name": "mobbing"
+  },
+  {
+   "t": 13.2,
+   "name": "retreat"
+  },
+  {
+   "t": 25.0,
+   "name": "judging"
+  },
+  {
+   "t": 28.0,
+   "name": "night"
+  },
+  {
+   "t": 35.8,
+   "name": "opened"
+  },
+  {
+   "t": 38.2,
+   "name": "leaving"
+  }
+ ],
+ "friend": {
+  "events": [
+   {
+    "t": 1.0,
+    "together": "join"
+   },
+   {
+    "t": 3.6,
+    "tap": "nest"
+   },
+   {
+    "t": 5.6,
+    "tap": "middle"
+   },
+   {
+    "t": 7.6,
+    "tap": "nest"
+   },
+   {
+    "t": 9.4,
+    "tap": "genet"
+   },
+   {
+    "t": 10.4,
+    "tap": "genet"
+   },
+   {
+    "t": 14.0,
+    "tap": "nest"
+   },
+   {
+    "t": 16.0,
+    "tap": "middle"
+   },
+   {
+    "t": 37.0,
+    "together": "leave"
+   }
+  ],
+  "film": {
+   "from": 0.0,
+   "to": 41.0,
+   "every": 0.083333333,
+   "fingers": true
+  },
+  "shots": [
+   {
+    "t": 3.2,
+    "name": "arrived"
+   },
+   {
+    "t": 6.2,
+    "name": "straws"
+   },
+   {
+    "t": 10.0,
+    "name": "mobbing"
+   },
+   {
+    "t": 13.2,
+    "name": "retreat"
+   },
+   {
+    "t": 25.0,
+    "name": "judging"
+   },
+   {
+    "t": 28.0,
+    "name": "night"
+   },
+   {
+    "t": 35.8,
+    "name": "opened"
+   },
+   {
+    "t": 38.2,
+    "name": "leaving"
+   }
+  ]
+ }
+}

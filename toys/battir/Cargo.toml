@@ -1,0 +1,23 @@
+[package]
+name = "battir"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Battir (a working title): the terraced valley at Battir, Palestine, where the springs fill a stone pool by night and its water goes down to one family's terraces a day, eight families in turn; shown as Khalil Raad's lantern slides, a dissolving view with slipping glasses."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "battir-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

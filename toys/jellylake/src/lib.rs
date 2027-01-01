@@ -36,6 +36,11 @@ const DAY_S: f32 = 110.0;
 const CRANK: f64 = 12.5;
 /// The opening: twenty to nine in the morning, the swarm on its way east.
 const OPENING: f32 = 0.22;
+/// The steps the swarm swims before the opening, and how many in one warm slice (all 90 in one were 5 ms).
+const AHEAD: u64 = 90;
+const AHEAD_SLICE: u64 = 15;
+/// A slide's rows painted in one warm slice (sixteen were up to 5.6 ms of the water's).
+const SLIDE_ROWS: usize = 4;
 
 pub struct JellyfishLake {
     lake: Lake,
@@ -49,7 +54,8 @@ pub struct JellyfishLake {
     rays: Option<slides::RaysPainting>,
     /// A slide painted, on its way to the GPU the same way, and which one.
     slide_up: Option<(mips::Mipping, Slide)>,
-    ahead_done: bool,
+    /// Of the swarm's `AHEAD` steps before the opening, how many are swum.
+    ahead: u64,
     /// the shutter's flashes so far, and how far into the next
     flash: u64,
     flash_part: f64,
@@ -178,10 +184,10 @@ enum Slide {
     Water,
 }
 
-/// A painted slide's glass, read out and on its way up a mip band a slice (the kit's `from_pixels` boxes its
+/// A painted slide's glass, read out, on its way up a mip band a slice (the kit's `from_pixels` boxes its
 /// mips down the same way, so the picture is the same).
-fn slide_up(gpu: &toy_kit::Gpu, label: &str, g: &trace::Glass) -> mips::Mipping {
-    mips::Mipping::new(gpu, label, g.w, g.h, disc::rgba(g))
+fn slide_up(gpu: &toy_kit::Gpu, label: &str, g: &trace::Glass, rgba: Vec<u8>) -> mips::Mipping {
+    mips::Mipping::new(gpu, label, g.w, g.h, rgba)
 }
 
 /// The lantern, made by now (`warm` waits for it; anything before warm is done waits here).
@@ -208,7 +214,7 @@ impl Toy for JellyfishLake {
             water: Some(slides::WaterPainting::new(size_pt[1] / size_pt[0])),
             rays: Some(slides::RaysPainting::new()),
             slide_up: None,
-            ahead_done: false,
+            ahead: 0,
             flash: 0,
             flash_part: 0.0,
             figures: Vec::with_capacity(lake::COUNT),
@@ -227,7 +233,7 @@ impl Toy for JellyfishLake {
         if !self.lantern.ready() {
             return false;
         }
-        // each slide painted sixteen rows a slice, then sent to the GPU a mip band a slice
+        // each slide painted `SLIDE_ROWS` rows a slice, then sent to the GPU a mip band a slice
         if let Some((up, which)) = self.slide_up.as_mut() {
             if let Some(t) = up.step(&ctx.gpu) {
                 let lantern = made(&mut self.lantern);
@@ -240,16 +246,18 @@ impl Toy for JellyfishLake {
             return false;
         }
         if let Some(r) = self.rays.as_mut() {
-            if r.step(16) {
-                let g = self.rays.take().expect("the rays slide").glass;
-                self.slide_up = Some((slide_up(&ctx.gpu, "jellylake rays", &g), Slide::Rays));
+            if r.step(SLIDE_ROWS) {
+                let r = self.rays.take().expect("the rays slide");
+                let up = slide_up(&ctx.gpu, "jellylake rays", &r.glass, r.rgba);
+                self.slide_up = Some((up, Slide::Rays));
             }
             return false;
         }
         if let Some(w) = self.water.as_mut() {
-            if w.step(16) {
-                let g = self.water.take().expect("the water slide").glass;
-                self.slide_up = Some((slide_up(&ctx.gpu, "jellylake water", &g), Slide::Water));
+            if w.step(SLIDE_ROWS) {
+                let w = self.water.take().expect("the water slide");
+                let up = slide_up(&ctx.gpu, "jellylake water", &w.glass, w.rgba);
+                self.slide_up = Some((up, Slide::Water));
             }
             return false;
         }
@@ -273,16 +281,20 @@ impl Toy for JellyfishLake {
             }
             return false;
         }
-        if !self.ahead_done {
-            // the swarm has been swimming a while: let them find their lean and spacing
+        if self.ahead < AHEAD {
+            // the swarm has been swimming a while: let them find their lean and spacing, a few steps a slice
             let mut ev = Events::default();
-            for i in 0..90 {
+            let end = (self.ahead + AHEAD_SLICE).min(AHEAD);
+            for i in self.ahead..end {
                 self.lake.step(1.0 / 30.0, i / 3, i % 3 == 0, &mut ev);
+            }
+            self.ahead = end;
+            if end < AHEAD {
+                return false;
             }
             self.lake.day = OPENING;
             self.gate();
             made(&mut self.lantern).figures(&ctx.gpu, &self.figures);
-            self.ahead_done = true;
         }
         true
     }
@@ -299,13 +311,7 @@ impl Toy for JellyfishLake {
             // a screen of another shape: the slide is painted again for it, at once
             let mut w = slides::WaterPainting::new(aspect);
             while !w.step(4096) {}
-            let t = picture(
-                &ctx.gpu,
-                "jellylake water",
-                w.glass.w,
-                w.glass.h,
-                disc::rgba(&w.glass),
-            );
+            let t = picture(&ctx.gpu, "jellylake water", w.glass.w, w.glass.h, w.rgba);
             made(&mut self.lantern).set_water(&ctx.gpu, t);
             // a warm-up painting still under way, or still on its way up, is for the old shape: it would
             // overwrite this one

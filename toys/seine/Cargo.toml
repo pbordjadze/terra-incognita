@@ -1,0 +1,25 @@
+[package]
+name = "seine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Seine (a working title): the Anlo beach seine (yevudor) hauled in at Keta, Volta, Ghana, by two lines of fishers pulling in time to the haul song; friends each keep a line. Painted as Ghana's mobile-cinema posters were painted: oil by brush on flour sacks sewn together, rolled, folded and carried from village to village."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "seine-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

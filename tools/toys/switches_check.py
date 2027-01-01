@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every toy on Terra's globe has its rules as switches (painting-company row 358): fails, naming the toy,
-when one of the toys Terra's doors open (toys/terra/src/doors/places.rs) has no `fn switches` in its crate
+when one of the toys Terra's doors open (toys/terra/src/doors/) has no `fn switches` in its crate
 or no `plans/switches.json` that turns a switch. That plan is the proof the switches work: CI plays every
 plan, and a plan's `"switch"` fails when the toy has no rules (toy-kit check.rs). Run by ci/lint.sh.
 
@@ -15,6 +15,12 @@ ROOT = Path(__file__).resolve().parents[2]
 TOYS = ROOT / 'toys'
 
 
+def doors_text() -> str:
+    """Every file of Terra's lights (toys/terra/src/doors/: places.rs, and the groups split from it), as one text."""
+    doors = TOYS / 'terra' / 'src' / 'doors'
+    return '\n'.join(p.read_text() for p in [doors / 'places.rs'] + sorted(q for q in doors.glob('*.rs') if q.name != 'places.rs'))
+
+
 def held_crates() -> dict[str, Path]:
     """Each crate Terra links, by name, and its directory."""
     cargo = (TOYS / 'terra' / 'Cargo.toml').read_text()
@@ -22,12 +28,12 @@ def held_crates() -> dict[str, Path]:
 
 
 def problems() -> list[str]:
-    places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
+    places = doors_text()
     opened = re.findall(r'rooms::open::<(\w+)::\w+>', places)
     crates = held_crates()
     out = []
     if not opened:
-        out.append('no doors found in toys/terra/src/doors/places.rs (has its shape changed?)')
+        out.append('no doors found in toys/terra/src/doors/ (has its shape changed?)')
     for name in opened:
         crate = crates.get(name)
         if crate is None:
@@ -51,4 +57,4 @@ if __name__ == '__main__':
     if found:
         print('Every toy on Terra\'s globe has its rules as switches, each shown by plans/switches.json (toys/README.md).')
         sys.exit(1)
-    print(f'switches: every toy on the globe has them ({len(re.findall("rooms::open::", (TOYS / "terra/src/doors/places.rs").read_text()))})')
+    print(f'switches: every toy on the globe has them ({len(re.findall("rooms::open::", doors_text()))})')

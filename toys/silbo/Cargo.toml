@@ -1,0 +1,25 @@
+[package]
+name = "silbo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Silbo (a working title): Spanish whistled across a barranco of La Gomera, vowels as pitch and consonants as its bends and breaks; whistle a word to a friend across the ravine, or to the shepherd there, and guess theirs. Painted on cels over a gouache background and shot on a colour mosaic film, as Garbancito de la Mancha was made (Barcelona, 1945)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "silbo-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

@@ -1,0 +1,8 @@
+{ "_": "Your ox: a finger drawn across the snow turns its horns after it, a tap on the wolf nearest in front sends it out at the wolf and back to its place.", "size": [1179, 2556], "ppp": 3, "seconds": 10, "fps": 24, "strict_taps": true,
+  "events": [
+    { "t": 1.0, "drag": ["left", "right"], "for": 1.2 },
+    { "t": 3.0, "tap": "near" },
+    { "t": 6.5, "tap": "near" }
+  ],
+  "film": { "from": 0.0, "to": 10.0, "every": 0.041666667, "fingers": true },
+  "shots": [{ "t": 1.6, "name": "turning" }, { "t": 3.4, "name": "charge" }, { "t": 5.0, "name": "back" }], "audio": true }

@@ -1,0 +1,25 @@
+[package]
+name = "muskox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Muskoxen (a working title): a herd on Dovrefjell, Norway, in winter, closing into a ring, horns out and calves inside, as wolves circle; friends each hold a place in the ring on their own phones. Felt puppets on a miniature snow set, moved in front of the camera in real time, as Ivo Caprino's first films were made (En dukkedrøm, 1950)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+anyhow = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "muskox-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

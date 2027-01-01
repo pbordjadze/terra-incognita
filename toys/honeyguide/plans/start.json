@@ -1,0 +1,110 @@
+{
+ "_": "Left alone: a morning already under way in the miombo, a hunter's call just made and the reserve's own honeyguide coming in to it; he follows it tree to tree, smokes the nest it shows him, cuts it open, and the bird comes down to the wax; then he calls again.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 39,
+ "fps": 24,
+ "events": [
+  {
+   "t": 1.6,
+   "tap": "past"
+  },
+  {
+   "t": 3.0,
+   "tap": "past"
+  },
+  {
+   "t": 4.4,
+   "tap": "past"
+  },
+  {
+   "t": 5.8,
+   "tap": "past"
+  },
+  {
+   "t": 7.2,
+   "tap": "past"
+  },
+  {
+   "t": 8.6,
+   "tap": "past"
+  },
+  {
+   "t": 10.0,
+   "tap": "past"
+  },
+  {
+   "t": 11.4,
+   "tap": "past"
+  },
+  {
+   "t": 12.8,
+   "tap": "past"
+  },
+  {
+   "t": 14.2,
+   "tap": "past"
+  },
+  {
+   "t": 15.6,
+   "tap": "tree"
+  },
+  {
+   "t": 17.0,
+   "tap": "tree"
+  },
+  {
+   "t": 18.4,
+   "tap": "tree"
+  },
+  {
+   "t": 19.8,
+   "tap": "tree"
+  },
+  {
+   "t": 22.0,
+   "hold": "tree",
+   "for": 2.6
+  },
+  {
+   "t": 25.2,
+   "tap": "nest"
+  },
+  {
+   "t": 26.0,
+   "tap": "nest"
+  },
+  {
+   "t": 26.8,
+   "tap": "nest"
+  },
+  {
+   "t": 34.0,
+   "hold": "hunter",
+   "for": 1.4
+  },
+  {
+   "t": 36.6,
+   "tap": "past"
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 39.0,
+  "every": 0.041666667
+ },
+ "shots": [
+  0.5,
+  6.0,
+  17.0,
+  23.5,
+  27.3,
+  30.5,
+  33.0,
+  36.5
+ ],
+ "audio": true
+}

@@ -19,12 +19,31 @@ import UIKit
     /// One ephemeral session: no cookies, no cache.
     private static let session = URLSession(configuration: .ephemeral)
 
+    /// The phone's generation in four groups by its chip, never the model (Dec 29 2026, to tell which phones a
+    /// toy runs slowly on): from the model identifier's first number ("iPhone11,8" is the XR), 11 and 12 the
+    /// A12 and A13, 13 and 14 the A14 and A15, 15 and 16 the A16 and A17, 17 on the A18 and later. None on an
+    /// iPad, a Mac or the Simulator.
+    static let tier: String? = {
+        var u = utsname()
+        uname(&u)
+        let id = withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        guard id.hasPrefix("iPhone"), let major = Int(id.dropFirst(6).prefix { $0.isNumber }) else { return nil }
+        switch major {
+        case ..<11: return nil
+        case 11...12: return "a12-a13"
+        case 13...14: return "a14-a15"
+        case 15...16: return "a16-a17"
+        default: return "a18+"
+        }
+    }()
+
     /// A visit or a note as the kit wrote it (`toy_events`), sent on with what only the frame knows.
     static func send(_ v: [String: Any]) {
         var v = v
         v["platform"] = "ios"
         v["build"] = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
         v["os"] = UIDevice.current.systemVersion.split(separator: ".").first.map(String.init) ?? ""
+        if let tier { v["tier"] = tier }
         waiting.append(v)
         if waiting.count > 16 {
             if sending { trimmed += waiting.count - 16 }

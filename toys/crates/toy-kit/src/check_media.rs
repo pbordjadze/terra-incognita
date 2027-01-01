@@ -1,5 +1,6 @@
 //! The check's files: a shot as PNG, the sound as WAV, its loudness, and a shot stretched for looking.
 
+use std::io::Write;
 use std::path::Path;
 
 pub fn write_png(path: &Path, w: u32, h: u32, rgba: &[u8]) -> anyhow::Result<()> {
@@ -121,4 +122,22 @@ pub fn stretch(rgba: &[u8]) -> Vec<u8> {
             [s(p[0]), s(p[1]), s(p[2]), 255]
         })
         .collect()
+}
+
+/// The plan's sound written as WAV, and a line of its length, peak and loudness.
+pub fn say_audio(p: &Path, sound: &[f32], rate: f64, log: &mut dyn Write) -> anyhow::Result<()> {
+    write_wav(p, sound, 2, rate as u32)?;
+    let peak = sound.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+    writeln!(
+        log,
+        "audio {} ({:.1} s, peak {peak:.2})",
+        p.display(),
+        sound.len() as f64 / 2.0 / rate
+    )?;
+    let (lufs, rms, peak) = loudness(sound, rate);
+    writeln!(
+        log,
+        "loudness {lufs:.1} LUFS integrated, RMS {rms:.1} dBFS, peak {peak:.1} dBFS"
+    )?;
+    Ok(())
 }

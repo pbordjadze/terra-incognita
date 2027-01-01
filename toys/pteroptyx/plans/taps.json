@@ -1,0 +1,11 @@
+{"_": "A finger taps the middle tree steadily: the firefly flies there and flashes on each tap, and the fireflies round it come over to its beat.", "size": [1179, 2556], "ppp": 3, "seconds": 10, "fps": 24, "events": [
+  {"t": 1.0, "tap": [196, 425]}, 
+  {"t": 1.72, "tap": [184, 418]}, 
+  {"t": 2.44, "tap": [208, 432]}, 
+  {"t": 3.16, "tap": [190, 440]}, 
+  {"t": 3.88, "tap": [202, 410]}, 
+  {"t": 4.6, "tap": [178, 428]}, 
+  {"t": 5.32, "tap": [214, 420]}, 
+  {"t": 6.04, "tap": [196, 436]}, 
+  {"t": 7.0, "tap": "left"}, 
+  {"t": 7.72, "tap": [92, 432]}], "film": {"from": 0.0, "to": 10.0, "every": 0.0417, "fingers": true}, "shots": [0.9, 1.02, 4.62, 7.02, 9.5], "audio": true}

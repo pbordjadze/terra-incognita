@@ -22,9 +22,13 @@ data class Chrome(
     val calm: Boolean,
     /** The reader's reaction to the open toy, while it takes one. */
     val reaction: Reaction?,
+    /** Friends can play the open toy together, each on their own phone (Together.kt). */
+    val together: Together?,
     /** The museum's wings as Earths of their own (Halls.kt), while the switch between them shows. */
     val halls: Halls?,
 ) {
+    /** `state`: "alone", "opening", "open", "lost" or "full"; `here`: how many are in the room, you too. */
+    data class Together(val game: String, val most: Int, val state: String, val code: String?, val here: Int)
     /** `shown`: the wing whose Earth shows ("look", "sound", "real" or "place"); `wings`: every one, in order. */
     data class Halls(val shown: String, val wings: List<Wing>)
 
@@ -100,6 +104,9 @@ data class Chrome(
                 senses = Senses(s.getBoolean("shake"), s.getBoolean("gravity"), s.getBoolean("field"), s.getBoolean("heading")),
                 calm = o.getBoolean("calm"),
                 reaction = o.obj("reaction")?.let { Reaction(it.text("feel"), it.getBoolean("laggy")) },
+                together = o.obj("together")?.let {
+                    Together(it.getString("game"), it.getInt("most"), it.getString("state"), it.text("code"), it.getInt("here"))
+                },
                 halls = if (!o.has("halls")) null else o.obj("halls")?.let {
                     Halls(it.getString("shown"), it.getJSONArray("wings").objects().map { w -> Wing(w.getString("kind"), w.getString("name")) })
                 },
@@ -148,7 +155,14 @@ object Say {
     fun hall(kind: String) = """{"hall":{"kind":"$kind"}}"""
     fun reader(on: Boolean) = """{"reader":{"on":$on}}"""
     fun react(feel: String?, laggy: Boolean) = """{"react":{"feel":${feel?.let { "\"$it\"" } ?: "null"},"laggy":$laggy}}"""
+    fun heat(level: Int) = """{"heat":{"level":$level}}"""
     fun text(scale: Float) = """{"text":{"scale":$scale}}"""
+    fun join(code: String) = """{"together":{"join":${JSONObject.quote(code)}}}"""
+    fun got(text: String) = """{"together":{"got":${JSONObject.quote(text)}}}"""
+    const val START = """{"together":"start"}"""
+    const val LEAVE = """{"together":"leave"}"""
+    const val OPENED = """{"together":"opened"}"""
+    const val CLOSED = """{"together":"closed"}"""
     const val RULES = "\"rules\""
     const val ORIGINS = "\"origins\""
     const val CLOSE = "\"close\""

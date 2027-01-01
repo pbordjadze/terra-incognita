@@ -111,6 +111,11 @@ impl Notes {
         self.card(now, false);
     }
 
+    /// The way back was taken while the card still grew: the touch that asked to go in no longer waits.
+    pub fn turned_back(&mut self) {
+        self.asked = None;
+    }
+
     /// The toy is open and settled at `now`: the milliseconds the reader waited since asking, if they did.
     pub fn settled(&mut self, now: f64) -> Option<u32> {
         self.card(now, true);

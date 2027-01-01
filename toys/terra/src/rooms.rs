@@ -57,6 +57,10 @@ pub trait Room {
     fn anchors(&self) -> Vec<(String, [f64; 2])>;
     /// Where the toy lies, when its picture is the ground seen from above (`Toy::seen_from_above`).
     fn seen_from_above(&self) -> Option<toy_kit::Above>;
+    /// Whether friends can play the toy together now (`Toy::together`), and the line the toy sees: Terra
+    /// lends it its own (`Line::lend`).
+    fn together(&self) -> Option<toy_kit::together::Together>;
+    fn line(&mut self) -> &mut toy_kit::together::Line;
     /// A gift the toy asks to share (`Toy::take_share`).
     fn take_share(&mut self) -> Option<toy_kit::gift::Share>;
     /// A friend's gift for the toy (`Toy::received`), once it is ready.
@@ -135,6 +139,12 @@ pub fn saved_camera(saved: &str) -> Option<Camera> {
 impl<T: Toy> Room for Inside<T> {
     fn seen_from_above(&self) -> Option<toy_kit::Above> {
         self.toy.seen_from_above(&self.ctx)
+    }
+    fn together(&self) -> Option<toy_kit::together::Together> {
+        self.toy.together()
+    }
+    fn line(&mut self) -> &mut toy_kit::together::Line {
+        &mut self.ctx.together
     }
     fn warm(&mut self) -> bool {
         if !self.ready {
@@ -248,6 +258,11 @@ impl<T: Toy> Room for Inside<T> {
 /// at the screen's rate, 120 a second included (10 ms here made the card's rise stutter while a toy that runs
 /// ahead, Sardines or Victoria, got ready; the toy is ready a few frames later instead).
 const WARM_BUDGET: f64 = 0.004;
+/// The same once the card is at rest (only the Earth's slow turn and the toy in the card move), so a heavy toy
+/// (Murmuration, about half a second of making on an iPhone) is ready before the reader's touch on the card
+/// rather than after it; and once the reader has touched it to go in, when they are waiting on nothing else.
+const WARM_BUDGET_AT_REST: f64 = 0.008;
+const WARM_BUDGET_WAITING: f64 = 0.014;
 /// Seconds a toy that came ready after its card rose takes to fade into the card's picture.
 const FADE: f64 = 0.35;
 
@@ -279,17 +294,23 @@ impl crate::Terra {
     /// check, which has no `work_clock`); `first` in the frame its card was raised, when ready at once means
     /// shown at once. Once ready, a touch that asked to go in meanwhile takes the reader in.
     pub(crate) fn warm_room(&mut self, t: f64, first: bool) {
-        let Some(r) = self.room.as_mut() else { return };
-        if r.ready() {
+        if self.room.as_ref().is_none_or(|r| r.ready()) {
             return;
         }
+        // (more only once the card is still: while it rises the Earth's frames stay quick)
+        let budget = match (self.card_at_rest(t), self.warming.go_in) {
+            (true, true) => WARM_BUDGET_WAITING,
+            (true, false) => WARM_BUDGET_AT_REST,
+            (false, _) => WARM_BUDGET,
+        };
+        let Some(r) = self.room.as_mut() else { return };
         let start = toy_kit::work_clock();
         let (mut ready, mut last) = (false, start);
         while !ready {
             ready = r.warm();
             // another slice only if one as long as the last still fits
             if let (Some(a), Some(l), Some(b)) = (start, last, toy_kit::work_clock()) {
-                if b - a + (b - l) >= WARM_BUDGET {
+                if b - a + (b - l) >= budget {
                     break;
                 }
                 last = Some(b);

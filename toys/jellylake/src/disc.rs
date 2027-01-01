@@ -265,8 +265,10 @@ pub fn paint_slot(glass: &mut Glass, ring_i: usize, slot: usize) {
     let p = (slot % ring.phases) as f32 / ring.phases as f32;
     let (labels, gw, gh) = photo(ring, p);
     let seed = slot_seed(ring_i, slot);
-    colour(glass, ring, slot, &labels, gw, gh, seed);
-    outline(glass, ring, slot, &labels, gw, gh, seed);
+    colour(glass, ring, slot, &labels, gw, gh, seed, (0, 1));
+    for part in 0..OUTLINE_PARTS {
+        outline(glass, ring, slot, &labels, gw, gh, seed, part);
+    }
 }
 
 /// A slot's seed for its hand's unevenness.
@@ -275,7 +277,9 @@ fn slot_seed(ring_i: usize, slot: usize) -> u32 {
 }
 
 /// The hand colouring: each region's wash, laid slightly off the photograph's edges (the colourist's
-/// register), uneven where the brush was loaded, pooled darker at its edges, a brush stroke's streak.
+/// register), uneven where the brush was loaded, pooled darker at its edges, a brush stroke's streak. Band
+/// `band.0` of `band.1` of the figure's rows, so it can be laid in slices.
+#[allow(clippy::too_many_arguments)] // the figure's photograph and where it goes, and the band
 fn colour(
     glass: &mut Glass,
     ring: &Ring,
@@ -284,6 +288,7 @@ fn colour(
     gw: usize,
     gh: usize,
     seed: u32,
+    band: (usize, usize),
 ) {
     let (out, along) = slot_frame(slot);
     let c = SIZE as f32 * 0.5;
@@ -308,7 +313,8 @@ fn colour(
         }
     };
     let edge = 2.2 / ring.unit;
-    for py in y0..y1 {
+    let rows = y0 + (y1 - y0) * band.0 / band.1..y0 + (y1 - y0) * (band.0 + 1) / band.1;
+    for py in rows {
         for px in x0..x1 {
             let d = [px as f32 + 0.5 - c, py as f32 + 0.5 - c];
             let rho = d[0] * out[0] + d[1] * out[1];
@@ -332,7 +338,9 @@ fn colour(
 }
 
 /// The tracer: every edge between regions in the photograph, drawn on the disc stretched along the turn,
-/// with a pen that wavers a little (each drawing traced anew, so the line shimmers as the disc turns).
+/// with a pen that wavers a little (each drawing traced anew, so the line shimmers as the disc turns). Part
+/// `part` of `OUTLINE_PARTS`, so it can be drawn in slices: the edges of each of three regions, then the canals.
+#[allow(clippy::too_many_arguments)] // the figure's photograph and where it goes, as `colour` takes them, and the part
 fn outline(
     glass: &mut Glass,
     ring: &Ring,
@@ -341,10 +349,12 @@ fn outline(
     gw: usize,
     gh: usize,
     seed: u32,
+    part: usize,
 ) {
     let width = (ring.unit / 48.0).clamp(1.0, 2.4);
     let regions: [&dyn Fn(u8) -> bool; 3] = [&|v| v != WATER, &|v| v == CAVITY, &|v| v == DISC];
-    for (k, inside) in regions.iter().enumerate() {
+    if let Some(inside) = regions.get(part) {
+        let k = part;
         for (j, line) in trace::contours(labels, gw, gh, inside).iter().enumerate() {
             if line.len() < 6 {
                 continue;
@@ -370,8 +380,7 @@ fn outline(
             let w = if k == 0 { width } else { width * 0.7 };
             glass.pen(&drawn, w, INK, s);
         }
-    }
-    if ring.kind == Kind::Golden {
+    } else if ring.kind == Kind::Golden {
         canals(glass, ring, slot, seed, width);
     }
 }
@@ -437,7 +446,13 @@ pub fn furnish(glass: &mut Glass, rows: std::ops::Range<usize>) {
 /// The disc's painting as RGBA8 (transmittance; alpha unused).
 pub fn rgba(glass: &Glass) -> Vec<u8> {
     let mut v = Vec::with_capacity(glass.t.len() * 4);
-    for t in &glass.t {
+    rgba_rows(glass, 0..glass.h, &mut v);
+    v
+}
+
+/// Rows `rows` of a glass as RGBA8 onto the end of `v` (`rgba` a band at a time, for the warm slices).
+pub fn rgba_rows(glass: &Glass, rows: std::ops::Range<usize>, v: &mut Vec<u8>) {
+    for t in &glass.t[rows.start * glass.w..rows.end * glass.w] {
         v.extend_from_slice(&[
             (t[0].clamp(0.0, 1.0) * 255.0) as u8,
             (t[1].clamp(0.0, 1.0) * 255.0) as u8,
@@ -445,7 +460,6 @@ pub fn rgba(glass: &Glass) -> Vec<u8> {
             255,
         ]);
     }
-    v
 }
 
 /// The painting, a slot at a time (the toy's warm slices): true when every figure is on the glass, the
@@ -470,16 +484,21 @@ impl Default for Painting {
     }
 }
 
-/// Slices a slot's figure is painted in (`Painting::step`).
-const PARTS: usize = 4;
+/// Slices a slot's figure is painted in (`Painting::step`): its photograph in bands, its colour in bands,
+/// its outline in parts.
+const PHOTO_BANDS: usize = 32;
+const COLOUR_BANDS: usize = 8;
+const OUTLINE_PARTS: usize = 4;
+const PARTS: usize = PHOTO_BANDS + COLOUR_BANDS + OUTLINE_PARTS;
 
 /// Bands the furniture and the read-out are each done in.
-const BANDS: usize = 32;
+const BANDS: usize = 128;
 
 impl Painting {
-    /// Total slices: every slot of every ring in four (photographed in two halves, coloured, outlined: ring 0's
-    /// photograph and colouring in one slice were 11 ms here, the photograph alone 9, and a CI runner under
-    /// load takes about twice that), then the furniture's bands, then the read-out's.
+    /// Total slices: every slot of every ring in `PARTS` (ring 0's photograph and colouring in one slice were
+    /// 11 ms here, the photograph alone 9; in halves, its colour and outline were still up to 8.5 ms, long
+    /// enough to hold Terra's frames past their budget while it warmed), then the furniture's bands, then the
+    /// read-out's.
     pub const SLICES: usize = PARTS * RINGS.len() * SLOTS + 2 * BANDS;
 
     pub fn step(&mut self) -> bool {
@@ -491,29 +510,26 @@ impl Painting {
             let ring = &RINGS[ring_i];
             let seed = slot_seed(ring_i, slot);
             let p = (slot % ring.phases) as f32 / ring.phases as f32;
-            match self.next % PARTS {
-                0 => {
-                    let (gw, gh) = photo_size(ring);
-                    let mut l = vec![WATER; gw * gh];
-                    photo_rows(ring, p, &mut l, 0..gh / 2);
-                    self.photo = Some((l, gw, gh));
+            let part = self.next % PARTS;
+            if part == 0 {
+                let (gw, gh) = photo_size(ring);
+                self.photo = Some((vec![WATER; gw * gh], gw, gh));
+            }
+            if let Some((labels, gw, gh)) = self.photo.as_mut() {
+                let (gw, gh) = (*gw, *gh);
+                if part < PHOTO_BANDS {
+                    let rows = gh * part / PHOTO_BANDS..gh * (part + 1) / PHOTO_BANDS;
+                    photo_rows(ring, p, labels, rows);
+                } else if part < PHOTO_BANDS + COLOUR_BANDS {
+                    let band = (part - PHOTO_BANDS, COLOUR_BANDS);
+                    colour(&mut self.glass, ring, slot, labels, gw, gh, seed, band);
+                } else {
+                    let o = part - PHOTO_BANDS - COLOUR_BANDS;
+                    outline(&mut self.glass, ring, slot, labels, gw, gh, seed, o);
                 }
-                1 => {
-                    if let Some((labels, _, gh)) = self.photo.as_mut() {
-                        let gh = *gh;
-                        photo_rows(ring, p, labels, gh / 2..gh);
-                    }
-                }
-                2 => {
-                    if let Some((labels, gw, gh)) = self.photo.as_ref() {
-                        colour(&mut self.glass, ring, slot, labels, *gw, *gh, seed);
-                    }
-                }
-                _ => {
-                    if let Some((labels, gw, gh)) = self.photo.take() {
-                        outline(&mut self.glass, ring, slot, &labels, gw, gh, seed);
-                    }
-                }
+            }
+            if part == PARTS - 1 {
+                self.photo = None;
             }
         } else if self.next < slots + BANDS {
             furnish(&mut self.glass, band(self.next - slots));
@@ -521,16 +537,7 @@ impl Painting {
             if self.rgba.capacity() == 0 {
                 self.rgba.reserve_exact(SIZE * SIZE * 4);
             }
-            let rows = band(self.next - slots - BANDS);
-            let texels = &self.glass.t[rows.start * SIZE..rows.end * SIZE];
-            for t in texels {
-                self.rgba.extend_from_slice(&[
-                    (t[0].clamp(0.0, 1.0) * 255.0) as u8,
-                    (t[1].clamp(0.0, 1.0) * 255.0) as u8,
-                    (t[2].clamp(0.0, 1.0) * 255.0) as u8,
-                    255,
-                ]);
-            }
+            rgba_rows(&self.glass, band(self.next - slots - BANDS), &mut self.rgba);
         }
         self.next += 1;
         self.next >= Self::SLICES
