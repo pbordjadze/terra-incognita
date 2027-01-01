@@ -53,6 +53,11 @@ impl Life {
         // (quieter under an open fan, whose spokes are the thing then)
         let dim = if self.fan.is_some() { 0.3 } else { 1.0 };
         for w in self.kept.windows(2) {
+            // (a stretch to a light that has no place in the wing shown fades with it)
+            let seen = self.seen[w[0]].min(self.seen[w[1]]);
+            if seen < 0.01 {
+                continue;
+            }
             let (a, b) = (self.at(w[0]), self.at(w[1]));
             let (pa, pb) = (xyz(a), xyz(b));
             let mut last: Option<([f64; 2], f64)> = None;
@@ -64,7 +69,7 @@ impl Life {
                     let f = f0.min(here.1);
                     if f > 0.05 {
                         // (faint toward the rim, so the line goes round the Earth rather than ending)
-                        let al = (0.75 * (f / 0.35).min(1.0) * dim * fade) as f32;
+                        let al = (0.75 * (f / 0.35).min(1.0) * dim * fade * seen) as f32;
                         p.line(
                             [(p0[0] * k) as f32, (p0[1] * k) as f32],
                             [(here.0[0] * k) as f32, (here.0[1] * k) as f32],

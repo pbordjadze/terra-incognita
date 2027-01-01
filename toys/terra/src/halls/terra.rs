@@ -11,12 +11,20 @@ impl Terra {
     /// The switch, while the Earth is bare: no toy open, no card up.
     pub(crate) fn halls_offer(&self) -> Option<Halls> {
         let bare = matches!(self.state, State::Atlas) && self.card.is_none_or(|c| c.gone.is_some());
-        bare.then(|| Halls::all(self.life.halls.picked()))
+        bare.then(|| {
+            // a wing no light has a place in (Games, before any traditional game is on the globe) isn't offered
+            let mut h = Halls::all(self.life.halls.picked());
+            h.wings.retain(|w| self.life.lit_in(w.kind));
+            h
+        })
     }
 
     /// Into wing `kind`'s Earth: it dissolves in as every light travels to its place there.
     pub(crate) fn go_hall(&mut self, kind: Kind) {
-        if matches!(self.state, State::Atlas) {
+        // (a wing no light has a place in isn't offered, and a pick of one is ignored)
+        if matches!(self.state, State::Atlas) && self.life.lit_in(kind) {
+            // (a fan's spokes are of one place, which a wing scatters or empties)
+            self.life.close_fan();
             self.life.halls.go(kind, self.t, self.reduce_motion);
         }
     }
@@ -35,6 +43,7 @@ impl Terra {
             Kind::Look => 3.0,
             Kind::Sound => 1.2,
             Kind::Real => 0.0,
+            Kind::Game => 2.0,
             Kind::Place => 0.9,
         };
         for i in landed.into_iter().take(16) {

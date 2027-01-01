@@ -29,7 +29,7 @@ data class Chrome(
 ) {
     /** `state`: "alone", "opening", "open", "lost" or "full"; `here`: how many are in the room, you too. */
     data class Together(val game: String, val most: Int, val state: String, val code: String?, val here: Int)
-    /** `shown`: the wing whose Earth shows ("look", "sound", "real" or "place"); `wings`: every one, in order. */
+    /** `shown`: the wing whose Earth shows ("look", "sound", "real", "game" or "place"); `wings`: every one, in order. */
     data class Halls(val shown: String, val wings: List<Wing>)
 
     /** `feel`: "love", "meh" or null; `laggy` apart from it. */
@@ -41,7 +41,7 @@ data class Chrome(
      *  out of the button, once, as a toy's first demo ends. */
     data class Mark(val what: String, val off: Boolean, val glint: Boolean)
 
-    /** A museum label (toy-kit info.rs `Exhibit`): `kind` "look", "sound" or "real"; the work, who/where/when,
+    /** A museum label (toy-kit info.rs `Exhibit`): `kind` "look", "sound", "real" or "game"; the work, who/where/when,
      *  how it was made, and where to see the original (the browser, outside the app). */
     data class Exhibit(val kind: String, val title: String, val by: String, val how: String, val see: Link?)
 
