@@ -102,6 +102,8 @@ tigerfish = { path = "../tigerfish" }
 battir = { path = "../battir" }
 chess = { path = "../chess" }
 nardi = { path = "../nardi" }
+oware = { path = "../oware" }
+xiangqi = { path = "../xiangqi" }
 
 [[bin]]
 name = "terra-check"

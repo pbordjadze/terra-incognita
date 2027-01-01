@@ -1,0 +1,3 @@
+{ "_": "The toy's strength is its lamp: Black's burns three spouts; a touch lights the fourth and the toy thinks deeper, its drum rolling longer; a fifth touch would bring it back to one.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 20,
+  "events": [{"t": 0.8, "tap": "red-half"}, {"t": 1.6, "tap": "lamp-black"}, {"t": 2.6, "drag": ["h2", "e2"], "for": 0.8}],
+  "shots": [1.4, 2.2, 4.0, 6.0, 8.0, 11.5], "audio": true }

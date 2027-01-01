@@ -13,6 +13,7 @@ Terra Forma is built on other people's work: open data about the Earth, a typefa
 - **ISPRA and EMODnet Physics.** The Lido tide gauge, Venice, November 2019 (Acqua Alta), CC BY-SA 4.0.
 - **Libertinus Serif.** The type. SIL Open Font License 1.1; its licence follows below.
 - **Yuji Syuku.** The shogi pieces' names, written in it (Kinuta Font Factory). Copyright 2021 The Yuji Project Authors (github.com/Kinutafontfactory/Yuji). SIL Open Font License 1.1.
+- **LXGW WenKai TC.** The characters carved on the xiangqi discs and the river, drawn from LXGW WenKai TC Bold (LXGW and its contributors, github.com/lxgw/LxgwWenkaiTC) as pictures; the font itself is not bundled. SIL Open Font License 1.1.
 
 ## Code
 

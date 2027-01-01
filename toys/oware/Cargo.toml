@@ -1,0 +1,25 @@
+[package]
+name = "oware"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Oware (a working title): oware abapa as Kumasi plays it, seeds sown round twelve houses, printed frame by frame as adinkra cloth is printed at Ntonso: a comb-ruled grid and carved calabash stamps in badie-bark dye."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "oware-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

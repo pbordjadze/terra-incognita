@@ -299,5 +299,27 @@ pub(super) fn games() -> Vec<Door> {
             museum: nardi::museum,
             open: rooms::open::<nardi::Nardi>,
         },
+        Door {
+            id: "oware",
+            name: "Oware",
+            place: "Kumasi, Ghana",
+            line: "Seeds sown round the houses, printed on the cloth.",
+            at: [oware::PLACE.0, oware::PLACE.1],
+            tint: [0.80, 0.52, 0.28],
+            degree: 3,
+            museum: oware::museum,
+            open: rooms::open::<oware::Oware>,
+        },
+        Door {
+            id: "xiangqi",
+            name: "Xiangqi",
+            place: "Temple of Heaven, Beijing",
+            line: "Hide figures behind the lamp, in the Long Corridor.",
+            at: [xiangqi::PLACE.0, xiangqi::PLACE.1],
+            tint: [0.96, 0.70, 0.34],
+            degree: 8,
+            museum: xiangqi::museum,
+            open: rooms::open::<xiangqi::Xiangqi>,
+        },
     ]
 }

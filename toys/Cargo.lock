@@ -1420,6 +1420,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "oware"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "pahoehoe"
 version = "0.1.0"
 dependencies = [
@@ -2029,6 +2041,7 @@ dependencies = [
  "muskox",
  "naneghat",
  "nardi",
+ "oware",
  "pahoehoe",
  "pando",
  "paradise",
@@ -2064,6 +2077,7 @@ dependencies = [
  "weavers",
  "wgpu",
  "wrens",
+ "xiangqi",
 ]
 
 [[package]]
@@ -2814,6 +2828,19 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "xiangqi"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "log",
  "serde",
  "serde_json",
  "toy-kit",
