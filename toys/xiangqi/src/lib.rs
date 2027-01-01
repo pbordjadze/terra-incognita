@@ -51,7 +51,9 @@ pub fn museum() -> Vec<info::Exhibit> {
         .see(
             "See his figures",
             "https://artsandculture.google.com/story/YQXxSQbOimSrJA",
-        ),
+        )
+        // Hua County (now Huazhou), Weinan, Shaanxi
+        .at(109.76, 34.51),
         Exhibit::sound(
             "Wanwanqiang, the bowl melody",
             "The shadow troupes of Hua County, Shaanxi",
@@ -60,7 +62,9 @@ pub fn museum() -> Vec<info::Exhibit> {
         .see(
             "Read about the busy five",
             "https://en.chinaculture.org/chineseway/2014-09/26/content_566002.htm",
-        ),
+        )
+        // Hua County (now Huazhou), Weinan, Shaanxi
+        .at(109.76, 34.51),
         Exhibit::real(
             "The laws of xiangqi",
             "The World Xiangqi Federation's rules, 2018",
@@ -69,7 +73,9 @@ pub fn museum() -> Vec<info::Exhibit> {
         .see(
             "Read the federation's rules",
             "https://www.wxf-xiangqi.org/images/wxf-rules/2018_World_XiangQi_Rules_English2018.pdf",
-        ),
+        )
+        // Beijing, where the World Xiangqi Federation was founded in 1993
+        .at(116.40, 39.90),
         Exhibit::place(
             "The Long Corridor, Temple of Heaven, Beijing",
             "Seventy-two rooms opened into one gallery in 1937",
