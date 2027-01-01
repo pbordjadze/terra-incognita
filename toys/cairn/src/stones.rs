@@ -4,7 +4,7 @@
 //!
 //! Metres, x across the picture (east), y up; the summit's ground is at y = 0 under the cairn's middle.
 
-use crate::physics::{Body, Shape, World, V2};
+use crate::physics::{Body, Shape, World, CORNERS, V2};
 use std::sync::OnceLock;
 
 /// A small, fast, seeded random stream (SplitMix64), the same on every platform.
@@ -58,48 +58,130 @@ pub fn hull(mut p: Vec<V2>) -> Vec<V2> {
     h
 }
 
-/// A walker's stone from its seed: a block of granite of 4 to 6 corners (the plateau's granite splits
-/// along its joints into blocks and slabs), fist to head sized, often flatter than it is tall (a stone
-/// picked up from a frost-split boulder field). Its outline and its thickness into the picture (m).
+/// A walker's stone from its seed: a piece of the summit's frost-split granite, split along its joints and
+/// its bedding into slabs and blocks (not a pebble: nothing rolled it smooth), from a fist to a head and now
+/// and then bigger, some thin flat slabs, some chunky blocks. Its outline and its thickness into the picture
+/// (m).
 pub fn stone(seed: u16) -> (Shape, f64) {
     let mut r = Rng::new(0xCA1E_0000 | seed as u64);
-    // mostly fist to head sized, now and then a bigger one, and some long and flat (a split slab)
-    let mut size = r.range(0.07, 0.15) * if r.f() < 0.2 { 1.2 } else { 1.0 };
-    let flat = if r.f() < 0.3 {
-        size *= 0.8;
-        r.range(1.9, 2.6)
+    let mut size = r.range(0.06, 0.15) * if r.f() < 0.18 { 1.3 } else { 1.0 };
+    let kind = r.f();
+    let flat = if kind < 0.35 {
+        // a thin slab off a bedding plane
+        size *= 0.85;
+        r.range(2.2, 3.4)
+    } else if kind < 0.6 {
+        // a chunky block
+        r.range(1.0, 1.3)
     } else {
-        r.range(1.15, 1.8)
+        r.range(1.3, 2.1)
     };
     let (w, h) = (size * flat.sqrt(), size / flat.sqrt());
-    let n = 4 + (r.u64() % 3) as usize;
-    corners(&mut r, n, w, h, 0.22)
+    weathered(&mut r, w, h, 0.1)
         .unwrap_or_else(|| outline(&mut Rng::new(1), 0.12, 0.09, 0.0).unwrap())
 }
 
-/// A lump `w` by `h` half-sizes with corners jittered by `jag`, and its depth.
+/// The first seed from `seed` on whose stone is one a walker carries up in a hand (a fist to a small
+/// head), and a block, not a slab: lying flat in the snow far below the eye, a slab shows only a low dark
+/// sliver of its edge over the snow pressed round it, which reads as a hole, not a stone. The stone waiting
+/// at the cairn's foot. (The hill's own walkers' and a link's stones are any.)
+pub fn handy(seed: u16) -> u16 {
+    (0..=u16::MAX)
+        .map(|k| seed.wrapping_add(k))
+        .find(|&s| (0.08..0.13).contains(&stone(s).0.r) && lying_tall(s) > 0.7)
+        .unwrap_or(seed)
+}
+
+/// How tall a stone stands for its width, laid on its broadest face (`hand::flat_down`).
+fn lying_tall(seed: u16) -> f64 {
+    let (shape, _) = stone(seed);
+    let a = crate::hand::flat_down(seed);
+    let (c, s) = (a.cos(), a.sin());
+    let (mut x, mut y) = ([f64::MAX, f64::MIN], [f64::MAX, f64::MIN]);
+    for v in &shape.v[..shape.n] {
+        let (px, py) = (c * v[0] - s * v[1], s * v[0] + c * v[1]);
+        x = [x[0].min(px), x[1].max(px)];
+        y = [y[0].min(py), y[1].max(py)];
+    }
+    (y[1] - y[0]) / (x[1] - x[0]).max(1e-6)
+}
+
+/// A frost-split stone `w` by `h` half-sizes, its faces' angles jittered by `jag`, and its depth.
 fn outline(r: &mut Rng, w: f64, h: f64, jag: f64) -> Option<(Shape, f64)> {
-    let n = 5 + (r.u64() % 4) as usize;
-    lump(r, n, 0.0, w, h, jag)
+    weathered(r, w, h, jag)
 }
 
-/// A block of `n` corners, its sides lying square to the ground more often than not.
-fn corners(r: &mut Rng, n: usize, w: f64, h: f64, jag: f64) -> Option<(Shape, f64)> {
-    lump(r, n, 0.5, w, h, jag)
-}
-
-fn lump(r: &mut Rng, n: usize, phase: f64, w: f64, h: f64, jag: f64) -> Option<(Shape, f64)> {
-    let skew = r.range(-0.25, 0.25);
-    let pts: Vec<V2> = (0..n)
-        .map(|i| {
-            let a = std::f64::consts::TAU * (i as f64 + phase + r.range(-0.3, 0.3)) / n as f64;
-            let k = 1.0 + r.range(-jag, jag);
-            let (s, c) = a.sin_cos();
-            [w * k * (c + skew * s * 0.3), h * k * s]
-        })
-        .collect();
+/// A stone as the summit's frost leaves one: a block bounded by two bedding faces (its top and its foot,
+/// nearly parallel, a little out of true) and two joint faces at its ends, slanting each its own way; a
+/// corner or two split off where the frost opened a crack across it; then every corner worn back only a
+/// little (a centimetre or so), the sharpest most. At most `CORNERS` points, convex (the physics is of
+/// convex outlines).
+fn weathered(r: &mut Rng, w: f64, h: f64, jag: f64) -> Option<(Shape, f64)> {
+    let tilt = |r: &mut Rng| r.range(-0.1, 0.1) * h;
+    let slant = |r: &mut Rng| r.range(-0.45, 0.45) * h * (1.0 + jag);
+    let (sl, sr) = (slant(r), slant(r));
+    let mut block = vec![
+        [-w - 0.5 * sl, -h + tilt(r)],
+        [w - 0.5 * sr, -h + tilt(r)],
+        [w + 0.5 * sr, h + tilt(r)],
+        [-w + 0.5 * sl, h + tilt(r)],
+    ];
+    // frost splits: a corner taken off along a crack, one on most stones, two on some
+    let splits = [0, 1, 1, 1, 2, 2][(r.u64() % 6) as usize];
+    for _ in 0..splits {
+        let m = block.len();
+        let i = (r.u64() as usize) % m;
+        let (p, v, nx) = (block[(i + m - 1) % m], block[i], block[(i + 1) % m]);
+        let a = toward(v, p, r.range(0.2, 0.55));
+        let b = toward(v, nx, r.range(0.2, 0.55));
+        block.splice(i..=i, [a, b]);
+    }
+    let block = hull(block);
+    let m = block.len();
+    if m < 3 {
+        return None;
+    }
+    // the wear: each corner chamfered back a little, the sharpest first, within CORNERS
+    let angle = |i: usize| {
+        let (p, v, nx) = (block[(i + m - 1) % m], block[i], block[(i + 1) % m]);
+        let (a, b) = ([p[0] - v[0], p[1] - v[1]], [nx[0] - v[0], nx[1] - v[1]]);
+        (a[0] * b[0] + a[1] * b[1]) / (dist(p, v) * dist(v, nx)).max(1e-12)
+    };
+    let mut order: Vec<usize> = (0..m).collect();
+    // (the cosine of the corner's angle: larger is sharper)
+    order.sort_by(|&a, &b| angle(b).total_cmp(&angle(a)));
+    let mut worn = vec![false; m];
+    for &i in order.iter().take(CORNERS - m) {
+        worn[i] = true;
+    }
+    let wear = w.min(h) * r.range(0.06, 0.2);
+    let mut pts = Vec::with_capacity(CORNERS);
+    for i in 0..m {
+        let (p, v, nx) = (block[(i + m - 1) % m], block[i], block[(i + 1) % m]);
+        if !worn[i] {
+            pts.push(v);
+            continue;
+        }
+        let (lp, ln) = (dist(p, v), dist(v, nx));
+        let d = (wear * r.range(0.6, 1.3)).min(0.3 * lp.min(ln));
+        pts.push(toward(v, p, d / lp.max(1e-9)));
+        pts.push(toward(v, nx, d / ln.max(1e-9)));
+    }
+    // (no stone reaches past 28 cm from its middle: a sharp corner of a long slab is taken in)
+    let far = pts.iter().map(|p| dist(*p, [0.0, 0.0])).fold(0.0, f64::max);
+    let k = (0.27 / far.max(1e-9)).min(1.0);
+    let pts: Vec<V2> = pts.iter().map(|p| [p[0] * k, p[1] * k]).collect();
     let (shape, _) = Shape::new(&hull(pts))?;
     Some((shape, 1.6 * w.min(h).max(0.05)))
+}
+
+fn dist(a: V2, b: V2) -> f64 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
+}
+
+/// The point `k` of the way from `a` to `b`.
+fn toward(a: V2, b: V2, k: f64) -> V2 {
+    [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]
 }
 
 /// The ground's height under x (m): the summit's broad dome, falling away to either side.
@@ -226,7 +308,8 @@ impl Hill {
         // the boulder field's bigger stones, half sunk, away from the cairn
         for k in 0..9 {
             let side = if k % 2 == 0 { -1.0 } else { 1.0 };
-            let x = side * r.range(CORE_HALF + 0.35, REACH - 0.2);
+            // (out past the picture's edges on a phone: one cut by the frame looks put there by accident)
+            let x = side * r.range(1.95, REACH - 0.2);
             let m = old(&mut r);
             let (w, h) = (r.range(0.18, 0.38), r.range(0.1, 0.2));
             if let Some((s, _)) = outline(&mut Rng::new(m.seed as u64), w, h, 0.12) {
@@ -393,37 +476,13 @@ pub fn settle(all: &World, shape: Shape, x: f64, a: f64) -> Option<Body> {
     Some(Body::fixed(shape, [x, y], a))
 }
 
-/// The boulders of the summit in front of the cairn, nearer the camera and so drawn larger, standing out of
-/// the snow (drawn only: nothing rolls that far toward the camera). Their seeds and bodies.
-pub fn foreground() -> &'static [(u16, Body)] {
-    static NEAR: OnceLock<Vec<(u16, Body)>> = OnceLock::new();
-    NEAR.get_or_init(make_foreground)
-}
-
-fn make_foreground() -> Vec<(u16, Body)> {
-    let mut r = Rng::new(1245);
-    // (x, y on the picture; y below the cairn's foot is nearer)
-    let places = [[-1.2, -1.25], [1.05, -0.4], [0.45, -1.05]];
-    let mut out = Vec::new();
-    for p in places {
-        let seed = (r.u64() & 0xffff) as u16;
-        // (how much nearer than the cairn: the ground's distance goes as one over the drop below the eye)
-        let near = (crate::view::HORIZON - p[1]) / crate::view::HORIZON;
-        let (w, h) = (r.range(0.16, 0.3) * near, r.range(0.07, 0.13) * near);
-        if let Some((s, _)) = outline(&mut Rng::new(seed as u64 ^ 5), w, h, 0.15) {
-            out.push((seed, Body::fixed(s, p, r.range(-0.12, 0.12))));
-        }
-    }
-    out
-}
-
 /// A walker's stone as a loose body at a pose.
 pub fn body(seed: u16, p: V2, a: f64) -> Body {
     let (s, depth) = stone(seed);
     Body::stone(s, p, a, depth)
 }
 
-/// Where the hill's own walkers dropped their stones (x, turn) and when (days since 1950): the same for
+/// Where the hill's own walkers laid their stones (x, turn) and when (days since 1950): the same for
 /// everyone, so the cairn alone is always the same cairn.
 pub fn walkers() -> Vec<(Meta, f64, f64)> {
     let mut r = Rng::new(4085);
@@ -431,12 +490,14 @@ pub fn walkers() -> Vec<(Meta, f64, f64)> {
         .map(|k| {
             let m = Meta {
                 seed: (r.u64() & 0xffff) as u16,
-                // laid between 1985 and late 2026, the newest last
-                day: ((35.0 + 41.8 * (k as f64 / 15.0).powf(0.6)) * 365.25) as u16,
+                // laid between 1985 and the summer of 2025, the newest last (none of them as new as a
+                // friend's)
+                day: ((35.0 + 40.5 * (k as f64 / 15.0).powf(0.6)) * 365.25) as u16,
                 who: Who::Walker,
             };
             let x = r.range(-0.75, 0.75) * (1.0 - 0.5 * (k as f64 / 15.0));
-            (m, x, r.range(0.0, std::f64::consts::TAU))
+            // (laid on its broadest face, as a walker sets a stone down, give or take)
+            (m, x, crate::hand::flat_down(m.seed) + r.range(-0.3, 0.3))
         })
         .collect()
 }
@@ -472,6 +533,15 @@ mod tests {
             let (shape, depth) = stone(s);
             assert!(shape.n >= 3 && shape.area > 0.002 && depth > 0.04, "{s}");
             assert!(shape.r < 0.3, "{s} {}", shape.r);
+        }
+    }
+
+    #[test]
+    fn the_waiting_stone_is_a_block_in_the_hand() {
+        for s in (0..=u16::MAX).step_by(97) {
+            let h = handy(s);
+            let r = stone(h).0.r;
+            assert!((0.08..0.13).contains(&r) && lying_tall(h) > 0.7, "{s}: {h}");
         }
     }
 

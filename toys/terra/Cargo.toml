@@ -106,6 +106,7 @@ oware = { path = "../oware" }
 xiangqi = { path = "../xiangqi" }
 ur = { path = "../ur" }
 checkers = { path = "../checkers" }
+cairn = { path = "../cairn" }
 
 [[bin]]
 name = "terra-check"

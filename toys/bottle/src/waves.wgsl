@@ -15,8 +15,8 @@ fn net(p: vec2<f32>, ph: f32, drawing: f32, px: vec2<f32>) -> f32 {
   let b = dot(rel, side);
   let near = clamp(1.0 - (px.y - u.cam.w) / (u.cam.z - u.cam.w), 0.0, 1.0);
   let pen = mix(1.0, 0.45, near);
-  let one = family(b, a, 1.0, ph, drawing, pen);
-  let two = family(b, a, -1.0, ph + 0.37, drawing, pen);
+  let one = family(b, a, 1.0, ph, drawing, pen, 0.0);
+  let two = family(b, a, -1.0, ph + 0.37, drawing, pen, 0.0);
   return max(one, two * 0.85);
 }
 

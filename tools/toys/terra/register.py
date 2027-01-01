@@ -83,6 +83,7 @@ def door(a: argparse.Namespace) -> None:
              f'            place: {place},\n            line: {line},\n'
              f'            at: [{a.crate}::PLACE.0, {a.crate}::PLACE.1],\n'
              f'            tint: [{r:.2f}, {g:.2f}, {b:.2f}],\n            degree: {a.degree},\n'
+             f'            museum: {a.crate}::museum,\n'
              f'            open: rooms::open::<{a.crate}::{a.struct}>,\n        }},\n')
     sig = re.search(rf'(?:pub\(super\) )?fn {a.group}\(\) -> Vec<Door> \{{\n', text)
     sig = sig[0] if sig else f'fn {a.group}() -> Vec<Door> {{\n'

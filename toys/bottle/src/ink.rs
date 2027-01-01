@@ -72,9 +72,19 @@ fn ripple(pt: &mut Painter, p: [f32; 2], len: f32, phase: f32, alpha: f32) {
     );
 }
 
-/// A track from the throw along its daily points (the first `upto` of them, 0..1): dashed a day a dash for the
-/// sea's own and the ghosts; for a bottle that is someone's, a pen line as a chart's track is drawn, ticked
-/// every seventh day, and the throw marked with a ringed cross.
+/// How a track is drawn.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Line {
+    /// someone's: a chart's pen line, ticked every seventh day, the throw a ringed cross
+    Chart,
+    /// the sea's own: one faint unbroken line behind it, its wake on the chart (dashes far off crowd into
+    /// specks that read as noise)
+    Wake,
+    /// the ghosts: a dash a day
+    Dashes,
+}
+
+/// A track from the throw along its daily points (the first `upto` of them, 0..1), drawn as `line` says.
 #[allow(clippy::too_many_arguments)] // a track's look is these eight things, each different for each kind
 fn track(
     pt: &mut Painter,
@@ -84,8 +94,10 @@ fn track(
     upto: f64,
     width: f32,
     ink: [f32; 4],
-    chart: bool,
+    line: Line,
 ) {
+    let chart = line == Line::Chart;
+    let curved = line != Line::Dashes;
     let n = d.track.len();
     let end = ((n as f64 - 1.0) * upto.clamp(0.0, 1.0)).floor() as usize;
     let mut last: Option<[f32; 2]> = None;
@@ -137,12 +149,12 @@ fn track(
                         ink,
                     );
                 }
-            } else if i % 2 == 1 {
+            } else if !curved && i % 2 == 1 {
                 // a dash a day, the next day left open
                 pt.line(a, p, width, 0.7, ink);
             }
         }
-        if chart {
+        if curved {
             run.push(p);
         }
         last = Some(p);
@@ -171,6 +183,7 @@ pub struct Sea<'a> {
 
 pub fn sea(pt: &mut Painter, s: &Sea) {
     let ppp = s.view.ppp as f32;
+    sky(pt, s);
     for (i, b) in s.fleet.bottles.iter().enumerate() {
         let own = matches!(b.kind, Kind::Own(_));
         let reveal = if b.kind == Kind::Friend {
@@ -185,7 +198,7 @@ pub fn sea(pt: &mut Painter, s: &Sea) {
                 0
             };
             let alpha = if own {
-                0.25
+                0.2
             } else {
                 0.8 - 0.06 * (b.legs.len() - 1 - k) as f32
             };
@@ -201,9 +214,9 @@ pub fn sea(pt: &mut Painter, s: &Sea) {
                 d,
                 from,
                 upto,
-                ppp * if own { 0.45 } else { 0.8 },
+                ppp * if own { 0.4 } else { 0.8 },
                 ink,
-                !own,
+                if own { Line::Wake } else { Line::Chart },
             );
         }
         if Some(i) == s.held {
@@ -213,13 +226,149 @@ pub fn sea(pt: &mut Painter, s: &Sea) {
     }
     ghosts(pt, s);
     if let Some(w) = s.waiting {
-        let p = [w[0] as f32, w[1] as f32];
-        let len = size_at(s.view, s.near, -74.7, 35.4) * 1.9;
-        let t = s.t as f32;
-        let lift = len * 0.1 * (1.7 * t).sin();
-        let p = [p[0], p[1] - len * 0.2 + lift];
-        ripple(pt, p, len, t * 1.7, 0.9);
-        bottle(pt, p, len, 0.45 * (2.3 * t).sin(), BLACK, 0.95);
+        waiting(pt, s, [w[0] as f32, w[1] as f32]);
+    }
+}
+
+/// The chart's sky in pen over the held wash (`sky.rs`), drawn on the unmoved picture and carried with the
+/// camera when it trucks in.
+fn sky(pt: &mut Painter, s: &Sea) {
+    let v = s.view;
+    let drawing = (s.t * crate::stage::FPS / crate::stage::TWOS as f64).floor() as u32;
+    let lens = |p: [f32; 2]| {
+        let q = v.lensed([p[0] as f64, p[1] as f64]);
+        [q[0] as f32, q[1] as f32]
+    };
+    let clouds = crate::sky::Clouds {
+        left: 0.0,
+        width: v.size[0] as f32,
+        horizon: v.horizon() as f32,
+        banks: 10,
+        seed: 3.0,
+        lens: &lens,
+    };
+    let mut work = Vec::with_capacity(16);
+    crate::sky::clouds(pt, &clouds, drawing, v.ppp as f32, &mut work);
+    // where the wash of the sky stops at the sea, the horizon ruled in pen as in the close view, carried with
+    // the camera: trucked in, it is ruled across the screen at the height the lens puts it
+    let y = lens([0.0, v.horizon() as f32])[1];
+    if y > 0.0 && y < v.size[1] as f32 {
+        crate::sky::horizon(pt, 0.0, v.size[0] as f32, y, drawing, v.ppp as f32);
+    }
+}
+
+/// The swell's period under the waiting bottle (seconds), and how often it sends a ring out.
+const SWELL: f32 = 1.5;
+const RINGS: f32 = 1.6;
+
+/// The bottle waiting off Hatteras, alive from the first drawing: riding the swell up and over (rising fastest
+/// at the start, so it is already moving when the iris opens on it), rocking out of time with it, and rings of the water it stirs going out in pen across the sea
+/// in perspective, one after another, already on their way.
+fn waiting(pt: &mut Painter, s: &Sea, at: [f32; 2]) {
+    let ppp = s.view.ppp as f32;
+    let len = size_at(s.view, s.near, -74.7, 35.4) * 1.9;
+    let tau = std::f32::consts::TAU;
+    let drawing = (s.t * crate::stage::FPS / crate::stage::TWOS as f64).floor() as u32;
+    // posed for the drawing, not the moment it happens to be inked: the same drawing is the same pose, its
+    // whites where they were, however often the cel is inked again within it
+    let t = (drawing as f64 * crate::stage::TWOS as f64 / crate::stage::FPS) as f32;
+    let swell = (tau * t / SWELL).sin();
+    let lift = len * 0.2 * swell;
+    let angle = 0.42 * (tau * t / 2.3 + 0.5).sin();
+    let foot = [at[0], at[1] + len * 0.25];
+    let mut work = Vec::with_capacity(48);
+    for k in 0..2 {
+        let age = (t / RINGS + 0.3 + 0.5 * k as f32).fract();
+        stir(
+            pt,
+            foot,
+            len * (0.45 + 1.1 * age),
+            1.0 - age,
+            ppp,
+            (k, drawing),
+            &mut work,
+        );
+    }
+    let p = [at[0], at[1] - len * 0.2 - lift];
+    // no white ripple under it: white on the sea's near-white paper only showed as a pale smudge, changing
+    // length from drawing to drawing; the rings in pen carry the stirred water
+    bottle(pt, p, len, angle, BLACK, 0.95);
+    if swell > 0.55 {
+        catch(pt, p, len, angle, drawing, ppp);
+    }
+}
+
+/// The sun catching the waiting bottle's shoulder as it tops each swell, as the film cuts a highlight: a
+/// four-pointed star scratched white into the black, and out on the paper beside it three short pen strokes
+/// flicked away from the glass; a little different each drawing it is held.
+fn catch(pt: &mut Painter, p: [f32; 2], len: f32, angle: f32, drawing: u32, ppp: f32) {
+    let (s, c) = angle.sin_cos();
+    let at = |a: f32, side: f32| [p[0] + s * a + c * side, p[1] - c * a + s * side];
+    let o = at(0.12 * len, -0.07 * len);
+    // cut wide enough that the gate's weave, moving the print a part of a pixel each frame, never thins a white
+    // line to grey and back
+    let w = (1.0 * ppp).max(1.5);
+    let wob = |k: u32, j: u32| crate::curve::wobble(k, j, drawing);
+    for k in 0..4u32 {
+        let dir = angle + std::f32::consts::FRAC_PI_2 * k as f32 + 0.1 * wob(k, 1);
+        let reach = len * if k % 2 == 0 { 0.085 } else { 0.05 } * (1.0 + 0.15 * wob(k, 2));
+        let (ds, dc) = dir.sin_cos();
+        let mid = [o[0] + dc * reach * 0.5, o[1] + ds * reach * 0.5];
+        pt.line(o, mid, w, 0.5, WHITE);
+        pt.line(
+            mid,
+            [o[0] + dc * reach, o[1] + ds * reach],
+            w * 0.6,
+            0.5,
+            WHITE,
+        );
+    }
+    pt.disc(o, w * 1.5, 0.5, WHITE);
+    // the flicks: out from the glass's side, square to its length, fanned
+    let out = [-c, -s];
+    for k in 0..3u32 {
+        let fan = (k as f32 - 1.0) * 0.55 + 0.08 * wob(k, 3);
+        let (fs, fc) = fan.sin_cos();
+        let d = [out[0] * fc - out[1] * fs, out[0] * fs + out[1] * fc];
+        let r0 = len * (0.2 + 0.02 * wob(k, 4));
+        let r1 = r0 + len * if k == 1 { 0.16 } else { 0.1 };
+        let a = [o[0] + d[0] * r0, o[1] + d[1] * r0];
+        let m = [o[0] + d[0] * (r0 + r1) * 0.5, o[1] + d[1] * (r0 + r1) * 0.5];
+        pt.line(a, m, w * 0.9, 0.6, BLACK);
+        pt.line(m, [o[0] + d[0] * r1, o[1] + d[1] * r1], w * 0.4, 0.6, BLACK);
+    }
+}
+
+/// One ring of stirred water round `c`, `r` across, drawn as a pen goes round it on the sea in perspective:
+/// in two arcs, front and back, the pen lifted between them, thinning as it goes out (`fade`).
+fn stir(
+    pt: &mut Painter,
+    c: [f32; 2],
+    r: f32,
+    fade: f32,
+    ppp: f32,
+    (k, drawing): (u32, u32),
+    work: &mut Vec<[f32; 2]>,
+) {
+    let nib = crate::curve::Nib {
+        weight: ppp * (0.35 + 0.45 * fade),
+        // opaque, greying as it goes out, so the pen's overlapping dabs never bead
+        ink: {
+            let g = BLACK[0] + (0.62 - BLACK[0]) * (1.0 - fade);
+            [g, g, g, 1.0]
+        },
+        soft: 0.7,
+        boil: 0.5 * ppp,
+    };
+    for (j, (a0, a1)) in [(0.25f32, 2.9f32), (3.5, 6.0)].iter().enumerate() {
+        let pts: Vec<[f32; 2]> = (0..=16)
+            .map(|i| {
+                let a = a0 + (a1 - a0) * i as f32 / 16.0;
+                [c[0] + r * a.cos(), c[1] + r * 0.3 * a.sin()]
+            })
+            .collect();
+        let id = 300 + 2 * k + j as u32;
+        crate::curve::ink(pt, &pts, nib, f32::MAX, id, drawing, &[], work);
     }
 }
 
@@ -239,8 +388,10 @@ fn afloat(pt: &mut Painter, s: &Sea, b: &crate::fleet::Bottle, reveal: f64) {
     let Some(p) = s.view.px(lon, lat) else {
         return;
     };
-    // the sea's own set back: smaller and greyer, so a reader's bottle and its path lead
-    let len = size_at(s.view, s.near, lon, lat) * if own { 0.78 } else { 1.0 };
+    // the sea's own set back a little greyer, so a reader's bottle and its path lead, but never so small that
+    // far off it is a speck: each still reads as a bottle at the horizon
+    let len = size_at(s.view, s.near, lon, lat);
+    let len = if own { len.max(13.0 * ppp) } else { len };
     let t = s.t as f32 + b.bob as f32;
     let ashore = b.ashore() && reveal >= 1.0;
     let (angle, lift) = if ashore {
@@ -255,10 +406,10 @@ fn afloat(pt: &mut Painter, s: &Sea, b: &crate::fleet::Bottle, reveal: f64) {
     };
     let p = [p[0] as f32, p[1] as f32 - len * 0.2 + lift];
     if !ashore {
-        ripple(pt, p, len, t * 1.7, if own { 0.4 } else { 0.85 });
+        ripple(pt, p, len, t * 1.7, if own { 0.7 } else { 0.85 });
     }
-    let glint = if own { 0.35 } else { 0.95 };
-    let body = if own { [0.3, 0.3, 0.3, 0.85] } else { BLACK };
+    let glint = if own { 0.9 } else { 0.95 };
+    let body = if own { [0.17, 0.17, 0.17, 1.0] } else { BLACK };
     bottle(pt, p, len, angle, body, glint);
     if b.kind == Kind::Friend && s.ringed > 0.01 && reveal >= 1.0 {
         ring(pt, p, len * 1.6, ppp, s.ringed);
@@ -306,7 +457,7 @@ fn ghosts(pt: &mut Painter, s: &Sea) {
         }
         let upto = (days / (n.max(2) - 1) as f64).min(1.0);
         let ink = [0.3, 0.3, 0.3, 0.45 * fade as f32];
-        track(pt, s.view, g, 0, upto, ppp * 0.45, ink, false);
+        track(pt, s.view, g, 0, upto, ppp * 0.45, ink, Line::Dashes);
         let j = (days.floor() as usize).min(n - 1);
         let q = g.track[j];
         if let Some(p) = s.view.px(q[0] as f64, q[1] as f64) {

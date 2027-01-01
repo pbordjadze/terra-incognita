@@ -1,5 +1,5 @@
 // What lies beyond the summit's own snow, looking north-west from the cairn (after scene.wgsl, before
-// light.wgsl): the sky, the summit's broad dome to the left with the weather station on it, and on the
+// light.wgsl): the sky, the summit's broad dome to the left, and on the
 // right the lip where the summit falls away into the north corries, with Glenmore far below: its pine forest
 // dark, Loch Morlich pale in it, the hills north of the glen and the lowlands of Strathspey to the horizon.
 // The depths beyond the lip are drawn shallower than their true angles (the glen lies 945 m down and 6.5 km
@@ -28,7 +28,7 @@ fn sky(w: vec2<f32>) -> f32 {
 }
 
 // where the summit's own ground ends, seen from the cairn: to the left its broad dome, going on past the
-// weather station; to the right its lip, where it falls into the north corries (m)
+// weather station (out of the picture, off to the left); to the right its lip, where it falls into the north corries (m)
 fn brow(x: f32) -> f32 {
   let k = smoothstep(-0.3, 0.6, x);
   return u.view.w - mix(0.1, 0.42, k) - 0.015 * fbm(vec2<f32>(x * 0.7 + 1.0, 5.0));
@@ -114,72 +114,4 @@ fn far_land(w: vec2<f32>) -> f32 {
   let fog = u.weather.z;
   let bank = smoothstep(0.5, 0.78, fbm(vec2<f32>(x * 1.1 - u.more.y * 2.4, w.y * 7.0 + 2.0)));
   return mix(v, 1.1, fog * (0.08 + 0.6 * bank));
-}
-
-// The automatic weather station on the summit, some forty metres off to the left: its square tower with a
-// ladder up its face and the instruments' cylinder on top, and the low hut beside it. Rime grows on both out
-// into the wind (from the left), feathered, and in a winter of rime the whole station is white with it. The
-// station's light and cover 0..1 at a point, or a cover of 0 where it isn't.
-// a box's distance (half its size, its corners rounded by `r`)
-fn rbox(p: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {
-  let q = abs(p) - half + r;
-  return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - r;
-}
-
-// the rime on the station: lumps of it the size of a fist to a head (a field over the picture, m)
-fn rime_lumps(w: vec2<f32>) -> f32 {
-  return 0.65 * fbm(w * 38.0) + 0.35 * fbm(vec2<f32>(w.x * 50.0, w.y * 120.0) + 5.0);
-}
-
-fn station(w: vec2<f32>) -> vec2<f32> {
-  let h = u.view.w;
-  // (forty metres off: a metre is 0.105 m of the picture)
-  let k = 4.2 / 40.0;
-  let base = h - (h - ground(-1.1)) * k;
-  let tx = -1.12;
-  if (w.x < tx - 0.16 || w.x > tx + 0.62 || w.y < base - 0.02 || w.y > base + 0.8) {
-    return vec2<f32>(0.0);
-  }
-  // (rime, and snow plastered on by the wind)
-  let rime = clamp(u.weather.y * 25.0 + u.weather.x * 15.0, 0.0, 1.0);
-  // its outline: the tower (1.3 m square, 5.5 m high), the cylinder on top, the hut (4 m long, 2 m high), a
-  // box on the hut's roof; rime fattens them all into lumps, and grows out feathers to windward (left)
-  let lumps = rime_lumps(w);
-  let windward = smoothstep(0.03, -0.06, w.x - tx);
-  let feathers = sq(fbm(vec2<f32>(w.y * 110.0, 2.0))) * windward;
-  let grow = rime * (0.045 * (lumps - 0.4) + 0.07 * feathers);
-  let rr = rime * 0.5 * k;
-  let tower = rbox(w - vec2<f32>(tx, base + 2.75 * k), vec2<f32>(0.65, 2.75) * k, rr);
-  let can = rbox(w - vec2<f32>(tx, base + 5.9 * k), vec2<f32>(0.3, 0.4) * k, rr * 0.5);
-  let mast = rbox(w - vec2<f32>(tx + 0.45 * k, base + 6.35 * k), vec2<f32>(0.04, 0.85) * k, 0.0);
-  let hut = rbox(w - vec2<f32>(tx + 2.6 * k, base + 1.0 * k), vec2<f32>(1.95, 1.0) * k, rr);
-  let bx = rbox(w - vec2<f32>(tx + 2.0 * k, base + 2.35 * k), vec2<f32>(0.5, 0.35) * k, rr * 0.6);
-  let shape = fbm(w * 18.0 + 3.0) - 0.45;
-  let d = min(min(min(tower, can), min(mast, hut)), bx) - grow - rime * 0.05 * shape;
-  let px = 1.0 / u.view.z;
-  let cover = smoothstep(px, -px, d);
-  if (cover <= 0.0) {
-    return vec2<f32>(0.0);
-  }
-  // bare: concrete and steel, grey, the tower's right side in shade, the ladder's rails and rungs on its face
-  var v = 0.34 + 0.06 * noise(w * 300.0);
-  let side = step(tx + 0.42 * k, w.x) * step(w.x, tx + 0.66 * k) * step(w.y, base + 5.5 * k);
-  let rail = min(abs(w.x - tx + 0.25 * k), abs(w.x - tx + 0.05 * k));
-  let rung = abs(fract((w.y - base) / (0.32 * k)) - 0.5) * 0.32 * k;
-  let ladder = step(abs(w.x - tx + 0.15 * k), 0.12 * k) * step(min(rail, rung), 0.35 * px) * step(w.y, base + 5.3 * k);
-  v = mix(v, 0.08, ladder * 0.8);
-  v *= 1.0 - 0.3 * side;
-  // the rime: white, each lump lit on its side toward the sun (left and above) and grey in its hollows, the
-  // feathers' undersides grey
-  let e = 0.004;
-  let gx = rime_lumps(w + vec2<f32>(e, 0.0)) - lumps;
-  let gy = rime_lumps(w + vec2<f32>(0.0, e)) - lumps;
-  let lit = clamp(0.55 + 9.0 * (-gx * sign(u.sun.x) * 0.7 + gy * 0.5), 0.0, 1.0);
-  let ice = 0.68 + 0.5 * lit - 0.15 * smoothstep(0.02, 0.0, -d) * (1.0 - lit);
-  v = mix(v, ice, rime);
-  // (the whole of it a little darker on the right, away from the sun)
-  v *= mix(1.06, 0.86, smoothstep(tx - 0.7 * k, tx + 4.6 * k, w.x));
-  // its foot in the snow
-  v *= 1.0 - 0.3 * smoothstep(0.012, 0.0, w.y - base);
-  return vec2<f32>(v, cover);
 }
