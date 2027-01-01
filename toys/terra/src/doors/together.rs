@@ -277,5 +277,27 @@ pub(super) fn games() -> Vec<Door> {
             museum: beigoma::museum,
             open: rooms::open::<beigoma::Beigoma>,
         },
+        Door {
+            id: "chess",
+            name: "Chess at Uig",
+            place: "Uig, Isle of Lewis",
+            line: "The Lewis chessmen, back on a board by the sea.",
+            at: [chess::PLACE.0, chess::PLACE.1],
+            tint: [0.93, 0.86, 0.70],
+            degree: 1,
+            museum: chess::museum,
+            open: rooms::open::<chess::Chess>,
+        },
+        Door {
+            id: "nardi",
+            name: "Nardi",
+            place: "Old Tbilisi, Georgia",
+            line: "Dice in the box, under the tavern lamp.",
+            at: [nardi::PLACE.0, nardi::PLACE.1],
+            tint: [0.88, 0.32, 0.22],
+            degree: 5,
+            museum: nardi::museum,
+            open: rooms::open::<nardi::Nardi>,
+        },
     ]
 }

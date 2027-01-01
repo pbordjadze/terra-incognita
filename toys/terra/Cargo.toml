@@ -100,6 +100,8 @@ barrel = { path = "../barrel" }
 quebrada = { path = "../quebrada" }
 tigerfish = { path = "../tigerfish" }
 battir = { path = "../battir" }
+chess = { path = "../chess" }
+nardi = { path = "../nardi" }
 
 [[bin]]
 name = "terra-check"

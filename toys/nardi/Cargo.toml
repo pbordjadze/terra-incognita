@@ -1,0 +1,25 @@
+[package]
+name = "nardi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Nardi (a working title): backgammon as it is played in the courtyards of Old Tbilisi, short nardi or long, for two on one phone or against the toy; painted as Niko Pirosmani painted, oil on black oilcloth."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "nardi-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
