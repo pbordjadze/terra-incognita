@@ -344,7 +344,9 @@ pub fn museum() -> Vec<info::Exhibit> {
         .see(
             "See the prints at Princeton",
             "https://artmuseum.princeton.edu/art/collections/objects/65197",
-        ),
+        )
+        // cut in Atlanta, the toy's own place
+        .here(),
         Exhibit::sound(
             "Blind Willie McTell",
             "Victor Records, Atlanta, 1927",
@@ -353,7 +355,9 @@ pub fn museum() -> Vec<info::Exhibit> {
         .see(
             "Read about him",
             "https://www.georgiaencyclopedia.org/articles/arts-culture/blind-willie-mctell-1898-1959/",
-        ),
+        )
+        // recorded in Atlanta, the toy's own place
+        .here(),
         Exhibit::real(
             "The Rules of APCA Tournament Play",
             "American Pool Checkers Association",
@@ -362,7 +366,9 @@ pub fn museum() -> Vec<info::Exhibit> {
         .see(
             "Read the rules",
             "https://www.americanpoolcheckers.us/index.php/history-of-the-apca/tournament-results/the-rules-of-apca-tournament-play",
-        ),
+        )
+        // the rules as Atlanta's Georgia Pool Checkers Association plays them, the APCA's first chapter
+        .here(),
         Exhibit::place(
             "Vine City, Atlanta, Georgia",
             "Griffin Street and Martin Luther King Jr. Drive",
