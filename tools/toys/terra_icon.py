@@ -4,7 +4,9 @@ Glass, with its own dark, clear and tinted looks: the same globe of starlings at
 (the owner's pick, B5b), drawn again bird by bird the way it was first drawn, but into layers:
 
 - the sky: the icon's background fill, the dusk's two colours as a gradient (a night one in the dark look);
-- the flock: the ball of birds, the continents a hint in it (its own glass group, at the back);
+- the flock: the ball of birds, the continents a hint in it (the back group, drawn flat: glass on two thousand
+  small birds gave each its own rim, a crumpled-foil noise that lost the silhouettes, CI's ictool renders of
+  Jan 1 2027);
 - the gathering: the few late birds flying in from the top right (the front group, glass that stands off the
   flock and throws its shadow on it).
 
@@ -188,19 +190,19 @@ def gradient(top, bottom):
 
 
 def manifest():
-    def birds(name, image, dark):
+    def birds(name, image, dark, glass):
         return {'name': name, 'image-name-specializations': [{'value': image}, {'appearance': 'dark', 'value': dark}],
-                'glass': True}
+                'glass': glass}
     return {
         'fill-specializations': [{'value': gradient(*SKY)}, {'appearance': 'dark', 'value': gradient(*NIGHT_SKY)}],
         # front first: the late birds, standing off the flock and shadowing it; then the ball of birds
         'groups': [
-            {'name': 'Gathering', 'layers': [birds('Late birds', 'gathering.png', 'gathering-dark.png')],
+            {'name': 'Gathering', 'layers': [birds('Late birds', 'gathering.png', 'gathering-dark.png', True)],
              'lighting': 'individual', 'specular': True, 'shadow': {'kind': 'neutral', 'opacity': 0.5},
              'translucency': {'enabled': False, 'value': 0.0}},
-            {'name': 'Flock', 'layers': [birds('Ball of birds', 'flock.png', 'flock-dark.png')],
-             'lighting': 'combined', 'specular': True, 'shadow': {'kind': 'none', 'opacity': 0.0},
-             'translucency': {'enabled': True, 'value': 0.3}},
+            {'name': 'Flock', 'layers': [birds('Ball of birds', 'flock.png', 'flock-dark.png', False)],
+             'lighting': 'combined', 'specular': False, 'shadow': {'kind': 'none', 'opacity': 0.0},
+             'translucency': {'enabled': False, 'value': 0.0}},
         ],
         'supported-platforms': {'squares': 'shared'},
     }

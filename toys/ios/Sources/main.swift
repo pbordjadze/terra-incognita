@@ -44,8 +44,6 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     /// The reader's reaction to the open toy (Reactions.swift), and the one its menu was made for.
     let reactButton = GlassButton(symbol: "heart", label: "Your reaction")
     var reactionNow: Chrome.Reaction?
-    /// The info and reaction buttons' one glass container (iOS 26; Controls.swift).
-    let cornerGlass = UIVisualEffectView(effect: nil)
     /// The switch between the museum's wings' Earths (Halls.swift), and the chrome's last word on it.
     let hallsSwitch = UISegmentedControl()
     /// What holds it on the screen: on iOS 26 a clear toolbar, which sets it on the system's glass; the switch
