@@ -73,6 +73,10 @@ struct Chrome: Decodable, Equatable {
     /// The reader's reaction to the open toy ("love", "meh" or none, and laggy), while it takes one.
     struct Reaction: Decodable, Equatable { let feel: String?; let laggy: Bool }
     let reaction: Reaction?
+    /// Friends can play the open toy together, each on their own phone (toy-kit's together.rs; Together.swift):
+    /// the room's state ("alone", "opening", "open", "lost" or "full"), its code, and how many are in it.
+    struct Together: Decodable, Equatable { let game: String; let most: Int; let state: String; let code: String?; let here: Int }
+    let together: Together?
     /// The museum's wings as Earths of their own (Halls.swift), while the switch between them shows.
     struct Halls: Decodable, Equatable {
         struct Wing: Decodable, Equatable { let kind: String; let name: String }
@@ -82,12 +86,18 @@ struct Chrome: Decodable, Equatable {
     let halls: Halls?
 }
 
+/// What the socket to the relay should do ("open" a path, "send" a text, "close").
+struct TogetherOp: Decodable { let op: String; let path: String?; let text: String? }
+
 /// What the toy asks of the frame, once.
 struct ToyEvent: Decodable {
-    /// "haptic", "file", "visit", "note" or "share" (a visit's or a note's object is sent on as it is: `takeEvents`)
+    /// "haptic", "file", "visit", "note", "together" or "share" (a visit's or a note's object is sent on as it is:
+    /// `takeEvents`)
     let event: String
     /// "tick", "soft", "firm" or "thud", for a haptic
     let haptic: String?
+    /// The socket to friends (Together.swift)
+    let together: TogetherOp?
     /// A gift's link and its few words, to share (Gift.swift)
     let url: String?
     let words: String?
@@ -120,6 +130,7 @@ extension ToyView {
             case "file": pickFile()
             case "visit", "note":
                 if i < raw.count, let v = raw[i][e.event] as? [String: Any] { Visits.send(v) }
+            case "together": if let op = e.together { together(op) }
             case "share": if let u = e.url { share(u, words: e.words ?? "") }
             default: break
             }

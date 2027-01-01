@@ -21,6 +21,7 @@ use crate::chrome::{
 use crate::info::Exhibit;
 use crate::museum::Kind;
 use crate::switches::Switch;
+use crate::together::Op;
 use crate::{Haptic, Label};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -66,6 +67,9 @@ fn value_for(key: &str) -> Value {
         "feel" => json!("love"),
         "kind" => json!("look"),
         "scale" => json!(1.25),
+        "join" => json!("BKTW"),
+        "got" => json!(r#"{"you":1,"here":[0,1]}"#),
+        "level" => json!(2),
         "link" => json!("bottle/~AQID"),
         _ => panic!("a frame sends `{key}`, which this test has no value for: add it to value_for"),
     }
@@ -329,6 +333,13 @@ fn full_chrome() -> Chrome {
             feel: Some(Feel::Meh),
             laggy: true,
         }),
+        together: Some(crate::together::Shown {
+            game: "lighthouses".into(),
+            most: 2,
+            state: crate::together::State::Open,
+            code: Some("BKTW".into()),
+            here: 2,
+        }),
         halls: Some(Halls::all(Kind::Sound)),
     }
 }
@@ -341,6 +352,7 @@ fn events() -> Vec<Out> {
         reaction: Reaction { feel, laggy: false },
         left: Some(crate::play::Left::Back),
         wait_ms: Some(400),
+        close_ms: None,
         screen: Some("large".into()),
         play: crate::play::Play {
             touches: 3,
@@ -358,6 +370,7 @@ fn events() -> Vec<Out> {
         | Out::File
         | Out::Visit { .. }
         | Out::Note { .. }
+        | Out::Together { .. }
         | Out::Share { .. } => (),
     };
     out.extend([
@@ -378,6 +391,18 @@ fn events() -> Vec<Out> {
             },
         },
     ]);
+    out.extend(
+        [
+            Op::Open {
+                path: "/v1/lighthouses/BKTW?most=2".into(),
+            },
+            Op::Send {
+                text: r#"{"tap":[1,2]}"#.into(),
+            },
+            Op::Close,
+        ]
+        .map(|together| Out::Together { together }),
+    );
     out
 }
 

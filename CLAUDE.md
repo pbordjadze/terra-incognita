@@ -98,10 +98,13 @@ The same rules as the owner's other apps (painting-company's CLAUDE.md › Revie
 - No network at run time, no analytics, no accounts; nothing is a web view. The one exception to
   bundling everything is Screw's song, the reader's own file (`toys/README.md`). The museum card's links
   (`Toy::museum`) leave the app for the system's browser when the reader taps one; nothing of an original is
-  bundled or shown inside. The one exception to
+  bundled or shown inside. The first exception to
   the network (the owner's choice, Nov 30 2026): each time in a toy, with its reaction and no id of
   anyone, goes to Terra's visits endpoint (`tools/visits/README.md`); the privacy manifest and the store's
-  label and `PRIVACY.md` say so, and anything more sent is the owner's to decide.
+  label and `PRIVACY.md` say so, and anything more sent is the owner's to decide. The second (the
+  owner's choice, Dec 28 2026): a toy played together by link (`toy_kit::together`) passes its moves and a room code, live and kept
+  nowhere, through Terra's relay (`tools/together/README.md`), only after the reader starts or joins a game;
+  `PRIVACY.md` says so.
 - The store's pages are `PRIVACY.md`, `SUPPORT.md` and `ACKNOWLEDGEMENTS.md` (`tools/toys/notices.py`), copied as
   written to the owner's site (`/terraforma-privacy/`, `/terraforma-support/`, `/terraforma-acknowledgements/`),
   where the App Store listing links: change them here first, then there.

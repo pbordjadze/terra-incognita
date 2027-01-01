@@ -90,7 +90,7 @@ impl Terra {
             Some(Hit::Door(i)) => self.raise_card(ctx, i, t),
             Some(Hit::Neighbours(all)) if all.len() > crate::doors::FAN_AT => {
                 // a crowd of one place: fanned out round it, each light its own (`doors/fan.rs`)
-                self.put_card_away(t);
+                self.put_card_away_after_gap(t);
                 self.life.open_fan(all, self.globe.camera.zoom);
                 self.strike(2, 0.18, 0.0);
                 ctx.haptic();
@@ -108,8 +108,10 @@ impl Terra {
                 self.raise_card(ctx, next, t);
             }
             Some(Hit::Many(ll)) => {
-                // a gathering: the Earth comes down toward it until its lights part
-                self.put_card_away(t);
+                // a gathering: the Earth comes down toward it until its lights part (a card up goes away,
+                // unless it changed sooner than `card::RAISE_GAP` ago: one that just rose stays rather than
+                // flash the screen, and the next touch decides)
+                self.put_card_away_after_gap(t);
                 self.life.close_fan();
                 let from = self.globe.camera;
                 let to = Camera {
@@ -174,6 +176,8 @@ impl Terra {
         ctx.haptic();
         if self.card.is_some_and(|c| c.gone.is_none()) && self.door == i {
             self.raised.1 = None;
+            // (its card is up already: no card was found now, so the next is found by its light unless said)
+            self.tally.notes.found = toy_kit::play::Found::default();
             return;
         }
         // (cards rise at most every `card::RAISE_GAP`, so lights hopped fast don't flash the screen; a clock
@@ -332,6 +336,18 @@ impl Terra {
         self.state = State::Opening { t0: t };
     }
 
+    /// `put_card_away`, unless the card changed (rose, or a toy took it) sooner than `card::RAISE_GAP` ago.
+    /// A card held back and a touch that asked to go in are let go either way.
+    fn put_card_away_after_gap(&mut self, t: f64) {
+        let up = self.card.is_some_and(|c| c.gone.is_none());
+        if up && (0.0..card::RAISE_GAP).contains(&(t - self.raised.0)) {
+            self.raised.1 = None;
+            self.warming.go_in = false;
+        } else {
+            self.put_card_away(t);
+        }
+    }
+
     /// The card falls away and its toy is let go.
     pub(crate) fn put_card_away(&mut self, t: f64) {
         // (a touch that asked to go in while the toy warmed no longer does, nor a card held back rises)
@@ -340,8 +356,23 @@ impl Terra {
         if let Some(c) = self.card.as_mut() {
             if c.gone.is_none() {
                 c.gone = Some(t);
+                // (a card falling is a change of the screen too: the next rises `card::RAISE_GAP` after it,
+                // so a gathering's light and another's touched in turn don't drop and raise a card each time)
+                self.raised.0 = t;
             }
         }
+    }
+
+    /// Back while the card still grows: it shrinks back from where it got to, the toy never settled in.
+    pub(crate) fn turn_back(&mut self, t: f64) {
+        let (g, _) = self.growth();
+        self.strike(self.life.doors[self.door].degree - 5, 0.18, 0.0);
+        let u = card::ease_out_at(1.0 - g);
+        // (the touch that asked to go in is over: a later one on the card times its own wait)
+        self.tally.notes.turned_back();
+        self.state = State::Closing {
+            t0: t - u * self.grow_time(false),
+        };
     }
 
     /// Back toward the Earth: the toy shrinks into its card, which stays up over the Earth where the reader was.
@@ -372,6 +403,7 @@ impl Terra {
         });
         self.state = State::Closing { t0: t };
         self.tally.end();
+        self.tally.closing(toy_kit::wall_clock());
     }
 
     /// Each frame on the Earth: a flight under way, the slow turn, and a card going away.

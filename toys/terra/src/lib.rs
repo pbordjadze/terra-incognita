@@ -27,6 +27,7 @@ mod halls;
 mod keep;
 mod mixer;
 pub mod notes;
+mod opening;
 mod passage;
 pub mod rooms;
 #[cfg(test)]
@@ -47,32 +48,10 @@ use rooms::{Room, Shared};
 use veil::Veil;
 
 pub use clock::first_land;
+pub use opening::opening_zoom;
 
-/// The Earth mark: bottom left, as the toy's own mark is bottom right (toy-kit info.rs).
-fn earth_spot(points: [f64; 2]) -> [f64; 2] {
-    let m = toy_kit::info::Info::mark_scale(points);
-    [26.0 * m, points[1] - 34.0 * m]
-}
-const EARTH_REACH: f64 = 24.0;
 /// The way back from a toy, in words (the screen reader's, the frame's back button).
 const BACK: &str = "Back to the Earth";
-/// The opening's zoom: on a tall phone the Earth a little wider than the screen, so its lights are large
-/// (1.4, its height well inside); on a squarer screen (the iPad) the Earth just the screen's width, so no
-/// light opens cut by the frame or hidden past it (painting-company row 246: at 1.4 the 13-inch iPad's
-/// Earth ran off all four sides). The kit's disc radius is (short side / 2 - 14) x zoom.
-pub fn opening_zoom(points: [f64; 2]) -> f64 {
-    let (w, h) = (points[0].min(points[1]), points[0].max(points[1]));
-    if points[0] > points[1] && w > 600.0 {
-        // on its side (a laptop's browser, however wide; a landscape iPad): the whole Earth inside the
-        // height, lights and all (a phone on its side keeps the phone's)
-        return (w * 0.45) / (w / 2.0 - 14.0);
-    }
-    if h / w > 1.8 {
-        return 1.4;
-    }
-    // (never under 1: a frame's first layout can be 0 by 0, and a zoom of 0 became the Earth's home)
-    ((w * 0.53) / (w / 2.0 - 14.0).max(40.0)).clamp(1.0, 1.4)
-}
 
 enum State {
     /// The Earth and its lights, and a toy's card if one is up.
@@ -180,18 +159,27 @@ impl Terra {
     fn growth(&self) -> (f64, f64) {
         let g = match self.state {
             State::Atlas => 0.0,
-            State::Opening { t0 } => ((self.t - t0) / self.grow_time()).clamp(0.0, 1.0),
+            // (each way quick at its start: the motion answers the touch that began it)
+            State::Opening { t0 } => card::ease_out((self.t - t0) / self.grow_time(true)),
             State::Inside => 1.0,
-            State::Closing { t0 } => 1.0 - ((self.t - t0) / self.grow_time()).clamp(0.0, 1.0),
+            State::Closing { t0 } => 1.0 - card::ease_out((self.t - t0) / self.grow_time(false)),
         };
         (g, rise(self.card, self.t, self.reduce_motion))
     }
 
-    fn grow_time(&self) -> f64 {
-        if self.reduce_motion {
-            0.2
-        } else {
-            card::GROW
+    /// The card is up and still on the Earth (risen, not going away).
+    pub(crate) fn card_at_rest(&self, t: f64) -> bool {
+        matches!(self.state, State::Atlas)
+            && self.card.is_some_and(|c| c.gone.is_none())
+            && rise(self.card, t, self.reduce_motion) >= 1.0
+    }
+
+    /// Seconds to grow into the toy (`opening`) or shrink out of it.
+    fn grow_time(&self, opening: bool) -> f64 {
+        match (self.reduce_motion, opening) {
+            (true, _) => 0.2,
+            (false, true) => card::GROW,
+            (false, false) => card::SHRINK,
         }
     }
 
@@ -368,6 +356,13 @@ impl Toy for Terra {
                     self.leave(ctx, e.t);
                 }
             }
+            // a touch while the toy shrinks away is the Earth's at once: the shrink isn't waited for
+            State::Closing { .. } if matches!(e.phase, Phase::Down) => {
+                self.state = State::Atlas;
+                self.tally.closed(toy_kit::wall_clock());
+                self.last_touch = e.t;
+                self.atlas_pointer(ctx, e);
+            }
             State::Opening { .. } | State::Closing { .. } => self.last_touch = e.t,
         }
     }
@@ -393,12 +388,15 @@ impl Toy for Terra {
         self.raise_held_card(ctx, t);
         if let Some(r) = self.room.as_mut() {
             r.sense(ctx.sensors);
+            // (the line to friends is Terra's, the frame's: lent to the toy for its update)
+            ctx.together.lend(r.line());
             r.update(t);
+            ctx.together.lend(r.line());
         }
         match self.state {
             State::Atlas => self.atlas_step(ctx, t, dt),
             State::Opening { t0 } => {
-                if t - t0 >= self.grow_time() {
+                if t - t0 >= self.grow_time(true) {
                     self.settle_inside(ctx);
                 }
             }
@@ -410,8 +408,9 @@ impl Toy for Terra {
                 self.tally.step(clock);
             }
             State::Closing { t0 } => {
-                if t - t0 >= self.grow_time() {
+                if t - t0 >= self.grow_time(false) {
                     self.state = State::Atlas;
+                    self.tally.closed(toy_kit::wall_clock());
                     self.last_touch = t;
                 }
             }
@@ -490,7 +489,7 @@ impl Toy for Terra {
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         if self.inside() {
             let mut a = self.room.as_ref().map(|r| r.anchors()).unwrap_or_default();
-            a.push(("earth".into(), earth_spot(self.globe_points())));
+            a.push(("earth".into(), earth::earth_spot(self.globe_points())));
             return a;
         }
         // each toy's light by its id (a gathered one's at its gathering; one under the card is out of
@@ -569,7 +568,7 @@ impl Toy for Terra {
             if ctx.native_chrome {
                 return Vec::new();
             }
-            return vec![(BACK.into(), earth_spot(ctx.points()))];
+            return vec![(BACK.into(), earth::earth_spot(ctx.points()))];
         }
         self.button_list(ctx)
             .into_iter()
@@ -579,6 +578,8 @@ impl Toy for Terra {
 
     fn press(&mut self, ctx: &mut Ctx, i: usize, t: f64) {
         if self.inside() {
+            // (not while the card grows: a page's press of the card's own button, sent before its buttons
+            // changed to the way back, would turn it around; the way back then is `go_back`)
             if matches!(self.state, State::Inside) {
                 self.leave(ctx, t);
             }
@@ -616,7 +617,7 @@ impl Toy for Terra {
 
     fn back(&self, _ctx: &Ctx) -> Option<String> {
         match self.state {
-            State::Inside => Some(BACK.into()),
+            State::Inside | State::Opening { .. } => Some(BACK.into()),
             // a card up on the Earth: back puts it away (Android's back gesture)
             State::Atlas if self.card.is_some_and(|c| c.gone.is_none()) => {
                 Some("Put the card away".into())
@@ -634,14 +635,21 @@ impl Toy for Terra {
     fn go_back(&mut self, ctx: &mut Ctx, t: f64) {
         match self.state {
             State::Inside => self.leave(ctx, t),
+            State::Opening { .. } => self.turn_back(t),
             State::Atlas => self.put_card_away(t),
-            _ => {}
+            State::Closing { .. } => {}
         }
     }
 
     fn reaction(&self) -> Option<toy_kit::Reaction> {
         matches!(self.state, State::Inside)
             .then(|| self.tally.reaction(self.life.doors[self.door].id))
+    }
+
+    fn together(&self) -> Option<toy_kit::together::Together> {
+        matches!(self.state, State::Inside)
+            .then(|| self.room.as_ref().and_then(|r| r.together()))
+            .flatten()
     }
 
     fn halls(&self) -> Option<toy_kit::chrome::Halls> {

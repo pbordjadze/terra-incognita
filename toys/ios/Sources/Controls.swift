@@ -90,6 +90,8 @@ extension ToyView {
         addSubview(infoButton)
         reactButton.showsMenuAsPrimaryAction = true
         addSubview(reactButton)
+        togetherButton.showsMenuAsPrimaryAction = true
+        addSubview(togetherButton)
         edgePan.edges = .left
         edgePan.addTarget(self, action: #selector(edgeSwiped(_:)))
         edgePan.isEnabled = false
@@ -116,6 +118,7 @@ extension ToyView {
         infoButton.frame = CGRect(x: bounds.width - safeAreaInsets.right - 60, y: top, width: 44, height: 44)
         // (the reaction's beside it, the pair as a navigation bar's trailing buttons)
         reactButton.frame = infoButton.frame.offsetBy(dx: -52, dy: 0)
+        togetherButton.frame = infoButton.frame.offsetBy(dx: -104, dy: 0)
     }
 
     /// The chrome's way back (with the sheet or the demo showing, the kit closes that first).

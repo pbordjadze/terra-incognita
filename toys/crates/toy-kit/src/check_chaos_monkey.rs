@@ -136,7 +136,7 @@ impl<T: Toy> Monkey<T> {
         }
     }
 
-    fn act(&mut self, what: String) {
+    pub(super) fn act(&mut self, what: String) {
         let line = format!("t={:.2} {what}", self.t);
         note(line.clone());
         self.actions.push(line);

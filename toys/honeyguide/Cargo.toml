@@ -1,0 +1,25 @@
+[package]
+name = "honeyguide"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Honeyguide (a working title): Yao honey-hunters in the miombo of the Niassa Special Reserve, Mozambique, calling a wild greater honeyguide that leads them to a bees' nest for its wax; friends play the hunters and the bird on their own phones. Modelled in plasticine and shot a frame at a time, as Klaybow Films made Bimbo's Books (Cape Town, 1985–87)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+anyhow = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "honeyguide-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

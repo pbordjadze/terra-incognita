@@ -110,6 +110,7 @@ fn a_visit_carries_how_it_was_played() {
         reaction: Reaction::default(),
         left: Some(Left::Back),
         wait_ms: None,
+        close_ms: None,
         screen: None,
         play: Play::default(),
     });

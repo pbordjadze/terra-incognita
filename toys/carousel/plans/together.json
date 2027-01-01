@@ -1,0 +1,150 @@
+{
+ "_": "Two phones in one room: this one starts it, the friend joins and their orca (cross-hatched, a clean saddle behind its fin, the second seat's, the same on both phones) comes up behind the ball and blows (on each phone its own orca outlined with a broader nib, an inked arrow over it), then goes down into the ring while one of the pod's (ruled lengthwise, no saddle) dives to make room; the friend flashes (strokes round their orca, the four-foot's trill) and slaps (a cross-hatched star at the ball, the low keys, on both phones in the same frames); the ball comes to the boil on both phones at the same moment (spray, herring thrown up, gulls, the jolt) and the friend slaps into it; then the friend leaves: their orca comes up, blows and dives with its flukes thrown up, on both phones, a falling run; a pod orca comes back up into the ring, and on the friend's phone its orca comes up again alone. The friend's shots and film are in <out>/friend/.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 42,
+ "fps": 24,
+ "lag": 0.12,
+ "events": [
+  {
+   "t": 0.5,
+   "together": "start"
+  },
+  {
+   "t": 4.0,
+   "drag": [
+    "left",
+    "right"
+   ],
+   "for": 1.2
+  },
+  {
+   "t": 7.5,
+   "tap": "water"
+  },
+  {
+   "t": 11.0,
+   "tap": "ball"
+  },
+  {
+   "t": 13.5,
+   "tap": "water"
+  },
+  {
+   "t": 17.0,
+   "tap": "ball"
+  },
+  {
+   "t": 25.0,
+   "tap": "ball"
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 42.0,
+  "every": 0.041666667,
+  "fingers": true
+ },
+ "audio": true,
+ "shots": [
+  {
+   "t": 2.5,
+   "name": "joined"
+  },
+  {
+   "t": 6.2,
+   "name": "friend-flash"
+  },
+  {
+   "t": 9.7,
+   "name": "friend-slap"
+  },
+  {
+   "t": 24.0,
+   "name": "boil"
+  },
+  {
+   "t": 34.6,
+   "name": "leaving"
+  },
+  {
+   "t": 40.0,
+   "name": "left"
+  }
+ ],
+ "friend": {
+  "events": [
+   {
+    "t": 1.0,
+    "together": "join"
+   },
+   {
+    "t": 4.5,
+    "drag": [
+     "right",
+     "left"
+    ],
+    "for": 1.0
+   },
+   {
+    "t": 6.0,
+    "tap": "water"
+   },
+   {
+    "t": 9.4,
+    "tap": "ball"
+   },
+   {
+    "t": 12.5,
+    "tap": "water"
+   },
+   {
+    "t": 15.0,
+    "tap": "ball"
+   },
+   {
+    "t": 23.5,
+    "tap": "ball"
+   },
+   {
+    "t": 33.0,
+    "together": "leave"
+   }
+  ],
+  "film": {
+   "from": 0.0,
+   "to": 42.0,
+   "every": 0.041666667,
+   "fingers": true
+  },
+  "shots": [
+   {
+    "t": 2.5,
+    "name": "joined"
+   },
+   {
+    "t": 6.2,
+    "name": "friend-flash"
+   },
+   {
+    "t": 9.7,
+    "name": "friend-slap"
+   },
+   {
+    "t": 24.0,
+    "name": "boil"
+   },
+   {
+    "t": 34.6,
+    "name": "leaving"
+   },
+   {
+    "t": 40.0,
+    "name": "left"
+   }
+  ]
+ }
+}

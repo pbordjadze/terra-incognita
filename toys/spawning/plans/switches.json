@@ -1,0 +1,155 @@
+{
+ "_": "The rules switched off one at a time and back: without spawning together the colonies let go one by one through the night, each alone among the fish; with a colony's own sperm enough, even a lone colony's eggs turn gold; without waiting for the dark (together again), the colonies not yet spawned let go at once; without the fish filling up they keep eating the slick.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 30,
+ "fps": 20,
+ "events": [
+  {
+   "t": 0.8,
+   "tap": "rules"
+  },
+  {
+   "t": 1.0,
+   "switch": [
+    0,
+    false
+   ]
+  },
+  {
+   "t": 1.4,
+   "tap": [
+    195,
+    253
+   ],
+   "inert": true
+  },
+  {
+   "t": 8.0,
+   "tap": "rules"
+  },
+  {
+   "t": 8.2,
+   "switch": [
+    2,
+    false
+   ]
+  },
+  {
+   "t": 8.6,
+   "tap": [
+    195,
+    253
+   ],
+   "inert": true
+  },
+  {
+   "t": 14.0,
+   "tap": "rules"
+  },
+  {
+   "t": 14.2,
+   "switch": [
+    0,
+    true
+   ]
+  },
+  {
+   "t": 14.3,
+   "switch": [
+    2,
+    true
+   ]
+  },
+  {
+   "t": 14.4,
+   "switch": [
+    1,
+    false
+   ]
+  },
+  {
+   "t": 14.8,
+   "tap": [
+    195,
+    253
+   ],
+   "inert": true
+  },
+  {
+   "t": 20.0,
+   "tap": "rules"
+  },
+  {
+   "t": 20.2,
+   "switch": [
+    1,
+    true
+   ]
+  },
+  {
+   "t": 20.4,
+   "switch": [
+    3,
+    false
+   ]
+  },
+  {
+   "t": 20.8,
+   "tap": [
+    195,
+    253
+   ],
+   "inert": true
+  },
+  {
+   "t": 27.0,
+   "tap": "rules"
+  },
+  {
+   "t": 27.2,
+   "switch": [
+    3,
+    true
+   ]
+  },
+  {
+   "t": 27.6,
+   "tap": [
+    195,
+    253
+   ],
+   "inert": true
+  }
+ ],
+ "shots": [
+  {
+   "t": 0.7,
+   "name": "all-on"
+  },
+  {
+   "t": 7.8,
+   "name": "one-by-one"
+  },
+  {
+   "t": 13.8,
+   "name": "own-sperm"
+  },
+  {
+   "t": 17.0,
+   "name": "at-once"
+  },
+  {
+   "t": 26.5,
+   "name": "never-full"
+  },
+  {
+   "t": 29.9,
+   "name": "back"
+  }
+ ],
+ "audio": true
+}

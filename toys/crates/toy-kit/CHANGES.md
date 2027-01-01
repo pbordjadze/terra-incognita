@@ -8,6 +8,7 @@ a patch never changes a public signature; a minor may, and its lines say how to 
 A minor: every toy builds unchanged (`Toy::demo` has a default), but the hand moves differently, and a
 shell must move to the one frame core.
 
+- **How fast it really runs** (Dec 29, 2026): `gpu::timer` times each frame on the GPU in the frame core (two empty compute passes with timestamps, read back without waiting; the device asks for `timestamp-query` only where the adapter has it), and `play::Play` gains `gpu_ms`, `gpu_slow_ms` and `hot`; `In::Heat { level }` (0–3) is the frame's thermal state; `Host::gpu_time`.
 - **How toys are played** (Dec 28, 2026): `play` measures every held toy at the `Host` (touches, the sheet and demo, switches, frame rate) onto `chrome::Visit`, which gains `left`, `wait_ms`, `screen` and a flattened `play::Play`; `Ctx::round_over` and `Ctx::linked` for games; `Toy::take_notes` and `Out::Note` (a host's cards, sessions, troubles: `play::Note`). A frame sends a visit's or a note's object on as the kit wrote it. `Host::send` measures and then applies (`apply`).
 - **Seats and rounds** (Dec 28, 2026): `seats` (one to six people round one screen, each finger kept in the seat it
   came down in, each seat's own upright frame) and `rounds` (a match of rounds to a score, against, in turns or

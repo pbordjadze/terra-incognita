@@ -1,0 +1,25 @@
+[package]
+name = "tides"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Tides (a working title): the spring tide coming in over the bay of Mont-Saint-Michel, the river channels first; lead a party of walkers across the sands from Genêts to the Mount before the sea closes round it, alone or with friends on their own phones. Painted on glass lit from below and shot a frame at a time, partly wiped and painted over between frames, as Florence Miailhe paints her films."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "tides-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

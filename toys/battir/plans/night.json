@@ -1,0 +1,4 @@
+{ "_": "At night, the pool filling from the springs with its outlet shut: a tap on the pool opens it (the stone lifted, the water let down in the dark), a house's lamp put out and lit, the watchtower's lamp lit; then the dissolve to the morning plate and the next family's sunrise.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24,
+  "restore": "312.0 0.40 0.95 0.70 0.58 0.85 0.21 0.60 0.83 0.70 0.46 0.85 0.15 0.40 0.70 0.80 0.33 0.75",
+  "events": [ { "t": 1.0, "tap": "pool" }, { "t": 4.0, "tap": "house" }, { "t": 5.5, "tap": "house" }, { "t": 7.0, "tap": "tower" } ],
+  "film": {"from": 0.0, "to": 16.0, "every": 0.0833, "fingers": true}, "shots": [0.9, 3.5, 7.8, 11.5, 15.9], "audio": true }

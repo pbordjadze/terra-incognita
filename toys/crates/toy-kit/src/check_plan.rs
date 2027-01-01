@@ -20,6 +20,10 @@ pub struct Plan {
     pub strict_taps: bool,       // a touch that does nothing fails the check (else a warning)
     pub first_info: bool,        // the demo opens by itself as on a first visit (info::First)
     pub native_chrome: bool, // the frame draws the marks itself, as the phones' do (`In::Frame`)
+    /// A friend on a second phone, playing its own plan in the same room (check_together.rs).
+    pub friend: Option<Box<Plan>>,
+    /// The seconds each word takes through the relay, between the phones (`friend`).
+    pub lag: Option<f64>,
 }
 
 /// One event of a plan. The point fields hold the places given as points; `places` holds every
@@ -56,6 +60,8 @@ pub struct Event {
     pub days_later: Option<f64>,
     /// The event is meant to change nothing on screen (the touch check leaves it alone).
     pub inert: bool,
+    /// Playing together (check_together.rs): "start", "join" (the other phone's code), "leave", "drop".
+    pub together: Option<String>,
     pub places: Places,
 }
 
@@ -138,6 +144,7 @@ struct RawEvent {
     gift: Option<String>,
     days_later: Option<f64>,
     inert: bool,
+    together: Option<String>,
 }
 
 impl From<RawEvent> for Event {
@@ -172,6 +179,7 @@ impl From<RawEvent> for Event {
             gift: r.gift,
             days_later: r.days_later,
             inert: r.inert,
+            together: r.together,
             places: Places {
                 tap: r.tap,
                 hold: r.hold,
