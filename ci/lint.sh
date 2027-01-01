@@ -16,6 +16,7 @@
 #   tools/toys/voices_check.py        every toy on Terra's globe has its own sound, a plan recording it, and its account
 #   tools/toys/styles_check.py        every toy on Terra's globe has its own style from animation's history, and its voices.md row
 #   tools/toys/web_access_check.py    the web page's text over the glass reads at 4.5:1 over the brightest toy; the page zooms
+#   tools/toys/web_pace_check.cjs     the calm web page draws at most 60 a second on a fast screen, every frame on a slower one
 #   ci/ratchet.py                     file length (800), function size and complexity (100, 20; lizard) and the
 #                                     Python's types (pyright): what is past a limit may only get better
 #
@@ -63,6 +64,7 @@ if [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = switches ]; then
   run "no region of Terra's globe left empty" python3 tools/toys/coverage_check.py
   run "every toy on Terra's globe has its own style" python3 tools/toys/styles_check.py
   run "the web page reads over a bright toy and zooms" python3 tools/toys/web_access_check.py
+  run "the calm web page keeps to 60 a second on a fast screen, every frame on a slower one" node tools/toys/web_pace_check.cjs
 fi
 if [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = ratchet ]; then
   run "ratchet: file length, complexity, types" python3 ci/ratchet.py
