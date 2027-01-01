@@ -255,5 +255,16 @@ pub(super) fn games() -> Vec<Door> {
             museum: shogi::museum,
             open: rooms::open::<shogi::Shogi>,
         },
+        Door {
+            id: "carrom",
+            name: "Carrom",
+            place: "Cherian Nagar Carrom Club, Chennai",
+            line: "Flick the striker. Pocket your nine, then cover the queen.",
+            at: [carrom::PLACE.0, carrom::PLACE.1],
+            tint: [0.96, 0.36, 0.52],
+            degree: 4,
+            museum: carrom::museum,
+            open: rooms::open::<carrom::Carrom>,
+        },
     ]
 }
