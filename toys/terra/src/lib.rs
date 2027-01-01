@@ -578,10 +578,10 @@ impl Toy for Terra {
 
     fn press(&mut self, ctx: &mut Ctx, i: usize, t: f64) {
         if self.inside() {
-            match self.state {
-                State::Inside => self.leave(ctx, t),
-                State::Opening { .. } => self.turn_back(t),
-                _ => {}
+            // (not while the card grows: a page's press of the card's own button, sent before its buttons
+            // changed to the way back, would turn it around; the way back then is `go_back`)
+            if matches!(self.state, State::Inside) {
+                self.leave(ctx, t);
             }
             return;
         }
