@@ -39,6 +39,11 @@ use toy_kit::{Ctx, Haptic, Phase, PointerEvent, Synth};
 /// Nodes the engine searches in a frame: about 2 ms on this VM (`examples/think.rs` measures it).
 pub const SLICE_NODES: u64 = 3000;
 
+/// The museum card (`Toy::museum`), for the wings' globes in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    toy::exhibits()
+}
+
 /// Where it is: Uig, on the west of the Isle of Lewis (lon, lat).
 pub const PLACE: (f64, f64) = (-7.026, 58.179);
 

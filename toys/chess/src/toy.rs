@@ -179,36 +179,47 @@ impl Toy for Chess {
     }
 
     fn museum(&self) -> Vec<Exhibit> {
-        vec![
-            Exhibit::look(
-                "Noggin the Nog",
-                "Peter Firmin and Oliver Postgate, Smallfilms, BBC, 1959–65",
-                "Cardboard cut-outs on a drawn background, pushed bit by bit and shot a frame at a time on 16 mm. Its look came from the Lewis chessmen.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Noggin_the_Nog"),
-            Exhibit::sound(
-                "The music for Smallfilms",
-                "Vernon Elliott, from 1959",
-                "A bassoon leading, with woodwind and piano. Here it plays over ivory knocking on a wooden board.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Vernon_Elliott"),
-            Exhibit::real(
-                "The Lewis chessmen",
-                "Probably Trondheim, Norway, about 1150–1200",
-                "Carved in walrus ivory and whale tooth. The British Museum holds 82 pieces, National Museums Scotland 11.",
-            )
-            .see(
-                "See the British Museum's pieces",
-                "https://artsandculture.google.com/asset/the-lewis-chessmen/QwF6Au2fAMWStQ",
-            ),
-            Exhibit::place(
-                "Uig, Isle of Lewis",
-                "The Outer Hebrides, Scotland",
-                "The hoard came out of the sand by Camas Uig before 1831. A chessman carved in oak stands on the dunes near the place.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Uig,_Lewis"),
-        ]
+        crate::museum()
     }
+}
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub(crate) fn exhibits() -> Vec<Exhibit> {
+    vec![
+        Exhibit::look(
+            "Noggin the Nog",
+            "Peter Firmin and Oliver Postgate, Smallfilms, BBC, 1959–65",
+            "Cardboard cut-outs on a drawn background, pushed bit by bit and shot a frame at a time on 16 mm. Its look came from the Lewis chessmen.",
+        )
+        .see("Read about it", "https://en.wikipedia.org/wiki/Noggin_the_Nog")
+        // Smallfilms, in a cowshed at Blean, near Canterbury, Kent
+        .at(1.04, 51.31),
+        Exhibit::sound(
+            "The music for Smallfilms",
+            "Vernon Elliott, from 1959",
+            "A bassoon leading, with woodwind and piano. Here it plays over ivory knocking on a wooden board.",
+        )
+        .see("Read about it", "https://en.wikipedia.org/wiki/Vernon_Elliott")
+        // written for Smallfilms at Blean, near Canterbury, Kent
+        .at(1.04, 51.31),
+        Exhibit::real(
+            "The Lewis chessmen",
+            "Probably Trondheim, Norway, about 1150–1200",
+            "Carved in walrus ivory and whale tooth. The British Museum holds 82 pieces, National Museums Scotland 11.",
+        )
+        .see(
+            "See the British Museum's pieces",
+            "https://artsandculture.google.com/asset/the-lewis-chessmen/QwF6Au2fAMWStQ",
+        )
+        // Trondheim, Norway, where they were probably carved
+        .at(10.40, 63.43),
+        Exhibit::place(
+            "Uig, Isle of Lewis",
+            "The Outer Hebrides, Scotland",
+            "The hoard came out of the sand by Camas Uig before 1831. A chessman carved in oak stands on the dunes near the place.",
+        )
+        .see("Read about it", "https://en.wikipedia.org/wiki/Uig,_Lewis"),
+    ]
 }
 
 /// A table from a save, or None for one that isn't whole (the toy keeps its own).
