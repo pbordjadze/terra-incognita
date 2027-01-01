@@ -243,6 +243,13 @@ pub(super) fn gifts() -> Vec<Door> {
 
 /// Games people play, at home where they are played.
 pub(super) fn games() -> Vec<Door> {
+    let mut all = first_games();
+    all.extend(more_games());
+    all
+}
+
+/// The first games to come, in the order they came.
+fn first_games() -> Vec<Door> {
     vec![
         Door {
             id: "go",
@@ -310,6 +317,12 @@ pub(super) fn games() -> Vec<Door> {
             museum: nardi::museum,
             open: rooms::open::<nardi::Nardi>,
         },
+    ]
+}
+
+/// The games that came after them.
+fn more_games() -> Vec<Door> {
+    vec![
         Door {
             id: "oware",
             name: "Oware",
