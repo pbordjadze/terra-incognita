@@ -2,7 +2,7 @@
  "strict_taps": true,
  "_": "Oware, its light at Kumasi, Ghana: touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
  "restore": "{\"camera\":{\"lon\":-1.6,\"lat\":6.7,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"scramble\",\"monarchs\",\"biobay\",\"shimmering\",\"sardines\",\"marsh\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"oware\",\"xiangqi\",\"barnraising\",\"barrel\",\"battir\",\"beigoma\",\"bottle\",\"carousel\",\"carrom\",\"chappe\",\"chasqui\",\"chess\",\"go\",\"honeyguide\",\"lighthouses\",\"muskox\",\"nardi\",\"pteroptyx\",\"quebrada\",\"seine\",\"shogi\",\"silbo\",\"sofar\",\"spawning\",\"tides\",\"tigerfish\",\"tungara\",\"weavers\",\"wrens\",\"ur\",\"checkers\",\"cairn\",\"dominoes\",\"terni\",\"basilisk\",\"flyingfish\",\"mousing\",\"tinikling\",\"abusimbel\",\"argan\",\"brooks\",\"bruny\",\"denison\",\"erebus\",\"flamingos\",\"hustai\",\"iguacu\",\"kerguelen\",\"lencois\",\"madagascar\",\"peritomoreno\",\"sthelena\",\"stickchart\",\"taymyr\"]}",
- "seconds": 18.0,
+ "seconds": 22.0,
  "fps": 20,
  "events": [
   {
@@ -10,11 +10,19 @@
    "tap": "oware"
   },
   {
-   "t": 5.0,
+   "t": 4.5,
+   "tap": "oware"
+  },
+  {
+   "t": 6.5,
+   "tap": "oware"
+  },
+  {
+   "t": 9.0,
    "tap": "card"
   },
   {
-   "t": 13.0,
+   "t": 17.0,
    "tap": "earth"
   }
  ],
@@ -24,15 +32,15 @@
    "name": "the-light"
   },
   {
-   "t": 4.8,
+   "t": 8.8,
    "name": "card"
   },
   {
-   "t": 11.0,
+   "t": 15.0,
    "name": "open"
   },
   {
-   "t": 17.0,
+   "t": 21.0,
    "name": "back"
   }
  ]
