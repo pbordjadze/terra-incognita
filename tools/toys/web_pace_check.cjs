@@ -19,10 +19,12 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/^function pace\([\s\S]*?\n\}\n/m);
 if (!m) { console.log(`FAIL ${file}: no \`function pace(\` in the page`); process.exit(1); }
 const pace = new Function(`${m[0]}; return pace;`)();
+// (and the page's own frames ask it: `tick` lets a callback go when `pace(pacer, ...)` says so)
+if (!/^function tick\(at\) \{[\s\S]*?if \(!pace\(pacer, at, /m.test(src)) { console.log(`FAIL ${file}: \`tick\` doesn't ask \`pace(pacer, ...)\``); process.exit(1); }
 
 // `hz` callbacks a second for `seconds`, with a browser's jitter of up to 0.3 ms: the frames drawn a second in
 // the last half, and the longest wait between two drawn
-function play(hz, seconds, calm, from = { gap: 1000 / 60, last: -1, next: 0 }, t0 = 0) {
+function play(hz, seconds, calm, from = { gap: 1000 / 60, last: -1, next: 0 }, t0 = 0, whole = false) {
   const s = from, drawn = [];
   let r = 12345;
   const jitter = () => { r = (r * 1103515245 + 12345) % 2147483648; return (r / 2147483648 - 0.5) * 0.6; };
@@ -31,7 +33,7 @@ function play(hz, seconds, calm, from = { gap: 1000 / 60, last: -1, next: 0 }, t
     const at = t0 + (1000 * i) / hz + jitter();
     if (pace(s, at, calm)) drawn.push(at);
   }
-  const half = t0 + 500 * seconds, late = drawn.filter(t => t >= half);
+  const half = whole ? t0 : t0 + 500 * seconds, late = drawn.filter(t => t >= half);
   let gap = 0;
   for (let i = 1; i < late.length; i++) gap = Math.max(gap, late[i] - late[i - 1]);
   return { fps: (late.length - 1) / ((late[late.length - 1] - late[0]) / 1000), gap, s, end: t0 + (1000 * n) / hz };
@@ -56,8 +58,9 @@ if (!near(b.fps, 75, 1.5)) bad.push(`120 then 75 Hz, calm: ${b.fps.toFixed(1)} f
 const c = play(120, 4, true, b.s, b.end);
 if (!near(c.fps, 60, 1.5)) bad.push(`75 then 120 Hz, calm: ${c.fps.toFixed(1)} frames a second back on the 120 Hz screen, not 60`);
 // the page hidden a minute (no callbacks), then shown: it draws at once and paces on from there
-const d = play(120, 2, true, c.s, c.end + 60000);
-if (!near(d.fps, 60, 1.5)) bad.push(`after a minute hidden, calm at 120 Hz: ${d.fps.toFixed(1)} frames a second, not 60`);
+// (measured from the first frame back: it paces again within a few callbacks, not after half a second)
+const d = play(120, 1, true, c.s, c.end + 60000, true);
+if (!near(d.fps, 60, 4)) bad.push(`after a minute hidden, calm at 120 Hz: ${d.fps.toFixed(1)} frames a second, not 60`);
 
 for (const x of bad) console.log('FAIL ' + x);
 console.log(bad.length ? `${bad.length} failures` : 'ok: the calm page draws at most 60 a second on a fast screen, every frame on a slower one');
