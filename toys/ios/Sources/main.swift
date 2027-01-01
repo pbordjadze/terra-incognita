@@ -59,7 +59,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
 
     let label = UILabel()
     var labelNow: Chrome.Label?
-    /// (TOY_OPEN=rules, origins, switches or info, or several with commas, set by tools/toys/sim_launch.sh: opens
+    /// (TOY_OPEN=rules, origins, switches, info or back (the chrome's way back: Terra's card put away), or several with commas, set by tools/toys/sim_launch.sh: opens
     /// each once, the first TOY_OPEN_AFTER seconds in, the next TOY_OPEN_EVERY seconds after)
     var openAt: [(String, Double)] = []
     /// The toy's quiet line at the top (toy_title: Screw's song), in the system's text.
@@ -311,6 +311,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
             switch o.0 {
             case "rules", "switches": tell("rules")
             case "origins": tell("origins")
+            case "back": goBack()
             default: tell(["demo": ["t": CACurrentMediaTime()]])
             }
         }
