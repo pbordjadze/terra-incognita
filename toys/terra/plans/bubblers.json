@@ -1,8 +1,8 @@
 {
  "strict_taps": true,
- "_": "Bubblers (painting-company row 327), its light over Phuket's west coast, the crabs' balls in spokes on the low-tide sand. The Earth kept facing it (a save, not drags, so the light is found at every screen size: steam press walkthrough 5), then: touched, its card comes up with the toy playing in it; the card touched, it grows to the glass; the Earth mark, and the toy shrinks back into its card (row 355).",
- "restore": "{\"camera\":{\"lon\":98.3,\"lat\":7.9,\"zoom\":2.5,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"flytrap\",\"strokkur\",\"acquaalta\",\"lanterns\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"calving\",\"uyuni\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"lighthouses\",\"tides\",\"pteroptyx\",\"wrens\",\"silbo\",\"tungara\",\"spawning\",\"sofar\",\"honeyguide\",\"muskox\",\"chasqui\",\"chappe\",\"carousel\",\"weavers\",\"seine\",\"barnraising\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"battir\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"go\"]}",
- "seconds": 17,
+ "_": "Bubblers (painting-company row 327), its light over Phuket's west coast, the crabs' balls in spokes on the low-tide sand. The Earth kept facing it (a save, not drags, so the light is found at every screen size: steam press walkthrough 5), then: touched twice (its light gathers with Pteroptyx's nearby, so the first touch parts them), its card comes up with the toy playing in it; the card touched, it grows to the glass; the Earth mark, and the toy shrinks back into its card (row 355).",
+ "restore": "{\"camera\":{\"lon\":98.3,\"lat\":7.9,\"zoom\":2.5,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"flytrap\",\"strokkur\",\"acquaalta\",\"lanterns\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"calving\",\"uyuni\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"lighthouses\",\"tides\",\"pteroptyx\",\"wrens\",\"silbo\",\"tungara\",\"spawning\",\"sofar\",\"honeyguide\",\"muskox\",\"chasqui\",\"chappe\",\"carousel\",\"weavers\",\"seine\",\"barnraising\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"battir\",\"go\"]}",
+ "seconds": 19.0,
  "fps": 20,
  "events": [
   {
@@ -10,11 +10,15 @@
    "tap": "bubblers"
   },
   {
-   "t": 6.6,
+   "t": 7.0,
+   "tap": "bubblers"
+  },
+  {
+   "t": 8.6,
    "tap": "card"
   },
   {
-   "t": 12.0,
+   "t": 14.0,
    "tap": "earth"
   }
  ],
@@ -24,27 +28,27 @@
    "name": "the-light"
   },
   {
-   "t": 6.2,
+   "t": 8.2,
    "name": "light-touched"
   },
   {
-   "t": 6.2,
+   "t": 8.2,
    "name": "card"
   },
   {
-   "t": 7.0,
+   "t": 9.0,
    "name": "opening"
   },
   {
-   "t": 10.5,
+   "t": 12.5,
    "name": "inside"
   },
   {
-   "t": 13.0,
+   "t": 15.0,
    "name": "back-to-card"
   },
   {
-   "t": 16.8,
+   "t": 18.8,
    "name": "back"
   }
  ],
