@@ -6,6 +6,9 @@
 //   - the browser's Back inside a toy with its sheet open closes the sheet alone and leaves the reader in the
 //     toy, which keeps a history entry of its own, so the next Back goes to the Earth, still on the page
 //     (e58661ae, index.html `popstate` and `history_`; the kit's own Back closes the sheet first too).
+//   - a friend's gift's link (`#<toy id>/~<gift>`) opens its toy and keeps only `#<toy id>` in the address once the
+//     gift is handed over, so a reload (or the page reloading itself after a lost GPU) opens the toy as the reader
+//     left it and never hands the gift over again over what they made since (steam press reading 5).
 // Fails if the page stops ("Terra Forma stopped here"), throws, or either way back goes somewhere else.
 //
 //     bash tools/toys/web_build.sh /tmp/web && python3 -m http.server -d /tmp/web 8765 &
@@ -60,6 +63,25 @@ async function badLink(b, url, link, bad) {
   } finally { await ctx.close(); }
 }
 
+// a gift's link opens its toy, and the address keeps only the toy once the gift is handed over (the gift is the
+// bytes 1 2 3 packed as gift.rs packs them, whole, so Terra opens its toy; the toy needn't read them: the page's
+// part is the same whatever the gift holds)
+async function giftLink(b, url, id, bad) {
+  const what = `#${id}/~ gift`;
+  const [ctx, p] = await page(b, bad, what);
+  try {
+    await p.goto(url + '#' + id + '/~AQECA4SP');
+    await loaded(p);
+    const hash = () => p.evaluate(() => location.hash);
+    if (!await until(p, async () => await hash() === '#' + id, 5000)) bad.push(`${what}: the address still holds the gift (${await hash()})`);
+    if (!await until(p, () => inside(p), 60000)) bad.push(`${what}: the link didn't open ${id}`);
+    const s = await stoppedText(p);
+    if (s) bad.push(`${what}: stopped: ${s}`);
+  } catch (e) {
+    bad.push(`${what}: ${e.message.split('\n')[0]}`);
+  } finally { await ctx.close(); }
+}
+
 // Back with the sheet open closes the sheet, and the toy stays; Back again leaves for the Earth, on the page
 async function back(b, url, id, bad0) {
   const what = `#${id}`, bad = [];
@@ -99,9 +121,10 @@ async function back(b, url, id, bad0) {
   const b = await chromium.launch({ headless: false, args: FLAGS });
   const bad = [];
   for (const link of BAD_LINKS) await badLink(b, url, link, bad);
+  await giftLink(b, url, id, bad);
   await back(b, url, id, bad);
   await b.close();
   for (const x of bad) console.log('FAIL ' + x);
-  console.log(bad.length ? `${bad.length} failures` : `ok: ${BAD_LINKS.length} links that name no toy, Back in ${id} with its sheet open`);
+  console.log(bad.length ? `${bad.length} failures` : `ok: ${BAD_LINKS.length} links that name no toy, a gift's link to ${id}, Back in ${id} with its sheet open`);
   process.exit(bad.length ? 1 : 0);
 })();

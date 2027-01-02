@@ -463,13 +463,24 @@ function startSound() {
 }
 
 // ---- each frame: the picture, what Terra asks (haptics), then the chrome when it changed (toy-kit's chrome.rs)
-// while the toy is calm (toy-kit's Toy::calm: the bare Earth's slow turn), at most 60 frames a second on a faster
-// screen (a 120 Hz laptop or monitor): a callback sooner than that since the last frame drawn is let go
-let lastDrawn = -1;
+// while the toy is calm (toy-kit's Toy::calm: the bare Earth's slow turn), at most 60 frames a second on a screen
+// of 100 Hz or more (a 120 or 144 Hz laptop or monitor), each frame drawn on the callback nearest its 60th; a 75 or
+// 90 Hz screen draws every callback (letting every other go would have put it at 37 or 45: steam press reading 5)
+const pacer = { gap: 1000 / 60, last: -1, next: 0 };
+// pace: true if the callback at `at` ms draws (tools/toys/web_pace_check.cjs plays it at every screen's rate). On a
+// fast screen the frames keep to a grid of 60ths, each drawn on the callback nearest its 60th (`gap`: the screen's
+// own interval, smoothed), the grid started again after frames missed (the page hidden, a long frame)
+function pace(s, at, calm) {
+  if (s.last >= 0) s.gap += (Math.min(at - s.last, 50) - s.gap) * 0.1;
+  s.last = at;
+  if (!calm || s.gap >= 10.5) { s.next = at + 1000 / 60; return true; }
+  if (at < s.next - s.gap / 2) return false;
+  s.next = (at - s.next > s.gap ? at : s.next) + 1000 / 60;
+  return true;
+}
 function tick(at) {
   if (stopped) return;
-  if (chrome && chrome.calm && at - lastDrawn < 1000 / 60 - 2) { requestAnimationFrame(tick); return; }
-  lastDrawn = at;
+  if (!pace(pacer, at, !!(chrome && chrome.calm))) { requestAnimationFrame(tick); return; }
   try { frame(); } catch (e) { stopped = true; console.error(e); say('Terra Forma stopped here. ' + (e && e.message ? e.message : e)); return; }
   requestAnimationFrame(tick);
 }
@@ -552,7 +563,9 @@ function openLink() {
   let link = location.hash.slice(1);
   try { link = decodeURIComponent(link); } catch (_) { /* a malformed escape: the hash as it is */ }
   if (!link) return;
-  if (link.includes('/~')) { send({ gift: { link } }); return; }
+  // (a gift taken once: the address keeps only its toy, so a reload, or the page reloading itself after a lost
+  // GPU, opens the toy as the reader left it and doesn't hand the gift over again over what they made since)
+  if (link.includes('/~')) { send({ gift: { link } }); history.replaceState(history.state, '', '#' + link.split('/~')[0]); return; }
   const [toyId, joinCode] = link.split('/');
   if (!shell.open_toy(toyId)) console.log(`no toy "${toyId}" in Terra`);
   else if (joinCode) send({ together: { join: joinCode } });
@@ -563,7 +576,7 @@ function share(e) {
   const url = location.origin + location.pathname + '#' + e.link;
   const copied = () => note('The link is copied. Send it to someone.');
   if (navigator.share) {
-    navigator.share({ title: 'Terraforma', text: e.words, url }).catch(err => {
+    navigator.share({ title: 'Terra Forma', text: e.words, url }).catch(err => {
       if (err && err.name !== 'AbortError') copy(url).then(copied, () => note(url));
     });
   } else copy(url).then(copied, () => note(url));
