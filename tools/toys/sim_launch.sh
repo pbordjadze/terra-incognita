@@ -104,13 +104,15 @@ reports | head -n $(( $(reports | wc -l) - before )) |
   while read -r f; do cp ~/Library/Logs/DiagnosticReports/"$f" "$OUT/"; echo "crash report: $f"; done || true
 xcrun simctl terminate "$UDID" "$BUNDLE" 2> /dev/null || true
 # opened a second time, as a reader comes back (the first visit's demo done), without the toy's sim.env
-# (Terra's passage into a toy): `again.png`, 8 s in
+# (Terra's passage into a toy): `again.png`, 15 s in
 if [ "$alive" = 1 ]; then
   for k in ${TOY_ENV[@]+"${TOY_ENV[@]}"}; do unset "$k"; done
-  # (and the way back taken once, 3 s in: Terra comes back with the last toy's card up, and the bare Earth
-  # under it is what this shot is for, its museum switch at the foot)
-  export SIMCTL_CHILD_TOY_OPEN=back SIMCTL_CHILD_TOY_OPEN_AFTER=3
-  xcrun simctl launch "$UDID" "$BUNDLE" > /dev/null 2>> "$OUT/screenshots.txt" && sleep 8 &&
+  # (and the way back taken three times, 3, 7 and 11 s in: Terra comes back inside the last toy, the first
+  # leaves it for the Earth with that toy's card up, the next puts the card away, and the bare Earth is what
+  # this shot is for, its museum switch at the foot; the third is there for a slow Mac, and on a bare Earth
+  # with no card up a way back changes nothing)
+  export SIMCTL_CHILD_TOY_OPEN=back,back,back SIMCTL_CHILD_TOY_OPEN_AFTER=3 SIMCTL_CHILD_TOY_OPEN_EVERY=4
+  xcrun simctl launch "$UDID" "$BUNDLE" > /dev/null 2>> "$OUT/screenshots.txt" && sleep 15 &&
     xcrun simctl io "$UDID" screenshot "$OUT/again.png" > /dev/null 2>> "$OUT/screenshots.txt" || echo "no again.png" >> "$OUT/screenshots.txt"
   xcrun simctl terminate "$UDID" "$BUNDLE" 2> /dev/null || true
 fi
