@@ -50,8 +50,9 @@ permissions:
 
 concurrency:
   # a branch's newer push cancels its older run; on main every merge runs to the end (two toys' rounds
-  # may merge a minute apart)
-  group: toys-${{ github.ref_name == 'main' && github.sha || github.ref }}
+  # may merge a minute apart); a run by hand has its own group, so it never cancels the push's run (and its
+  # Checks passed) for the same commit
+  group: toys-${{ github.ref_name == 'main' && github.sha || format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: ${{ github.ref_name != 'main' }}
 
 # every step's script runs as `bash -eo pipefail`: without it a failing command piped into `tee` passes
@@ -367,7 +368,7 @@ jobs:
 
   kit:
     # toy-kit as other repositories use it (docs/kit.md): without the globe, and the web shell for
-    # wasm32. Only when toy-kit changed; nothing needs it, so it never holds a toy's check or release.
+    # wasm32. Only when toy-kit changed; only Checks passed waits on it, never a toy's check or release.
     needs: [plan]
     if: ${{ needs.plan.outputs.kit == 'true' }}
     name: toy-kit without the globe, and for the web

@@ -44,8 +44,9 @@ before design work. Keep design discussions and plans in that private repository
   `docs/tools.md` or `docs/kit.md`: read them before building one.
 - **CI** (`.github/workflows/`): `toys.yml` (the toys and Terra: Linux checks of every plan, then on
   `main` or with `[toys-ipa terra]` Terra's IPA on macOS, released as `terra-build-<n>`; on every push, whatever it
-  changed) and `lint.yml` (Linux, first; `ci/lint.sh`; only inside toys.yml and testflight.yml). Its last job,
-  `Checks passed`, fails if any other failed and is the one check `main`'s ruleset requires. It
+  changed) and `lint.yml` (Linux, first; `ci/lint.sh`; run by toys.yml and testflight.yml, or by hand). toys.yml's
+  last job, `Checks passed`, fails if any job before it (but the SideStore publish, main's alone) failed or was
+  cancelled, and is the one check `main`'s ruleset requires. toys.yml also
   regenerates the SideStore source on the `sidestore` branch after a release (`ci/sidestore_publish.sh`,
   `ci/sidestore_apps.json`); CI owns that branch. Every macOS job builds with the one Xcode `ci/xcode.sh`
   names.
