@@ -1,7 +1,8 @@
 // The switch between the museum's wings as Earths of their own (toy-kit's chrome.rs `Halls`; Terra's halls.rs):
 // Place, Animation, Sound, Science, as iOS's own segmented control at the foot of the bare Earth. On iOS 26 it
 // stands in a clear toolbar, as a bar's picker does, which sets it on the system's Liquid Glass (a segmented
-// control left on its own gets only a flat grey track); before, it stands alone. A pick tells the kit
+// control left on its own gets only a flat grey track), the bar's own shared glass behind the item hidden, so there
+// is one capsule and not two; before, it stands alone. A pick tells the kit
 // (`In::Hall`), which dissolves the Earth into that wing's and moves every light to where its film, its
 // instrument or its study came from.
 import UIKit
@@ -20,7 +21,11 @@ extension ToyView {
             bar.standardAppearance = clear
             bar.compactAppearance = clear
             bar.overrideUserInterfaceStyle = .dark
-            bar.items = [.flexibleSpace(), UIBarButtonItem(customView: hallsSwitch), .flexibleSpace()]
+            // (the item without the bar's own glass behind it: the switch draws its own capsule of glass, and the
+            // bar's shared one around it showed as a second bar, one inside the other)
+            let item = UIBarButtonItem(customView: hallsSwitch)
+            item.hidesSharedBackground = true
+            bar.items = [.flexibleSpace(), item, .flexibleSpace()]
             hallsHost = bar
         }
         hallsHost.alpha = 0
