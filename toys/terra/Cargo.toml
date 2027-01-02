@@ -75,6 +75,10 @@ floods = { path = "../floods" }
 ijen = { path = "../ijen" }
 paradise = { path = "../paradise" }
 fakarava = { path = "../fakarava" }
+howl = { path = "../howl" }
+crickets = { path = "../crickets" }
+dragonboats = { path = "../dragonboats" }
+weaverants = { path = "../weaverants" }
 lighthouses = { path = "../lighthouses" }
 tides = { path = "../tides" }
 pteroptyx = { path = "../pteroptyx" }

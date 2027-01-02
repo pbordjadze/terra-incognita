@@ -1,0 +1,9 @@
+{ "_": "The rules switched off one at a time and back, alone, the place's wolves singing with your finger: without each wolf keeping its own note they slide onto one, and the chorus sounds like one wolf; without bending, every ribbon goes flat; without the pack across answering, its answer stops and none comes.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 20,
+  "events": [ {"t": 0.6, "down": [196, 420], "id": 1}, {"t": 1.6, "move": [196, 380], "id": 1},
+              {"t": 2.5, "tap": "rules"}, {"t": 2.8, "switch": [0, false]}, {"t": 3.3, "tap": [195, 253], "inert": true},
+              {"t": 7.5, "tap": "rules"}, {"t": 7.8, "switch": [0, true]}, {"t": 8.0, "switch": [1, false]}, {"t": 8.5, "tap": [195, 253], "inert": true},
+              {"t": 9.0, "move": [196, 470], "id": 1}, {"t": 10.5, "move": [196, 360], "id": 1}, {"t": 12.5, "up": [196, 360], "id": 1},
+              {"t": 14.5, "tap": "rules"}, {"t": 14.8, "switch": [1, true]}, {"t": 15.0, "switch": [2, false]}, {"t": 15.5, "tap": [195, 253], "inert": true},
+              {"t": 24.0, "tap": "rules"}, {"t": 24.3, "switch": [2, true]}, {"t": 24.6, "tap": [195, 253], "inert": true},
+              {"t": 25.0, "down": [196, 300], "id": 2}, {"t": 26.5, "move": [196, 340], "id": 2}, {"t": 29.0, "up": [196, 340], "id": 2} ],
+  "shots": [ {"t": 2.4, "name": "all-on"}, {"t": 7.0, "name": "one-note"}, {"t": 12.0, "name": "no-bends"}, {"t": 22.0, "name": "no-answer"}, {"t": 29.5, "name": "back"} ], "audio": true }

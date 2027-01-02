@@ -1,0 +1,28 @@
+[package]
+name = "crickets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Crickets (a working title): snowy tree crickets on an August night in Medford, Massachusetts, chirping on one beat at the rate the temperature sets (Dolbear, 1897); played round one big screen with everyone's phone a cricket."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "crickets-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

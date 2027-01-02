@@ -1,5 +1,5 @@
 {
- "_": "A reader hopping between lights eight times a second (Marsh and Calving), then raising and putting away one card as fast: the flash check's case for card.rs RAISE_GAP (steam press access 4; before it, four flashes a second).",
+ "_": "A reader hopping between lights eight times a second (Marsh, now gathered with its neighbours, and Calving), then raising and putting away one card as fast: the flash check's case for card.rs RAISE_GAP (steam press access 4; before it, four flashes a second).",
  "size": [
   1179,
   2556
@@ -7,7 +7,7 @@
  "ppp": 3,
  "seconds": 9,
  "fps": 20,
- "restore": "{\"camera\":{\"lon\":-70.67,\"lat\":41.53,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"barchans\",\"pando\",\"hoh\",\"moonroad\",\"biobay\",\"shimmering\",\"redcrabs\",\"fairy\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"bore\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"sardines\",\"monarchs\",\"scramble\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"lokbatan\",\"minarets\",\"ararat\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"lighthouses\",\"tides\",\"pteroptyx\",\"wrens\",\"silbo\",\"tungara\",\"spawning\",\"sofar\",\"honeyguide\",\"muskox\",\"chasqui\",\"chappe\",\"carousel\",\"weavers\",\"seine\",\"barnraising\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"battir\",\"go\"]}",
+ "restore": "{\"camera\":{\"lon\":-70.67,\"lat\":41.53,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"barchans\",\"pando\",\"hoh\",\"moonroad\",\"biobay\",\"shimmering\",\"redcrabs\",\"fairy\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"bore\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"sardines\",\"monarchs\",\"scramble\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"lokbatan\",\"minarets\",\"ararat\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"lighthouses\",\"tides\",\"pteroptyx\",\"wrens\",\"silbo\",\"tungara\",\"spawning\",\"sofar\",\"honeyguide\",\"muskox\",\"chasqui\",\"chappe\",\"carousel\",\"weavers\",\"seine\",\"barnraising\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"battir\",\"go\",\"howl\",\"crickets\",\"dragonboats\",\"weaverants\"]}",
  "events": [
   {
    "t": 0.0,

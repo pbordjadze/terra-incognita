@@ -244,3 +244,53 @@ pub(super) fn games() -> Vec<Door> {
         open: rooms::open::<go::Go>,
     }]
 }
+
+/// Toys played round one big screen, everyone's phones its controllers (`toy_kit::together::screen`).
+pub(super) fn room() -> Vec<Door> {
+    vec![
+        Door {
+            id: "howl",
+            name: "Howl",
+            place: "Algonquin Park, Ontario",
+            line: "Howl, and the far pack answers.",
+            at: [howl::PLACE.0, howl::PLACE.1],
+            tint: [0.86, 0.62, 0.34],
+            degree: 2,
+            museum: howl::museum::labels,
+            open: rooms::open::<howl::Howl>,
+        },
+        Door {
+            id: "crickets",
+            name: "Crickets",
+            place: "Medford, Massachusetts",
+            line: "Crickets keep time by the heat.",
+            at: [crickets::PLACE.0, crickets::PLACE.1],
+            tint: [0.52, 0.86, 0.40],
+            degree: 4,
+            museum: crickets::museum::labels,
+            open: rooms::open::<crickets::Crickets>,
+        },
+        Door {
+            id: "dragonboats",
+            name: "Dragon Boats",
+            place: "Miluo River, Hunan",
+            line: "Drum as one, and the boat runs.",
+            at: [dragonboats::PLACE.0, dragonboats::PLACE.1],
+            tint: [0.90, 0.36, 0.26],
+            degree: 5,
+            museum: dragonboats::museum,
+            open: rooms::open::<dragonboats::Dragonboats>,
+        },
+        Door {
+            id: "weaverants",
+            name: "Weaver Ants",
+            place: "Daintree, Queensland",
+            line: "Pull the leaves together. The larvae sew.",
+            at: [weaverants::PLACE.0, weaverants::PLACE.1],
+            tint: [0.94, 0.62, 0.20],
+            degree: 1,
+            museum: weaverants::museum,
+            open: rooms::open::<weaverants::WeaverAnts>,
+        },
+    ]
+}

@@ -1,0 +1,92 @@
+{
+ "_": "Left alone from the opening on a phone: the field's crickets already chirping as one on the turning set; from 4 s a finger taps on the beat and the band comes in with it.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 12,
+ "fps": 24,
+ "events": [
+  {
+   "t": 4.0,
+   "tap": "me"
+  },
+  {
+   "t": 4.433,
+   "tap": "me"
+  },
+  {
+   "t": 4.867,
+   "tap": "me"
+  },
+  {
+   "t": 5.304,
+   "tap": "me"
+  },
+  {
+   "t": 5.742,
+   "tap": "me"
+  },
+  {
+   "t": 6.181,
+   "tap": "me"
+  },
+  {
+   "t": 6.623,
+   "tap": "me"
+  },
+  {
+   "t": 7.066,
+   "tap": "me"
+  },
+  {
+   "t": 7.512,
+   "tap": "me"
+  },
+  {
+   "t": 7.959,
+   "tap": "me"
+  },
+  {
+   "t": 8.407,
+   "tap": "me"
+  },
+  {
+   "t": 8.858,
+   "tap": "me"
+  },
+  {
+   "t": 9.31,
+   "tap": "me"
+  },
+  {
+   "t": 9.765,
+   "tap": "me"
+  },
+  {
+   "t": 10.221,
+   "tap": "me"
+  },
+  {
+   "t": 10.679,
+   "tap": "me"
+  },
+  {
+   "t": 11.139,
+   "tap": "me"
+  }
+ ],
+ "shots": [
+  0.1,
+  2.0,
+  7.0,
+  11.5
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 12.0,
+  "every": 0.0417
+ },
+ "audio": true
+}

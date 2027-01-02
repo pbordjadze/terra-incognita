@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 /// The chrome's parts that may be `null` (absent); a `null` anywhere else is a number that wasn't one.
-pub(super) const NULLABLE: [&str; 14] = [
+pub(super) const NULLABLE: [&str; 15] = [
     ".about",
     ".sheet",
     ".caption",
@@ -18,6 +18,7 @@ pub(super) const NULLABLE: [&str; 14] = [
     ".reaction.feel",
     ".together",
     ".together.code",
+    ".together.join",
     ".halls",
 ];
 

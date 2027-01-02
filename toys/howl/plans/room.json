@@ -1,0 +1,342 @@
+{
+ "_": "Round a big screen: a television shows the night; three phones join by its code, each a wolf on the ridge that howls from its own phone. The first holds a high note and bends it; the second comes in lower; each wolf carries its phone's pigment and number; as the chorus grows the pack across comes out on the far shore; the first breathes and comes in again before the room falls quiet; later the second slides onto the first's note and its phone warns it; a third phone arrives mid-chorus and walks in; it leaves near the end and its wolf walks off. When the chorus ends, a wolf on the far shore stirs (yips) before the pack across answers.",
+ "size": [
+  1920,
+  1080
+ ],
+ "ppp": 1.5,
+ "seconds": 38,
+ "fps": 12,
+ "events": [
+  {
+   "t": 0.5,
+   "together": "start"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.5,
+   "name": "joined"
+  },
+  {
+   "t": 7.0,
+   "name": "two"
+  },
+  {
+   "t": 13.5,
+   "name": "three"
+  },
+  {
+   "t": 18.0,
+   "name": "chorus"
+  },
+  {
+   "t": 34.0,
+   "name": "answer"
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 38.0,
+  "every": 0.0833
+ },
+ "audio": true,
+ "pads": [
+  {
+   "size": [
+    590,
+    1278
+   ],
+   "ppp": 1.5,
+   "events": [
+    {
+     "t": 1.0,
+     "together": "join"
+    },
+    {
+     "t": 3.0,
+     "down": [
+      200,
+      300
+     ],
+     "id": 1
+    },
+    {
+     "t": 5.0,
+     "move": [
+      200,
+      250
+     ],
+     "id": 1
+    },
+    {
+     "t": 6.0,
+     "move": [
+      200,
+      320
+     ],
+     "id": 1
+    },
+    {
+     "t": 7.0,
+     "move": [
+      200,
+      270
+     ],
+     "id": 1
+    },
+    {
+     "t": 9.5,
+     "up": [
+      200,
+      270
+     ],
+     "id": 1
+    },
+    {
+     "t": 11.2,
+     "down": [
+      200,
+      280
+     ],
+     "id": 2
+    },
+    {
+     "t": 13.0,
+     "move": [
+      200,
+      250
+     ],
+     "id": 2
+    },
+    {
+     "t": 15.5,
+     "move": [
+      200,
+      300
+     ],
+     "id": 2
+    },
+    {
+     "t": 16.8,
+     "move": [
+      200,
+      260
+     ],
+     "id": 2
+    },
+    {
+     "t": 18.0,
+     "move": [
+      200,
+      290
+     ],
+     "id": 2
+    },
+    {
+     "t": 20.0,
+     "up": [
+      200,
+      290
+     ],
+     "id": 2
+    }
+   ],
+   "shots": [
+    {
+     "t": 2.5,
+     "name": "joined"
+    },
+    {
+     "t": 7.0,
+     "name": "howling"
+    },
+    {
+     "t": 18.0,
+     "name": "chorus"
+    },
+    {
+     "t": 34.0,
+     "name": "answer"
+    }
+   ],
+   "film": {
+    "from": 0.0,
+    "to": 38.0,
+    "every": 0.0833
+   }
+  },
+  {
+   "size": [
+    590,
+    1278
+   ],
+   "ppp": 1.5,
+   "events": [
+    {
+     "t": 1.5,
+     "together": "join"
+    },
+    {
+     "t": 4.5,
+     "down": [
+      200,
+      460
+     ],
+     "id": 1
+    },
+    {
+     "t": 7.5,
+     "move": [
+      200,
+      420
+     ],
+     "id": 1
+    },
+    {
+     "t": 10.5,
+     "up": [
+      200,
+      420
+     ],
+     "id": 1
+    },
+    {
+     "t": 14.0,
+     "down": [
+      200,
+      380
+     ],
+     "id": 2
+    },
+    {
+     "t": 15.0,
+     "move": [
+      200,
+      320
+     ],
+     "id": 2
+    },
+    {
+     "t": 15.6,
+     "move": [
+      200,
+      300
+     ],
+     "id": 2
+    },
+    {
+     "t": 17.5,
+     "move": [
+      200,
+      360
+     ],
+     "id": 2
+    },
+    {
+     "t": 21.0,
+     "up": [
+      200,
+      360
+     ],
+     "id": 2
+    }
+   ],
+   "shots": [
+    {
+     "t": 2.5,
+     "name": "joined"
+    },
+    {
+     "t": 16.5,
+     "name": "near"
+    },
+    {
+     "t": 18.5,
+     "name": "off"
+    }
+   ],
+   "film": {
+    "from": 0.0,
+    "to": 38.0,
+    "every": 0.0833
+   }
+  },
+  {
+   "size": [
+    590,
+    1278
+   ],
+   "ppp": 1.5,
+   "events": [
+    {
+     "t": 9.0,
+     "together": "join"
+    },
+    {
+     "t": 12.5,
+     "down": [
+      200,
+      160
+     ],
+     "id": 1
+    },
+    {
+     "t": 14.0,
+     "move": [
+      200,
+      120
+     ],
+     "id": 1
+    },
+    {
+     "t": 15.5,
+     "move": [
+      200,
+      170
+     ],
+     "id": 1
+    },
+    {
+     "t": 17.0,
+     "move": [
+      200,
+      130
+     ],
+     "id": 1
+    },
+    {
+     "t": 19.5,
+     "up": [
+      200,
+      130
+     ],
+     "id": 1
+    },
+    {
+     "t": 34.0,
+     "together": "leave"
+    }
+   ],
+   "shots": [
+    {
+     "t": 8.5,
+     "name": "before"
+    },
+    {
+     "t": 11.0,
+     "name": "joined"
+    },
+    {
+     "t": 16.0,
+     "name": "howling"
+    }
+   ],
+   "film": {
+    "from": 0.0,
+    "to": 38.0,
+    "every": 0.0833
+   }
+  }
+ ]
+}

@@ -28,6 +28,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(super::together::together());
     all.extend(super::together::gifts());
     all.extend(super::together::games());
+    all.extend(super::together::room());
     all.extend(reflex_games());
     // (a study of the Earth crowded, for the headless check only: `crowd.rs`)
     let study = super::crowd::doors(&all[1]);

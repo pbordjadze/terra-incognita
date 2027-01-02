@@ -1,0 +1,206 @@
+{
+ "_": "Left alone: the line, the gong three times, and the race between the village's two home crews; the reader takes the red boat's drum and drums steadily to the line, and the crew pulls ahead for them; the finish, the flags pulled down, the banner and the firecrackers.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 44,
+ "fps": 30,
+ "events": [
+  {
+   "t": 6.0,
+   "tap": "drum"
+  },
+  {
+   "t": 6.79,
+   "tap": "drum"
+  },
+  {
+   "t": 7.58,
+   "tap": "drum"
+  },
+  {
+   "t": 8.37,
+   "tap": "drum"
+  },
+  {
+   "t": 9.16,
+   "tap": "drum"
+  },
+  {
+   "t": 9.95,
+   "tap": "drum"
+  },
+  {
+   "t": 10.74,
+   "tap": "drum"
+  },
+  {
+   "t": 11.53,
+   "tap": "drum"
+  },
+  {
+   "t": 12.32,
+   "tap": "drum"
+  },
+  {
+   "t": 13.11,
+   "tap": "drum"
+  },
+  {
+   "t": 13.9,
+   "tap": "drum"
+  },
+  {
+   "t": 14.69,
+   "tap": "drum"
+  },
+  {
+   "t": 15.48,
+   "tap": "drum"
+  },
+  {
+   "t": 16.27,
+   "tap": "drum"
+  },
+  {
+   "t": 17.06,
+   "tap": "drum"
+  },
+  {
+   "t": 17.85,
+   "tap": "drum"
+  },
+  {
+   "t": 18.64,
+   "tap": "drum"
+  },
+  {
+   "t": 19.43,
+   "tap": "drum"
+  },
+  {
+   "t": 20.22,
+   "tap": "drum"
+  },
+  {
+   "t": 21.01,
+   "tap": "drum"
+  },
+  {
+   "t": 21.8,
+   "tap": "drum"
+  },
+  {
+   "t": 22.59,
+   "tap": "drum"
+  },
+  {
+   "t": 23.38,
+   "tap": "drum"
+  },
+  {
+   "t": 24.17,
+   "tap": "drum"
+  },
+  {
+   "t": 24.96,
+   "tap": "drum"
+  },
+  {
+   "t": 25.75,
+   "tap": "drum"
+  },
+  {
+   "t": 26.54,
+   "tap": "drum"
+  },
+  {
+   "t": 27.33,
+   "tap": "drum"
+  },
+  {
+   "t": 28.12,
+   "tap": "drum"
+  },
+  {
+   "t": 28.91,
+   "tap": "drum"
+  },
+  {
+   "t": 29.7,
+   "tap": "drum"
+  },
+  {
+   "t": 30.49,
+   "tap": "drum"
+  },
+  {
+   "t": 31.28,
+   "tap": "drum"
+  },
+  {
+   "t": 32.07,
+   "tap": "drum"
+  },
+  {
+   "t": 32.86,
+   "tap": "drum"
+  },
+  {
+   "t": 33.65,
+   "tap": "drum"
+  },
+  {
+   "t": 34.44,
+   "tap": "drum"
+  },
+  {
+   "t": 35.23,
+   "tap": "drum"
+  },
+  {
+   "t": 36.02,
+   "tap": "drum"
+  },
+  {
+   "t": 36.81,
+   "tap": "drum"
+  },
+  {
+   "t": 37.6,
+   "tap": "drum"
+  },
+  {
+   "t": 38.39,
+   "tap": "drum"
+  }
+ ],
+ "shots": [
+  0.5,
+  4.0,
+  {
+   "t": 14.0,
+   "name": "drumming"
+  },
+  {
+   "t": 26.0,
+   "name": "ahead"
+  },
+  {
+   "t": 35.0,
+   "name": "finish"
+  },
+  {
+   "t": 38.5,
+   "name": "won"
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 44.0,
+  "every": 0.0333333
+ },
+ "audio": true
+}

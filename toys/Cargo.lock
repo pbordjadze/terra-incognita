@@ -446,6 +446,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "crickets"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "crunchy"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -488,6 +501,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d4b8a88685455ed29a21542a33abd9cb6510b6b129abadabdcef0f4c55bc8f61"
 dependencies = [
  "litrs",
+]
+
+[[package]]
+name = "dragonboats"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]
@@ -770,6 +795,18 @@ dependencies = [
 
 [[package]]
 name = "honeyguide"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "howl"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -1530,6 +1567,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
+name = "qrcodegen"
+version = "1.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4339fc7a1021c9c1621d87f5e3505f2805c8c105420ba2f2a4df86814590c142"
+
+[[package]]
 name = "quake"
 version = "0.1.0"
 dependencies = [
@@ -1937,7 +1980,9 @@ dependencies = [
  "catatumbo",
  "chappe",
  "chasqui",
+ "crickets",
  "delta",
+ "dragonboats",
  "elkmont",
  "fakarava",
  "floods",
@@ -1950,6 +1995,7 @@ dependencies = [
  "hatchlings",
  "hoh",
  "honeyguide",
+ "howl",
  "huddle",
  "ijen",
  "jellylake",
@@ -1998,6 +2044,7 @@ dependencies = [
  "victoria",
  "waterbears",
  "wave",
+ "weaverants",
  "weavers",
  "wgpu",
  "wrens",
@@ -2150,6 +2197,7 @@ dependencies = [
  "image",
  "js-sys",
  "log",
+ "qrcodegen",
  "serde",
  "serde_json",
  "wasm-bindgen",
@@ -2328,6 +2376,18 @@ dependencies = [
  "log",
  "once_cell",
  "pkg-config",
+]
+
+[[package]]
+name = "weaverants"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]

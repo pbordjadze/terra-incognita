@@ -1,7 +1,7 @@
 // The relay's rules, checked against a running relay (relay.mjs here, or the Worker once deployed): three sockets
 // in one room of two (the third refused), texts passed with their seat and never back to the sender, junk and long
 // texts dropped, a ping answered, a departure told, a free seat taken again; and, without a relay, a seat whose
-// phone went quiet without closing given to the next to come. Node 22's own WebSocket; no packages.
+// phone went quiet without closing given to the next to come; and round a big screen, who hears whom. Node 22's own WebSocket; no packages.
 //
 //   node tools/together/relay.mjs & node tools/together/relay_check.mjs [ws://127.0.0.1:8787]
 
@@ -62,5 +62,27 @@ q.leave(1, 'B');
 expect(q.seats.get(1) === 'C', "the quiet one's late close leaves the newcomer seated");
 q.text(1, 'B', 'hi', STALE + 6000);
 expect(!told.some(([, t]) => t.includes('"m":"hi"')), 'the quiet one can no longer speak for the seat');
+// round a big screen: the screen's seat told to all, a pad heard by the screen only, the screen by every pad
+const big = `/v1/relaycheck/${code()}?most=12`;
+const sc = open(big + '&screen=1'); await sc.opened; await wait(150);
+const pa = open(big); await pa.opened; await wait(150);
+const pb = open(big); await pb.opened; await wait(150);
+expect(JSON.stringify(sc.got[0]) === '{"you":0,"here":[0],"screen":0}', `the screen is told it is: ${JSON.stringify(sc.got[0])}`);
+expect(JSON.stringify(pb.got[0]) === '{"you":2,"here":[0,1,2],"screen":0}', `a pad is told where the screen is: ${JSON.stringify(pb.got[0])}`);
+pa.ws.send('"pad"'); sc.ws.send('"screen"');
+await wait(250);
+const heard = x => x.got.filter(m => typeof m === 'object' && 'from' in m).map(m => m.m);
+expect(JSON.stringify(heard(sc)) === '["\\"pad\\""]', `the screen hears the pad: ${JSON.stringify(heard(sc))}`);
+expect(JSON.stringify(heard(pb)) === '["\\"screen\\""]', `a pad hears the screen, not the other pad: ${JSON.stringify(heard(pb))}`);
+sc.ws.close(); await sc.closed; await wait(200);
+expect(pa.got.some(m => JSON.stringify(m) === '{"here":[1,2],"screen":-1}'), 'the pads are told the screen is away');
+const sc2 = open(big + '&screen=1'); await sc2.opened; await wait(150);
+expect(JSON.stringify(sc2.got[0]) === '{"you":0,"here":[0,1,2],"screen":0}', `the screen comes back as the screen: ${JSON.stringify(sc2.got[0])}`);
+// a screen back before the relay saw its old socket close is the screen again; the old one plays as a pad
+const sc3 = open(big + '&screen=1'); await sc3.opened; await wait(150);
+const you3 = sc3.got[0] && sc3.got[0].you;
+expect(sc3.got[0] && sc3.got[0].screen === you3, `the newest screen is the screen: ${JSON.stringify(sc3.got[0])}`);
+expect(pa.got.some(m => typeof m === 'object' && m.screen === you3), `the pads are told the newest is the screen`);
+pa.ws.close(); pb.ws.close(); sc2.ws.close(); sc3.ws.close();
 console.log(failed ? `${failed} failed` : 'all ok');
 process.exit(failed ? 1 : 0);

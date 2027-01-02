@@ -27,8 +27,23 @@ data class Chrome(
     /** The museum's wings as Earths of their own (Halls.kt), while the switch between them shows. */
     val halls: Halls?,
 ) {
-    /** `state`: "alone", "opening", "open", "lost" or "full"; `here`: how many are in the room, you too. */
-    data class Together(val game: String, val most: Int, val state: String, val code: String?, val here: Int)
+    /** `state`: "alone", "opening", "open", "lost" or "full"; `here`: how many are in the room, you too. Played round
+     *  one big screen (`screen`; together_screen.rs): `role` "alone", "screen" or "pad", and while this is the
+     *  screen, `join`: what it shows so a phone can join. */
+    data class Together(
+        val game: String,
+        val most: Int,
+        val state: String,
+        val code: String?,
+        val here: Int,
+        val screen: Boolean,
+        val role: String,
+        val join: Join?,
+    )
+
+    /** The link a phone opens, its code, and the link as a QR code: a row a string, `1` dark, without its quiet zone. */
+    data class Join(val url: String, val code: String, val qr: List<String>)
+
     /** `shown`: the wing whose Earth shows ("look", "sound", "real" or "place"); `wings`: every one, in order. */
     data class Halls(val shown: String, val wings: List<Wing>)
 
@@ -105,7 +120,11 @@ data class Chrome(
                 calm = o.getBoolean("calm"),
                 reaction = o.obj("reaction")?.let { Reaction(it.text("feel"), it.getBoolean("laggy")) },
                 together = o.obj("together")?.let {
-                    Together(it.getString("game"), it.getInt("most"), it.getString("state"), it.text("code"), it.getInt("here"))
+                    Together(
+                        it.getString("game"), it.getInt("most"), it.getString("state"), it.text("code"), it.getInt("here"),
+                        it.getBoolean("screen"), it.getString("role"),
+                        it.obj("join")?.let { j -> Join(j.getString("url"), j.getString("code"), j.getJSONArray("qr").strings()) },
+                    )
                 },
                 halls = if (!o.has("halls")) null else o.obj("halls")?.let {
                     Halls(it.getString("shown"), it.getJSONArray("wings").objects().map { w -> Wing(w.getString("kind"), w.getString("name")) })

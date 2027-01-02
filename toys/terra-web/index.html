@@ -103,6 +103,15 @@
     background: rgba(255,255,255,.12); color: #fff; }
   #tgs button.quiet { background: none; color: #7dbfff; padding: 6px 12px; }
   #tgs .row { display: flex; gap: 8px; }
+  /* round a big screen: its QR code (in the panel, and in a corner of the screen while it plays) */
+  #tgs canvas, #tgq canvas { display: block; background: #f4efe4; border-radius: 8px; image-rendering: pixelated; }
+  #tgs canvas { width: 100%; aspect-ratio: 1; }
+  #tgq { position: fixed; left: 16px; bottom: 16px; border-radius: 14px; padding: 10px; display: none; flex-direction: column;
+    align-items: center; gap: 6px; pointer-events: none; }
+  #tgq.on { display: flex; }
+  #tgq canvas { width: clamp(96px, 14vmin, 180px); aspect-ratio: 1; }
+  #tgq b { font: 600 1.25rem/1 var(--font); letter-spacing: .3em; color: #cea458; padding-left: .3em; }
+  #tgq span { font-size: .8125rem; color: rgba(255,255,255,.75); }
   #tgs input { flex: 1; min-width: 0; border: 0; border-radius: 10px; padding: 10px 12px; font: 600 1rem var(--font);
     letter-spacing: .2em; text-transform: uppercase; background: rgba(0,0,0,.35); color: #fff; }
   /* the museum's wings as Earths of their own: a radio group at the foot of the bare Earth (toy-kit chrome.rs Halls) */
@@ -128,6 +137,7 @@
 <div id="reacts" class="glass" role="menu" aria-label="Your reaction"></div>
 <button id="tg" hidden class="glass" aria-haspopup="dialog" aria-expanded="false">Play together</button>
 <div id="tgs" class="glass" role="dialog" aria-label="Play together"></div>
+<div id="tgq" class="glass" aria-hidden="true"></div>
 <div id="halls" class="glass" role="radiogroup" aria-label="Museum" inert></div>
 <div id="loading"><div></div></div>
 <div id="status" role="alert"></div>
@@ -485,6 +495,22 @@ function tellTextScale() {
 }
 // a haptic intent as a buzz's length (ms), where the browser can buzz at all
 const BUZZ = { tick: 8, soft: 12, firm: 18, thud: 30 };
+// Safari on the iPhone has no navigator.vibrate, but a switch (`<input type=checkbox switch>`, iOS 18) clicks
+// against the finger when its label is clicked, so a phone held as a big screen's pad still answers a touch: only
+// just after one (WebKit asks for a person's touch first), so a buzz the toy asks for later is silent there.
+let tick = null;
+function buzz(kind) {
+  if (navigator.vibrate) { navigator.vibrate(BUZZ[kind] ?? 8); return; }
+  if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) return;
+  if (!tick) {
+    tick = document.createElement('label');
+    tick.setAttribute('aria-hidden', 'true');
+    tick.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0';
+    const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1;
+    tick.append(i); document.body.append(tick);
+  }
+  try { tick.click(); } catch (_) { /* refused */ }
+}
 let chrome = null;
 function frame() {
   const [w, h, dpr] = size();
@@ -538,7 +564,7 @@ addEventListener('keydown', e => {
 // what Terra asks of the page: a haptic as a buzz, a visit sent on, a gift shared
 function events(ev) {
   for (const e of JSON.parse(ev)) {
-    if (e.event === 'haptic' && navigator.vibrate) navigator.vibrate(BUZZ[e.haptic] ?? 8);
+    if (e.event === 'haptic') buzz(e.haptic);
     if (e.event === 'visit' || e.event === 'note') unsent.push({ ...e[e.event], platform: 'web', ...TIER });
     if (e.event === 'together') socket(e.together);
     if (e.event === 'share') share(e);
@@ -553,6 +579,7 @@ function openLink() {
   try { link = decodeURIComponent(link); } catch (_) { /* a malformed escape: the hash as it is */ }
   if (!link) return;
   if (link.includes('/~')) { send({ gift: { link } }); return; }
+  // (#<toy id>/<code>: the toy, and a friend's game of it joined: playing together, below)
   const [toyId, joinCode] = link.split('/');
   if (!shell.open_toy(toyId)) console.log(`no toy "${toyId}" in Terra`);
   else if (joinCode) send({ together: { join: joinCode } });
@@ -697,6 +724,7 @@ function showTogether(t) {
   const key = JSON.stringify([t, at]);
   if (key === tgKey) return;
   tgKey = key; tg = t;
+  showCorner(t);
   if (!t || !at) { b.classList.remove('on'); b.hidden = true; closeTogether(); return; }
   b.hidden = false;
   // (left of the reaction, which stands 52 points left of the mark)
@@ -705,11 +733,38 @@ function showTogether(t) {
   b.replaceChildren();
   if (open || lost) {
     const c = document.createElement('b'); c.textContent = t.code ?? '';
-    b.append(c, open ? `  ·  ${t.here}` : '  …');
-    b.setAttribute('aria-label', open ? `Playing together, code ${(t.code ?? '').split('').join(' ')}, ${t.here} here` : 'Finding the room');
-  } else { b.append('Play together'); b.removeAttribute('aria-label'); }
+    const n = t.role === 'screen' ? Math.max(0, t.here - 1) : t.here;
+    b.append(c, open ? `  ·  ${t.role === 'pad' ? 'phone' : n}` : '  …');
+    b.setAttribute('aria-label', !open ? 'Finding the room'
+      : t.role === 'screen' ? `On the big screen, code ${spell(t.code)}, ${n} ${n === 1 ? 'phone' : 'phones'} joined`
+      : t.role === 'pad' ? `This phone plays the big screen's game, code ${spell(t.code)}`
+      : `Playing together, code ${spell(t.code)}, ${t.here} here`);
+  } else { b.append(t.screen ? 'Play on a big screen' : 'Play together'); b.removeAttribute('aria-label'); }
   b.classList.add('on');
   if ($('tgs').classList.contains('on')) fillTogether();
+}
+const spell = code => (code ?? '').split('').join(' ');
+/** Draws a QR code's modules (rows of '1' and '0') on `cv` with its four-module quiet zone, crisp at any size. */
+function drawQr(cv, qr) {
+  const n = qr.length, side = n + 8, px = Math.max(1, Math.floor(512 / side));
+  cv.width = cv.height = side * px;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#f4efe4'; g.fillRect(0, 0, cv.width, cv.height);
+  g.fillStyle = '#16120c';
+  qr.forEach((row, y) => { for (let x = 0; x < n; x++) if (row[x] === '1') g.fillRect((x + 4) * px, (y + 4) * px, px, px); });
+}
+let cornerKey = '';
+/** While this is the big screen, its code stays in a corner, so whoever walks in can join mid-game. */
+function showCorner(t) {
+  const q = $('tgq'), j = t && t.role === 'screen' && t.state === 'open' ? t.join : null;
+  const key = j ? j.url : '';
+  if (key === cornerKey) return;
+  cornerKey = key;
+  if (!j) { q.classList.remove('on'); q.replaceChildren(); return; }
+  const cv = document.createElement('canvas'); drawQr(cv, j.qr);
+  const c = document.createElement('b'); c.textContent = j.code;
+  const s = document.createElement('span'); s.textContent = 'Point a phone here';
+  q.replaceChildren(cv, c, s); q.classList.add('on');
 }
 function shareLink() {
   const url = `${location.origin}${location.pathname}#${tg.game}/${tg.code}`;
@@ -722,7 +777,19 @@ function fillTogether() {
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
   const button = (text, act, cls) => { const e = el('button', text, cls); e.addEventListener('click', act); return e; };
   const friends = Math.max(0, t.here - 1);
-  if (t.state === 'open' || t.state === 'opening' || t.state === 'lost') {
+  const leave = () => button('Leave', () => { send({ together: 'leave' }); closeTogether(); }, 'quiet');
+  if (t.screen && t.role === 'screen' && t.state !== 'alone' && t.state !== 'full') {
+    const parts = [];
+    if (t.join) { const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); drawQr(cv, t.join.qr); parts.push(cv); }
+    const says = t.state !== 'open' ? 'Finding the room…'
+      : friends ? `${friends} ${friends === 1 ? 'phone has' : 'phones have'} joined. Up to ${t.most - 1} can.`
+      : 'Point a phone\'s camera at the code to join. Nothing to install.';
+    m.replaceChildren(...parts, el('div', t.code, 'code'), el('p', says),
+      el('p', t.join ? t.join.url.replace(/^https:\/\//, '') : ''), leave());
+  } else if (t.screen && t.role === 'pad' && t.state !== 'alone' && t.state !== 'full') {
+    m.replaceChildren(el('div', t.code, 'code'),
+      el('p', t.state === 'open' ? 'This phone plays the big screen\'s game. Keep your eyes on the screen.' : 'Finding the room…'), leave());
+  } else if (t.state === 'open' || t.state === 'opening' || t.state === 'lost') {
     const says = t.state === 'open'
       ? (friends ? `Playing with ${friends === 1 ? 'a friend' : `${friends} friends`}. Up to ${t.most} can play.` : 'Waiting for a friend. Give them the code, or send the link.')
       : 'Finding the room…';
@@ -737,12 +804,15 @@ function fillTogether() {
     row.append(code, button('Join', join));
     m.replaceChildren(
       ...(t.state === 'full' ? [el('p', 'That game is full, or its code is wrong.')] : []),
-      button('Start a game', () => send({ together: 'start' })),
-      el('p', 'Or join a friend\'s:'),
+      button(t.screen ? 'Show it on this screen' : 'Start a game', () => send({ together: 'start' })),
+      ...(t.screen ? [el('p', 'Put this on a TV or a laptop. Everyone plays from their own phone.')] : []),
+      el('p', t.screen ? 'Or join one with its code:' : 'Or join a friend\'s:'),
       row);
   }
   const b = $('tg').getBoundingClientRect();
-  m.style.left = Math.max(8, Math.min(b.left, innerWidth - 248)) + 'px';
+  const wide = t.screen && t.role === 'screen' ? 300 : 240;
+  m.style.width = wide + 'px';
+  m.style.left = Math.max(8, Math.min(b.left, innerWidth - wide - 8)) + 'px';
   m.style.bottom = (innerHeight - b.top + 8) + 'px';
 }
 function closeTogether() { $('tgs').classList.remove('on'); $('tg').setAttribute('aria-expanded', 'false'); }

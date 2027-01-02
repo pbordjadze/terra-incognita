@@ -128,6 +128,12 @@ fn two_fingers_pick_the_nearest_toy_for_company() {
     // (every light alone to begin, whatever games this build holds; then the farthest light in view one for two)
     terra.life.company.fill(Company::Alone);
     let alone = terra.pick(at, false).expect("a light in view");
+    // (every light alone to start, whatever games are on the Earth: then the farthest in view made one for two)
+    terra
+        .life
+        .company
+        .iter_mut()
+        .for_each(|c| *c = Company::Alone);
     let far = (0..terra.life.doors.len())
         .filter(|&i| i != alone && terra.light_at(i).is_some())
         .max_by(|&a, &b| {

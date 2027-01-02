@@ -1,0 +1,25 @@
+[package]
+name = "weaverants"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Weaver Ants (a working title): green tree ants in the Daintree, Queensland, pulling leaves together into a nest in chains, played round one big screen with every phone an ant. Cut paper and chalk on a board, shot a frame at a time and the print coloured by hand, as Harry Julius made Cartoons of the Moment (Sydney, 1915-16)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "weaverants-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
