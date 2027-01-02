@@ -1,0 +1,25 @@
+[package]
+name = "dominoes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Dominoes (a working title): the double-nine game in pairs as Havana plays it on the street tables, one to four people round one phone and the toy in every empty seat. Inked and painted on cels over a gouache background and shot on twos, as Juan Padrón made Vampiros en La Habana (ICAIC, Havana, 1985)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "dominoes-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

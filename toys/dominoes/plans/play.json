@@ -1,0 +1,6 @@
+{ "_": "A person sits down at the bottom edge (the touch starts a game, the tiles mixed), then plays: on their turn a tile that goes is dragged to the end it fits; the toy plays the other three seats.", "size": [1179, 2556], "ppp": 3, "seconds": 26, "fps": 20,
+  "events": [{"t": 1.0, "tap": "seat0"},
+             {"t": 6.0, "drag": ["goes", "end"], "for": 0.8},
+             {"t": 12.0, "drag": ["goes", "end"], "for": 0.8},
+             {"t": 18.0, "drag": ["goes", "end"], "for": 0.8}],
+  "shots": [{"t": 0.9, "name": "before"}, {"t": 2.0, "name": "mixing"}, {"t": 5.5, "name": "your-turn"}, {"t": 6.5, "name": "dragging"}, {"t": 8.0, "name": "laid"}, {"t": 25.0, "name": "later"}], "audio": true }

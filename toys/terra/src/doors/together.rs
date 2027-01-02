@@ -227,20 +227,167 @@ pub(super) fn gifts() -> Vec<Door> {
             museum: barrel::museum,
             open: rooms::open::<barrel::Barrel>,
         },
+        Door {
+            id: "cairn",
+            name: "Cairn",
+            place: "Cairn Gorm, Scotland",
+            line: "Add a stone to the cairn for a friend.",
+            at: [cairn::PLACE.0, cairn::PLACE.1],
+            tint: [0.70, 0.60, 0.50],
+            degree: 5,
+            museum: cairn::museum,
+            open: rooms::open::<cairn::Cairn>,
+        },
     ]
 }
 
 /// Games people play, at home where they are played.
 pub(super) fn games() -> Vec<Door> {
-    vec![Door {
-        id: "go",
-        name: "Go",
-        place: "Jakkō-ji, Kyoto",
-        line: "Slate and shell on kaya, cut from paper and moved by hand.",
-        at: [go::PLACE.0, go::PLACE.1],
-        tint: [0.90, 0.78, 0.52],
-        degree: 5,
-        museum: go::museum,
-        open: rooms::open::<go::Go>,
-    }]
+    let mut all = first_games();
+    all.extend(more_games());
+    all
+}
+
+/// The first games to come, in the order they came.
+fn first_games() -> Vec<Door> {
+    vec![
+        Door {
+            id: "go",
+            name: "Go",
+            place: "Jakkō-ji, Kyoto",
+            line: "Slate and shell on kaya, cut from paper and moved by hand.",
+            at: [go::PLACE.0, go::PLACE.1],
+            tint: [0.90, 0.78, 0.52],
+            degree: 5,
+            museum: go::museum,
+            open: rooms::open::<go::Go>,
+        },
+        Door {
+            id: "shogi",
+            name: "Shogi",
+            place: "Janjan Yokocho, Osaka",
+            line: "Taken pieces fight again, for whoever took them.",
+            at: [shogi::PLACE.0, shogi::PLACE.1],
+            tint: [0.94, 0.62, 0.30],
+            degree: 2,
+            museum: shogi::museum,
+            open: rooms::open::<shogi::Shogi>,
+        },
+        Door {
+            id: "carrom",
+            name: "Carrom",
+            place: "Cherian Nagar Carrom Club, Chennai",
+            line: "Flick the striker. Pocket your nine, then cover the queen.",
+            at: [carrom::PLACE.0, carrom::PLACE.1],
+            tint: [0.96, 0.36, 0.52],
+            degree: 4,
+            museum: carrom::museum,
+            open: rooms::open::<carrom::Carrom>,
+        },
+        Door {
+            id: "beigoma",
+            name: "Beigoma",
+            place: "Beigoma museum, Kawaguchi",
+            line: "Wind the cord and throw. Knock their top off the canvas.",
+            at: [beigoma::PLACE.0, beigoma::PLACE.1],
+            tint: [0.86, 0.60, 0.32],
+            degree: 2,
+            museum: beigoma::museum,
+            open: rooms::open::<beigoma::Beigoma>,
+        },
+        Door {
+            id: "chess",
+            name: "Chess at Uig",
+            place: "Uig, Isle of Lewis",
+            line: "The Lewis chessmen, back on a board by the sea.",
+            at: [chess::PLACE.0, chess::PLACE.1],
+            tint: [0.93, 0.86, 0.70],
+            degree: 1,
+            museum: chess::museum,
+            open: rooms::open::<chess::Chess>,
+        },
+        Door {
+            id: "nardi",
+            name: "Nardi",
+            place: "Old Tbilisi, Georgia",
+            line: "Dice in the box, under the tavern lamp.",
+            at: [nardi::PLACE.0, nardi::PLACE.1],
+            tint: [0.88, 0.32, 0.22],
+            degree: 5,
+            museum: nardi::museum,
+            open: rooms::open::<nardi::Nardi>,
+        },
+    ]
+}
+
+/// The games that came after them.
+fn more_games() -> Vec<Door> {
+    vec![
+        Door {
+            id: "oware",
+            name: "Oware",
+            place: "Kumasi, Ghana",
+            line: "Seeds sown round the houses, printed on the cloth.",
+            at: [oware::PLACE.0, oware::PLACE.1],
+            tint: [0.80, 0.52, 0.28],
+            degree: 3,
+            museum: oware::museum,
+            open: rooms::open::<oware::Oware>,
+        },
+        Door {
+            id: "xiangqi",
+            name: "Xiangqi",
+            place: "Temple of Heaven, Beijing",
+            line: "Hide figures behind the lamp, in the Long Corridor.",
+            at: [xiangqi::PLACE.0, xiangqi::PLACE.1],
+            tint: [0.96, 0.70, 0.34],
+            degree: 8,
+            museum: xiangqi::museum,
+            open: rooms::open::<xiangqi::Xiangqi>,
+        },
+        Door {
+            id: "ur",
+            name: "The Royal Game of Ur",
+            place: "the Royal Cemetery, Ur",
+            line: "Shell and lapis; the score rolled out in wet clay by a seal.",
+            at: [ur::PLACE.0, ur::PLACE.1],
+            tint: [0.92, 0.72, 0.46],
+            degree: 5,
+            museum: ur::museum,
+            open: rooms::open::<ur::Ur>,
+        },
+        Door {
+            id: "checkers",
+            name: "Checkers",
+            place: "Vine City, Atlanta",
+            line: "Soda caps slapped on plywood, cut in linoleum.",
+            at: [checkers::PLACE.0, checkers::PLACE.1],
+            tint: [0.93, 0.89, 0.80],
+            degree: 2,
+            museum: checkers::museum,
+            open: rooms::open::<checkers::Checkers>,
+        },
+        Door {
+            id: "dominoes",
+            name: "Dominoes",
+            place: "Centro Habana, Havana",
+            line: "Dominoes on a street table.",
+            at: [dominoes::PLACE.0, dominoes::PLACE.1],
+            tint: [0.96, 0.62, 0.30],
+            degree: 3,
+            museum: dominoes::museum::exhibits,
+            open: rooms::open::<dominoes::Dominoes>,
+        },
+        Door {
+            id: "terni",
+            name: "Three in a Row",
+            place: "Basilica Julia, Rome",
+            line: "A game cut into the marble steps.",
+            at: [terni::PLACE.0, terni::PLACE.1],
+            tint: [0.86, 0.82, 0.72],
+            degree: 5,
+            museum: terni::museum,
+            open: rooms::open::<terni::Terni>,
+        },
+    ]
 }

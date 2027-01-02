@@ -33,6 +33,9 @@ const SLEEP_AFTER: f64 = 0.5;
 /// Granite on granite: rough (a coefficient of static friction near 0.7) and a dull clack.
 pub const MU: f64 = 0.7;
 const BOUNCE: f64 = 0.08;
+/// The speed (m/s) a stone of the same weight must come in at to knock a sleeping one out of its place
+/// (a stone let fall a hand's breadth onto it doesn't; one thrown or come down from higher does).
+const KNOCK_V: f64 = 2.0;
 /// The fastest anything goes (m/s, rad/s): a guard against a link's junk.
 const MAX_V: f64 = 12.0;
 const MAX_W: f64 = 40.0;
@@ -267,6 +270,9 @@ pub struct World {
     pub knocks: Vec<Knock>,
     /// friction between stones (`MU`; the switch's "off" is near none)
     pub mu: f64,
+    /// whether the stones at rest are wedged (`wake_touched`); not while the hill's walkers' cairn is first
+    /// laid, whose stones jostle into place
+    pub wedged: bool,
 }
 
 /// The edge of `a` with the greatest separation from `b`, and that separation.
@@ -389,6 +395,7 @@ impl Default for World {
             last: Vec::new(),
             knocks: Vec::new(),
             mu: MU,
+            wedged: true,
         }
     }
 }
@@ -491,7 +498,10 @@ impl World {
         std::mem::swap(&mut self.contacts, &mut self.last);
     }
 
-    /// A sleeping stone wakes when a moving one hits it, or presses into it.
+    /// A sleeping stone wakes when what holds it up moves (a moving stone under it, or pressed into it), or
+    /// when a moving one knocks it hard: a stone set down on it, or one rolling gently against it, leaves it
+    /// where it lies, wedged as a cairn's stones are by the ones in front and behind that a side view
+    /// doesn't hold.
     fn wake_touched(&mut self) {
         for k in 0..self.contacts.len() {
             let c = self.contacts[k];
@@ -499,10 +509,19 @@ impl World {
             if a.fixed || b.fixed || a.asleep == b.asleep {
                 continue;
             }
-            let mover = if a.asleep { b } else { a };
-            let deep = c.pts[..c.len].iter().any(|p| p.sep < -0.004);
-            if mover.speed() > 0.06 || deep {
-                let sleeper = if a.asleep { c.a } else { c.b };
+            let (mover, sleeper, up) = if a.asleep {
+                (b, c.a, mul(c.n, -1.0))
+            } else {
+                (a, c.b, c.n)
+            };
+            // (`up`: from the moving stone toward the sleeping one)
+            let wake = if up[1] > 0.3 || !self.wedged {
+                // it rests on the moving one
+                mover.speed() > 0.06 || c.pts[..c.len].iter().any(|p| p.sep < -0.004)
+            } else {
+                mover.mass() * dot(mover.v, up) > self.bodies[sleeper].mass() * KNOCK_V
+            };
+            if wake {
                 self.bodies[sleeper].wake();
             }
         }

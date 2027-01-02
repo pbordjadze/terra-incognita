@@ -1,0 +1,4 @@
+{ "_": "A person takes Red with a touch, drags the cannon to the middle file; the toy's hand answers while its drum rolls; the horse is lifted by a tap, its points shown as rosettes, and set down by a second tap.", "size": [1179, 2556], "ppp": 3, "seconds": 13, "fps": 24,
+  "events": [{"t": 0.8, "tap": "red-half"}, {"t": 2.0, "drag": ["h2", "e2"], "for": 0.9}, {"t": 8.0, "tap": "b0"}, {"t": 9.2, "tap": "c2"}],
+  "film": { "from": 0.0, "to": 13.0, "every": 0.041666667, "fingers": true },
+  "shots": [1.2, 2.5, 3.4, 5.5, 8.5, 9.6, 12.5], "audio": true }

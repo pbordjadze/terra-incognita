@@ -1,33 +1,14 @@
-// The background, painted once and held under every cel, as a cel-shot film's background is: a grey wash sky
-// with its clouds dragged in crayon on the cel's tooth, receding in perspective to a level horizon; the sea a
+// The background, painted once and held under every cel, as a cel-shot film's background is: a flat grey wash
+// of sky (its clouds are inked on the cel each drawing) down to a level horizon; the sea a
 // pale void, faintly washed; the land in a dark wash with its edge dried ragged and pooled darker at the coast.
 // t0 is the coast's cut (common.wgsl).
 
-fn tooth(px: vec2<f32>) -> f32 {
-  // the cel's rough surface, which takes crayon on its peaks only
-  return noise2(px * 0.9) * 0.6 + noise2(px * 0.37 + 11.0) * 0.4;
-}
-
 fn sky(px: vec2<f32>) -> f32 {
+  // one flat wash laid with a full brush, a shade darker than the sea, its clouds in pen on the cel (`ink.rs`);
+  // only the haze down at the horizon lighter
   let horizon = u.cam.w;
   let above = clamp((horizon - px.y) / max(horizon, 1.0), 0.0, 1.0);
-  // the cloud deck seen in perspective: the ray upward meets a plane of cloud above the camera
-  let d = ray(px);
-  let kk = 900.0 / max(d.z, 1e-5 * u.cam.x);
-  let c = (u.eye.xy + d.xy * kk) * 0.0018;
-  // streaks lie along the wind, from the south-west
-  let w = vec2<f32>(c.x * 0.8 + c.y * 0.6, -c.x * 0.6 + c.y * 0.8);
-  let streak = fbm(vec2<f32>(w.x * 0.35, w.y * 2.6));
-  let body = smoothstep(0.42, 0.75, streak);
-  let under = smoothstep(0.5, 0.78, fbm(vec2<f32>(w.x * 0.35, w.y * 2.6 + 0.35)));
-  var g = mix(0.80, 0.60, pow(above, 0.7));
-  // crayon: dragged white on the tooth's peaks, heavier in the cloud's body
-  let t = tooth(px);
-  g = g + body * 0.22 * smoothstep(0.25, 0.65, t + body * 0.4);
-  g = g - under * (1.0 - body) * 0.10;
-  // the haze down at the horizon
-  g = mix(g, 0.83, smoothstep(0.92, 1.0, 1.0 - above) * 0.7);
-  return clamp(g, 0.0, 1.0);
+  return mix(0.74, 0.81, 1.0 - smoothstep(0.0, 0.12, above));
 }
 
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {

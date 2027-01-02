@@ -1,0 +1,6 @@
+{ "_": "The rules switched off one at a time and back: without keeping together the group scatters, each marcher off its own way; without keeping in step their legs swing every which way and the slosh of their feet blurs; without flagging the heads hold still and the calls fall quiet.", "size": [1179, 2556], "ppp": 3, "seconds": 20, "fps": 20,
+  "events": [ {"t": 1.0, "tap": "rules"}, {"t": 1.3, "switch": [0, false]}, {"t": 1.8, "tap": [195, 120], "inert": true},
+              {"t": 6.5, "tap": "rules"}, {"t": 6.8, "switch": [0, true]}, {"t": 7.0, "switch": [1, false]}, {"t": 7.5, "tap": [195, 120], "inert": true},
+              {"t": 11.5, "tap": "rules"}, {"t": 11.8, "switch": [1, true]}, {"t": 12.0, "switch": [2, false]}, {"t": 12.5, "tap": [195, 120], "inert": true},
+              {"t": 16.5, "tap": "rules"}, {"t": 16.8, "switch": [2, true]}, {"t": 17.1, "tap": [195, 120], "inert": true} ],
+  "shots": [ {"t": 0.9, "name": "all-on"}, {"t": 6.3, "name": "scattered"}, {"t": 11.3, "name": "out-of-step"}, {"t": 16.3, "name": "no-flagging"}, {"t": 19.9, "name": "back"} ], "audio": true }

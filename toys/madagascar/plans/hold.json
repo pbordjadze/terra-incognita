@@ -1,0 +1,3 @@
+{ "_": "A crossing under way, then a finger held on the sand: danger there. The troop gives its alarm call, the ones on the ground bound for the nearest trunk and all climb high, looking down; let go and they come down again and carry on.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 24,
+  "events": [ { "t": 1.0, "hold": "sand", "for": 5.0 } ],
+  "film": {"from": 0.0, "to": 14.0, "every": 0.0833, "fingers": true}, "shots": [0.9, 1.6, 2.5, 4.5, 6.5, 13.9], "audio": true }

@@ -1,0 +1,51 @@
+{
+ "strict_taps": true,
+ "_": "Basilisk, its light at Corcovado, Osa Peninsula, Costa Rica: touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":-83.6,\"lat\":8.5,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"scramble\",\"monarchs\",\"biobay\",\"shimmering\",\"sardines\",\"marsh\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"basilisk\",\"flyingfish\",\"mousing\",\"tinikling\",\"barnraising\",\"battir\",\"beigoma\",\"cairn\",\"carousel\",\"carrom\",\"chappe\",\"chasqui\",\"checkers\",\"chess\",\"dominoes\",\"go\",\"honeyguide\",\"lighthouses\",\"muskox\",\"nardi\",\"oware\",\"pteroptyx\",\"seine\",\"shogi\",\"silbo\",\"sofar\",\"spawning\",\"terni\",\"tides\",\"tungara\",\"ur\",\"weavers\",\"wrens\",\"xiangqi\",\"abusimbel\",\"argan\",\"brooks\",\"bruny\",\"denison\",\"erebus\",\"flamingos\",\"hustai\",\"iguacu\",\"kerguelen\",\"lencois\",\"madagascar\",\"peritomoreno\",\"sthelena\",\"stickchart\",\"taymyr\"]}",
+ "seconds": 25.0,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "basilisk"
+  },
+  {
+   "t": 5.0,
+   "tap": "basilisk"
+  },
+  {
+   "t": 7.0,
+   "tap": "basilisk"
+  },
+  {
+   "t": 9.0,
+   "tap": "basilisk"
+  },
+  {
+   "t": 12.0,
+   "tap": "card"
+  },
+  {
+   "t": 20.0,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 11.8,
+   "name": "card"
+  },
+  {
+   "t": 18.0,
+   "name": "open"
+  },
+  {
+   "t": 24.0,
+   "name": "back"
+  }
+ ]
+}

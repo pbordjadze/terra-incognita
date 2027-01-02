@@ -1,0 +1,25 @@
+[package]
+name = "shogi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Shogi (a working title): the game as the Japan Shogi Association plays it, drops, promotion, sennichite and impasse, for two across a phone on the table or one against the toy, at the shogi clubs of Janjan Yokocho in Shinsekai, Osaka. Printed as Osaka's deluxe chūban actor prints were (Kamigata-e, 1847-60s): a key block and colour blocks rubbed with the baren, brass dust sprinkled on glue, blind embossing."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "shogi-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

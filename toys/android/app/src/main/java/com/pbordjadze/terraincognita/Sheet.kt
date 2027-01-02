@@ -158,7 +158,7 @@ private fun Doors(wings: List<Chrome.Wing>, view: TerraView) {
 }
 
 /** Each wing's sign on its door. */
-private val SIGN = mapOf("look" to "\u270E", "sound" to "\u266A", "real" to "\u2736", "place" to "\u2316")
+private val SIGN = mapOf("look" to "\u270E", "sound" to "\u266A", "real" to "\u2736", "game" to "\u265F", "place" to "\u2316")
 
 /** The origins page's wings as tabs, the shown one chosen. */
 @OptIn(ExperimentalMaterial3Api::class) // (the scrollable secondary tab row is still experimental in material3 1.3)

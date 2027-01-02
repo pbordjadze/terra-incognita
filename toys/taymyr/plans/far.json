@@ -1,0 +1,3 @@
+{ "_": "Places in points, so the film shows the finger. A tap on the far bank, on the empty slope to the left: a new group comes over the ridge there, its pale cow goes straight down and in, and the rest follow her into the water.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 24,
+  "events": [ { "t": 1.0, "tap": [41, 286] } ],
+  "film": {"from": 0.0, "to": 14.0, "every": 0.0833, "fingers": true}, "shots": [0.9, 4.0, 8.0, 13.5], "audio": true }

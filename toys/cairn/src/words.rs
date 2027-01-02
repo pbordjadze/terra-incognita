@@ -44,6 +44,7 @@ pub fn museum() -> Vec<Exhibit> {
             "D. O. Hill and Robert Adamson, Rock House, Edinburgh, 1843–47",
             "Paper negatives, touched up in pencil and ink, printed in the sun on salted paper: rich browns, toward red or purple.",
         )
+        .at(-3.18, 55.95)
         .see(
             "Read how they were made",
             "https://www.gla.ac.uk/myglasgow/library/files/special/ha/text/calotype.html",
@@ -53,12 +54,14 @@ pub fn museum() -> Vec<Exhibit> {
             "A household instrument of the Romantic years",
             "Strings tuned alike in a box in an opened window. The wind sounds only their overtones, higher as it blows harder.",
         )
+        .here()
         .see("Read about it", "https://en.wikipedia.org/wiki/Aeolian_harp"),
         Exhibit::real(
             "Cuiridh mi clach 'ad chàrn",
             "Alexander Nicolson, A Collection of Gaelic Proverbs, Edinburgh, 1881",
             "\"I'll add a stone to your cairn\": said of cairns raised in respect. Every passer-by owed the cairn a stone.",
         )
+        .at(-3.19, 55.95)
         .see(
             "Read the book",
             "https://archive.org/details/collectionofgael04maci",
@@ -68,6 +71,7 @@ pub fn museum() -> Vec<Exhibit> {
             "1,245 m, its cairn beside a weather station",
             "Looking north-west past the station, down over the corries to Loch Morlich. Walk up from the ski area, not the funicular.",
         )
+        .here()
         .see("Read about the hill", "https://en.wikipedia.org/wiki/Cairn_Gorm"),
     ]
 }

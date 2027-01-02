@@ -1,0 +1,23 @@
+[package]
+name = "chess"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Chess at Uig (a working title): chess by FIDE's Laws with the Lewis chessmen, for two facing across a phone on a table or one against the toy, drawn as Smallfilms made Noggin the Nog (1959): cardboard cut-outs pushed with a pin under a 16 mm camera."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "chess-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

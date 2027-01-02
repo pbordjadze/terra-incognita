@@ -2,6 +2,7 @@
 //! finger turns it), and let go, set down on what is under it or let fall; and where on the cairn's top a
 //! stone is best set (for the plans and the demo).
 
+use crate::heap::Heap;
 use crate::stones::{self, Meta, Who};
 use crate::{physics, sound, Cairn};
 use toy_kit::{Ctx, Phase, PointerEvent};
@@ -11,7 +12,7 @@ pub const WAIT: physics::V2 = [-1.15, -0.42];
 /// How far above the finger a lifted stone hangs (points), so the finger doesn't hide it.
 pub const LIFT: f64 = 60.0;
 /// how far over its nest the demo and the plans let a stone go (m)
-pub const DROP: f64 = 0.14;
+pub const DROP: f64 = 0.05;
 
 /// A stone in the hand.
 pub struct Hand {
@@ -27,9 +28,8 @@ pub struct Hand {
 }
 
 impl Cairn {
-    /// The best place on the cairn's top to set the waiting stone (for the plans and the demo's finger): of
-    /// the hollows a stone lowered there and slid downhill comes to (as a hand settles one), the highest
-    /// near the middle. Its middle there. (Kept until the cairn or the stone changes.)
+    /// The best place on the cairn's top to set the waiting stone (for the plans and the demo's finger),
+    /// `nest_for`'s. (Kept until the cairn or the stone changes.)
     pub(crate) fn nest(&self) -> physics::V2 {
         let key = self
             .heap
@@ -45,55 +45,15 @@ impl Cairn {
                 return p;
             }
         }
-        let (shape, _) = stones::stone(self.next);
-        let mut found: Vec<(f64, physics::V2)> = (0..13)
-            .filter_map(|k| {
-                let x = -0.6 + 0.1 * k as f64;
-                let b = stones::settle(&self.heap.world, shape, x, flat_down(self.next))?;
-                Some((b.p[1] - 0.5 * b.p[0].abs() - 2.0 * (b.p[0] - x).abs(), b.p))
-            })
-            .collect();
-        found.sort_by(|a, b| b.0.total_cmp(&a.0));
-        // the highest place a stone let go just over it stays, and knocks nothing off: tried
-        let best = found
-            .iter()
-            .find(|(_, p)| self.stays(*p))
-            .or(found.first())
-            .map_or([0.0, stones::CORE_TALL + 0.2], |f| f.1);
-        self.nest.set(Some((key, best)));
-        best
-    }
-
-    /// Whether the next stone, let go `DROP` over `p`, comes to rest within a hand's breadth
-    /// of it with nothing near it moved.
-    fn stays(&self, p: physics::V2) -> bool {
-        let mut w = self.heap.world.clone();
-        w.retain(|b| b.fixed || (b.p[0] - p[0]).abs() < 0.9);
-        let before: Vec<physics::V2> = w.bodies.iter().map(|b| b.p).collect();
-        let mine = w.add(stones::body(
-            self.next,
-            [p[0], p[1] + DROP],
-            flat_down(self.next),
-        ));
         // (in the wind now, as `physics` pushes the stones in the open)
         let wind = if self.on[crate::words::WIND] {
             0.8 * self.wind_now()
         } else {
             0.0
         };
-        for _ in 0..300 {
-            for b in w.bodies.iter_mut().filter(|b| !b.fixed) {
-                crate::heap::push(b, wind, false);
-            }
-            w.step();
-        }
-        let moved = w.bodies[..mine]
-            .iter()
-            .zip(&before)
-            .filter(|(_, q)| (q[0] - p[0]).hypot(q[1] - p[1]) < 0.45)
-            .any(|(b, q)| (b.p[0] - q[0]).hypot(b.p[1] - q[1]) > 0.06);
-        let m = w.bodies[mine].p;
-        !moved && (m[0] - p[0]).hypot(m[1] - p[1]) < 0.08
+        let best = nest_for(&self.heap, self.next, wind);
+        self.nest.set(Some((key, best)));
+        best
     }
 
     fn release(&mut self, ctx: &mut Ctx) {
@@ -118,7 +78,7 @@ impl Cairn {
             (h.v[1] * 0.1).clamp(-0.3, 0.1),
         ];
         self.heap.world.bodies[i].v = v;
-        self.next = (self.rng.u64() & 0xffff) as u16;
+        self.next = stones::handy((self.rng.u64() & 0xffff) as u16);
         self.left_for_you = None;
         ctx.haptic();
     }
@@ -203,8 +163,56 @@ impl Cairn {
             size: 0.12,
             pan: (w[0] / 2.0).clamp(-1.0, 1.0) as f32,
             grate: true,
+            down: false,
         });
     }
+}
+
+/// Of the hollows on the cairn's top a stone `seed` lowered there and slid downhill comes to (as a hand
+/// settles one), the highest near the middle where, let go `DROP` over it in a wind of `wind` (m/s), it
+/// stays and knocks nothing off. Its middle there.
+pub(crate) fn nest_for(heap: &Heap, seed: u16, wind: f64) -> physics::V2 {
+    let (shape, _) = stones::stone(seed);
+    let mut found: Vec<(f64, physics::V2)> = (0..13)
+        .filter_map(|k| {
+            let x = -0.6 + 0.1 * k as f64;
+            let b = stones::settle(&heap.world, shape, x, flat_down(seed))?;
+            Some((b.p[1] - 0.5 * b.p[0].abs() - 2.0 * (b.p[0] - x).abs(), b.p))
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.total_cmp(&a.0));
+    found
+        .iter()
+        .find(|(_, p)| stays(heap, seed, *p, wind))
+        .or(found.first())
+        .map_or([0.0, stones::CORE_TALL + 0.2], |f| f.1)
+}
+
+/// Whether stone `seed`, let go `DROP` over `p`, comes to rest within a hand's breadth of it with nothing
+/// else on the cairn moved.
+fn stays(heap: &Heap, seed: u16, p: physics::V2, wind: f64) -> bool {
+    let mut w = heap.world.clone();
+    // (only what it could reach: a stone set down here moves none further off)
+    w.retain(|b| b.fixed || (b.p[0] - p[0]).abs() < 0.9);
+    // (a stone still settling may go on settling, a hair)
+    let before: Vec<(physics::V2, f64)> = w
+        .bodies
+        .iter()
+        .map(|b| (b.p, if b.asleep { 0.005 } else { 0.03 }))
+        .collect();
+    let mine = w.add(stones::body(seed, [p[0], p[1] + DROP], flat_down(seed)));
+    for _ in 0..300 {
+        for b in w.bodies.iter_mut().filter(|b| !b.fixed) {
+            crate::heap::push(b, wind, false);
+        }
+        w.step();
+    }
+    let moved = w.bodies[..mine]
+        .iter()
+        .zip(&before)
+        .any(|(b, (q, most))| (b.p[0] - q[0]).hypot(b.p[1] - q[1]) > *most);
+    let m = w.bodies[mine].p;
+    !moved && (m[0] - p[0]).hypot(m[1] - p[1]) < 0.08
 }
 
 /// The turn that sets stone `seed` down on its longest side, as a hand sets a stone on a cairn.
@@ -223,4 +231,70 @@ pub fn flat_down(seed: u16) -> f64 {
     let m = shape.nrm[long];
     // (turned so that side's outward normal points straight down)
     -std::f64::consts::FRAC_PI_2 - m[1].atan2(m[0])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The cairn as the toy opens on it: the hill's walkers' stones laid one by one, each given its moment.
+    fn as_opened() -> Heap {
+        let mut c = Heap::bare();
+        for k in 0..stones::walkers().len() {
+            c.clear_foot();
+            c.walker(k);
+            for _ in 0..260 {
+                c.step_on(false);
+            }
+        }
+        c.clear_foot();
+        for _ in 0..20 {
+            if c.world.settled() {
+                break;
+            }
+            for _ in 0..60 {
+                c.step_on(false);
+            }
+        }
+        c
+    }
+
+    #[test]
+    fn a_stone_laid_on_the_top_moves_none_already_there() {
+        let mut c = as_opened();
+        let mut r = stones::Rng::new(7);
+        let mut seed = stones::handy(1843);
+        for laid in 0..4 {
+            // (a stone still settling may go on settling, a hair)
+            let before: Vec<(physics::V2, f64)> = c
+                .loose()
+                .map(|i| {
+                    let b = &c.world.bodies[i];
+                    (b.p, if b.asleep { 0.005 } else { 0.03 })
+                })
+                .collect();
+            let n = c.loose().count();
+            let nest = nest_for(&c, seed, 0.0);
+            let m = Meta {
+                seed,
+                day: 27_000,
+                who: Who::Mine,
+            };
+            let i = c.put(m, [nest[0], nest[1] + DROP], flat_down(seed), 0.04);
+            for _ in 0..900 {
+                c.step();
+            }
+            let after: Vec<physics::V2> = c.loose().map(|i| c.world.bodies[i].p).collect();
+            for (k, ((p, most), q)) in before.iter().zip(&after[..n]).enumerate() {
+                let d = (p[0] - q[0]).hypot(p[1] - q[1]);
+                assert!(d < *most, "stone {laid}: the {k}th moved {d:.3} m");
+            }
+            let p = c.world.bodies[i].p;
+            assert!(
+                (p[0] - nest[0]).hypot(p[1] - nest[1]) < 0.1,
+                "stone {laid} left its nest {nest:?} for {p:?}"
+            );
+            seed = stones::handy((r.u64() & 0xffff) as u16);
+        }
+    }
 }

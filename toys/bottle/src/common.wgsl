@@ -67,8 +67,9 @@ const SLANT: f32 = 0.28;  // radians each family slants from the level
 
 // The sea's net of pen lines (waves.wgsl draws it on the chart, camera.wgsl at close scale).
 // One family's line nearest p (rel: km from the eye, b across the view, a along it), as ink (0..1).
-// `pen` scales the nib's weight (heavier near the viewer).
-fn family(b: f32, a: f32, sgn: f32, ph: f32, drawing: f32, pen: f32) -> f32 {
+// `pen` scales the nib's weight (heavier near the viewer); `crisp` (0 or 1) ends each line where the lines crowd
+// as a pen line ends, tapering at its own place, in place of fading them out together into a grey.
+fn family(b: f32, a: f32, sgn: f32, ph: f32, drawing: f32, pen: f32, crisp: f32) -> f32 {
   let cs = cos(SLANT);
   let sn = sin(SLANT) * sgn;
   let along = b * cs + a * sn;
@@ -94,10 +95,14 @@ fn family(b: f32, a: f32, sgn: f32, ph: f32, drawing: f32, pen: f32) -> f32 {
   let lift = noise2(vec2<f32>(along / 330.0 + bk * 4.1, sgn * 9.0 + drawing * 0.11));
   let kept = smoothstep(0.28, 0.36, lift);
   let fw = max(fwidth(across), 1e-4);
-  let half_w = u.film.w * mix(0.2, 0.75, press) * pen;
+  // where the lines crowd closer than a few pixels they would only make grey: they fade, or, crisp, each line
+  // stops at its own spacing, thinning to the lift over its last few pixels
+  let spacing = GAP / fw;
+  let stop = mix(7.0, 13.0, hash2(vec2<f32>(bk, sgn + 31.0)));
+  let taper = smoothstep(stop, stop + 3.0, spacing);
+  let fade = mix(smoothstep(3.5, 10.0, spacing), step(stop, spacing), crisp);
+  let half_w = u.film.w * mix(0.2, 0.75, press) * pen * mix(1.0, mix(0.35, 1.0, taper), crisp);
   let line = 1.0 - smoothstep(half_w - 0.6, half_w + 0.6, abs(best) / fw);
   let dark = mix(0.45, 0.9, hash2(vec2<f32>(bk, sgn + 21.0)));
-  // where the lines crowd closer than a few pixels they would only make grey: they fade
-  let fade = smoothstep(3.5, 10.0, GAP / fw);
   return line * kept * dark * fade;
 }

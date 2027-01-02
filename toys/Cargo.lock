@@ -3,6 +3,16 @@
 version = 4
 
 [[package]]
+name = "abusimbel"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "acquaalta"
 version = "0.1.0"
 dependencies = [
@@ -58,6 +68,16 @@ dependencies = [
  "anyhow",
  "bytemuck",
  "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "argan"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
  "toy-kit",
  "wgpu",
 ]
@@ -141,6 +161,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "basilisk"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "bats"
 version = "0.1.0"
 dependencies = [
@@ -167,6 +197,18 @@ dependencies = [
  "anyhow",
  "bytemuck",
  "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "beigoma"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
  "toy-kit",
  "wgpu",
 ]
@@ -253,6 +295,26 @@ dependencies = [
  "anyhow",
  "bytemuck",
  "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "brooks"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "bruny"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
  "toy-kit",
  "wgpu",
 ]
@@ -353,6 +415,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "carrom"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "catatumbo"
 version = "0.1.0"
 dependencies = [
@@ -401,6 +475,28 @@ dependencies = [
  "bytemuck",
  "serde",
  "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "checkers"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "chess"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
  "toy-kit",
  "wgpu",
 ]
@@ -463,6 +559,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "denison"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "dispatch2"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -491,6 +597,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "dominoes"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "elkmont"
 version = "0.1.0"
 dependencies = [
@@ -507,6 +625,16 @@ name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
+
+[[package]]
+name = "erebus"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
 
 [[package]]
 name = "fairy"
@@ -551,6 +679,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "flamingos"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -569,6 +707,16 @@ dependencies = [
  "bytemuck",
  "serde",
  "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "flyingfish"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
  "toy-kit",
  "wgpu",
 ]
@@ -791,6 +939,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "hustai"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "iguacu"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "ijen"
 version = "0.1.0"
 dependencies = [
@@ -912,6 +1080,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kerguelen"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "khronos-egl"
 version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -948,6 +1125,16 @@ dependencies = [
  "bytemuck",
  "serde",
  "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "lencois"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
  "toy-kit",
  "wgpu",
 ]
@@ -1015,6 +1202,16 @@ dependencies = [
  "bytemuck",
  "serde",
  "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "madagascar"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
  "toy-kit",
  "wgpu",
 ]
@@ -1135,6 +1332,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mousing"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1212,6 +1419,18 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "nardi"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
  "toy-kit",
  "wgpu",
 ]
@@ -1374,6 +1593,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "oware"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "pahoehoe"
 version = "0.1.0"
 dependencies = [
@@ -1427,6 +1658,16 @@ dependencies = [
  "redox_syscall",
  "smallvec",
  "windows-link",
+]
+
+[[package]]
+name = "peritomoreno"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]
@@ -1744,6 +1985,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "shogi"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "silbo"
 version = "0.1.0"
 dependencies = [
@@ -1847,6 +2100,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
+name = "sthelena"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "stickchart"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "strokkur"
 version = "0.1.0"
 dependencies = [
@@ -1903,6 +2177,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "taymyr"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "termcolor"
 version = "1.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1912,35 +2196,62 @@ dependencies = [
 ]
 
 [[package]]
+name = "terni"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "terra"
 version = "0.1.0"
 dependencies = [
+ "abusimbel",
  "acquaalta",
  "anyhow",
  "aral",
  "ararat",
+ "argan",
  "atacama",
  "aurora",
  "barnraising",
  "barrel",
+ "basilisk",
  "bats",
  "battir",
  "batumi",
+ "beigoma",
  "biobay",
  "bore",
  "bottle",
  "brocken",
+ "brooks",
+ "bruny",
  "bubblers",
  "bytemuck",
+ "cairn",
  "calving",
  "carousel",
+ "carrom",
  "catatumbo",
  "chappe",
  "chasqui",
+ "checkers",
+ "chess",
  "delta",
+ "denison",
+ "dominoes",
  "elkmont",
+ "erebus",
  "fakarava",
+ "flamingos",
  "floods",
+ "flyingfish",
  "flytrap",
  "frost",
  "gates",
@@ -1951,12 +2262,17 @@ dependencies = [
  "hoh",
  "honeyguide",
  "huddle",
+ "hustai",
+ "iguacu",
  "ijen",
  "jellylake",
+ "kerguelen",
  "lanterns",
  "leafcutters",
+ "lencois",
  "lighthouses",
  "lokbatan",
+ "madagascar",
  "maelstrom",
  "marsh",
  "mayflies",
@@ -1964,12 +2280,16 @@ dependencies = [
  "minarets",
  "monarchs",
  "moonbow",
+ "mousing",
  "murmuration",
  "muskox",
  "naneghat",
+ "nardi",
+ "oware",
  "pahoehoe",
  "pando",
  "paradise",
+ "peritomoreno",
  "pillars",
  "pteroptyx",
  "quake",
@@ -1982,18 +2302,25 @@ dependencies = [
  "serde",
  "serde_json",
  "shimmering",
+ "shogi",
  "silbo",
  "singingice",
  "skyglow",
  "sofar",
  "spawning",
+ "sthelena",
+ "stickchart",
  "strokkur",
+ "taymyr",
+ "terni",
  "throats",
  "tides",
  "tigerfish",
+ "tinikling",
  "toy-kit",
  "tungara",
  "uluru",
+ "ur",
  "uyuni",
  "victoria",
  "waterbears",
@@ -2001,6 +2328,7 @@ dependencies = [
  "weavers",
  "wgpu",
  "wrens",
+ "xiangqi",
 ]
 
 [[package]]
@@ -2102,6 +2430,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinikling"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "tokio"
 version = "1.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2191,6 +2529,18 @@ name = "unicode-width"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
+
+[[package]]
+name = "ur"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
 
 [[package]]
 name = "uyuni"
@@ -2751,6 +3101,19 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "xiangqi"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "log",
  "serde",
  "serde_json",
  "toy-kit",

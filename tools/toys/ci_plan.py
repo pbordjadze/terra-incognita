@@ -27,7 +27,7 @@ and which are built as IPAs on the shared macOS runners. Prints `check=<json lis
   tests, launch check and monkeys run whole. On main, and when the branch changed anything else (Terra itself, the kit,
   the tools, the globe's data, Rust's version), it plays every plan. A toy's change can't reach another toy's plan, which opens only that toy.
 - a toy joining Terra (tools/toys/terra/register.py): what it adds to the workspace's members, Cargo.lock (the new
-  crates, and Terra's needing them), Terra's dependencies and manifest, a door in places.rs or together.rs (lines added, none
+  crates, and Terra's needing them), Terra's dependencies and manifest, a door in places.rs, together.rs or far_lands.rs (lines added, none
   changed), manifest.py's HELD and every Terra plan's `known` list is not a change to the shared parts or to Terra:
   the new toy is checked, and Terra, playing its plans that aren't any one toy's, the new toy's own, and those of
   the toys whose lights are near enough to gather with the new one's (NEAR_DEG), as for a change to a toy (on
@@ -138,6 +138,7 @@ JOINING = {
     'toys/terra/manifest.json': lambda a, b: grown(json.loads(a), json.loads(b), 'files'),
     'toys/terra/src/doors/places.rs': doors_added,
     'toys/terra/src/doors/together.rs': doors_added,
+    'toys/terra/src/doors/far_lands.rs': doors_added,
     'tools/toys/terra/manifest.py': held_grown,
 }
 

@@ -71,8 +71,9 @@ pub fn sun_at(secs: f64) -> (f64, f64) {
     (el, az.rem_euclid(std::f64::consts::TAU))
 }
 
-/// Where the camera looks: north-west from the summit (radians from north), over the weather station and
-/// the lip of the north corries to Glenmore and Loch Morlich (which lies at 328°, 6.5 km off).
+/// Where the camera looks: north-west from the summit (radians from north), past the weather station (off to
+/// the left, out of the picture) and over the lip of the north corries to Glenmore and Loch Morlich (which
+/// lies at 328°, 6.5 km off).
 pub const FACING: f64 = 7.0 * std::f64::consts::FRAC_PI_4;
 
 /// The light a calotype is made by: the sun now if it is up, or else the day's noon sun (a paper negative
@@ -94,9 +95,35 @@ pub fn light(secs: f64) -> ([f64; 3], f64) {
     (v, (0.55 + 1.6 * el.sin()).min(1.0))
 }
 
+/// The exposure the calotypist gives for the day's light (1 at the light the toy was made in): longer in a
+/// dull light, shorter in a bright one, judged on the cairn's stones, as the light on a camera-facing face of
+/// granite (`light.wgsl`'s fs_stone: the sky's share and the sun's), so the stones print in the same tones
+/// whatever day it is and the days passing over the cairn darken or pale none of it.
+pub fn meter(sun: [f64; 3], strength: f64) -> f64 {
+    let face = |sun: [f64; 3], strength: f64| {
+        let n = [0.0, 0.35, 0.937];
+        let lit = (n[1] * sun[1] + n[2] * sun[2]).max(0.0);
+        0.17 + 2.2 * lit * strength
+    };
+    // (the made-in light: a low winter sun behind the camera, through a little cloud)
+    (face([-0.65, 0.17, 0.74], 0.66) / face(sun, strength)).clamp(0.6, 1.6)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_print_is_exposed_for_the_stones_whatever_the_light() {
+        let lit = |sun: [f64; 3], strength: f64| {
+            meter(sun, strength) * (0.17 + 2.2 * (0.35 * sun[1] + 0.937 * sun[2]) * strength)
+        };
+        let (a, b) = (
+            lit([-0.65, 0.17, 0.74], 0.66),
+            lit([-0.64, 0.24, 0.73], 0.76),
+        );
+        assert!((a - b).abs() < 1e-9, "{a} {b}");
+    }
 
     #[test]
     fn the_sun_is_low_at_midwinter_noon_and_high_at_midsummer() {

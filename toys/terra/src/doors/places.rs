@@ -28,10 +28,14 @@ pub fn doors() -> Vec<Door> {
     all.extend(super::together::together());
     all.extend(super::together::gifts());
     all.extend(super::together::games());
-    all.extend(reflex_games());
+    all.extend(super::far_lands::reflex_games());
     // (a study of the Earth crowded, for the headless check only: `crowd.rs`)
     let study = super::crowd::doors(&all[1]);
     all.extend(study);
+    all.extend(super::far_lands::lakes_and_ice());
+    all.extend(super::far_lands::herds_and_falls());
+    all.extend(super::far_lands::rain_and_sea());
+    all.extend(super::far_lands::trees_and_ice());
     all
 }
 
@@ -771,34 +775,6 @@ fn fire_and_reef() -> Vec<Door> {
             degree: 8,
             museum: fakarava::museum,
             open: rooms::open::<fakarava::Fakarava>,
-        },
-    ]
-}
-
-/// The one-player games of timing and aim.
-fn reflex_games() -> Vec<Door> {
-    vec![
-        Door {
-            id: "quebrada",
-            name: "La Quebrada",
-            place: "Acapulco, Guerrero, Mexico",
-            line: "Divers who leap before the wave has come in.",
-            at: [quebrada::PLACE.0, quebrada::PLACE.1],
-            tint: [0.96, 0.52, 0.40],
-            degree: 5,
-            museum: quebrada::museum,
-            open: rooms::open::<quebrada::Quebrada>,
-        },
-        Door {
-            id: "tigerfish",
-            name: "Tigerfish",
-            place: "Mapungubwe, Limpopo, South Africa",
-            line: "A fish that leaps out of the lake to take a swallow.",
-            at: [tigerfish::PLACE.0, tigerfish::PLACE.1],
-            tint: [0.92, 0.78, 0.36],
-            degree: 2,
-            museum: tigerfish::museum,
-            open: rooms::open::<tigerfish::Tigerfish>,
         },
     ]
 }

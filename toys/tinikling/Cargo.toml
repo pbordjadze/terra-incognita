@@ -1,0 +1,23 @@
+[package]
+name = "tinikling"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Tinikling (a working title): the bamboo dance of Leyte, two poles struck on the ground twice and clapped together on the third beat, faster and faster; tap your steps in and out. Drawn in pencil on paper and shot on black-and-white 8 mm, as Larry Alcala made the first Filipino animated short."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "tinikling-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

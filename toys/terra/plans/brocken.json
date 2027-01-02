@@ -1,7 +1,7 @@
 {
  "_": "The Brocken Spectre, its light on the Brocken in the Harz, a shadow giant in the mist. Touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":10.6,\"lat\":51.8,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"singingice\",\"uyuni\",\"calving\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"lighthouses\",\"tides\",\"pteroptyx\",\"wrens\",\"silbo\",\"tungara\",\"spawning\",\"sofar\",\"honeyguide\",\"muskox\",\"chasqui\",\"chappe\",\"carousel\",\"weavers\",\"seine\",\"barnraising\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"battir\",\"go\"]}",
- "seconds": 17.0,
+ "restore": "{\"camera\":{\"lon\":10.6,\"lat\":51.8,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"singingice\",\"uyuni\",\"calving\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"lighthouses\",\"tides\",\"pteroptyx\",\"wrens\",\"silbo\",\"tungara\",\"spawning\",\"sofar\",\"honeyguide\",\"muskox\",\"chasqui\",\"chappe\",\"carousel\",\"weavers\",\"seine\",\"barnraising\",\"bottle\",\"barrel\",\"quebrada\",\"tigerfish\",\"battir\",\"go\",\"shogi\",\"carrom\",\"beigoma\",\"chess\",\"nardi\",\"oware\",\"xiangqi\",\"ur\",\"checkers\",\"cairn\",\"dominoes\",\"terni\",\"basilisk\",\"flyingfish\",\"mousing\",\"tinikling\",\"flamingos\",\"kerguelen\",\"denison\",\"peritomoreno\",\"bruny\",\"brooks\",\"hustai\",\"taymyr\",\"abusimbel\",\"stickchart\",\"lencois\",\"iguacu\",\"sthelena\",\"madagascar\",\"argan\",\"erebus\"]}",
+ "seconds": 19.0,
  "fps": 20,
  "events": [
   {
@@ -13,11 +13,15 @@
    "tap": "brocken"
   },
   {
-   "t": 6.1,
+   "t": 6.5,
+   "tap": "brocken"
+  },
+  {
+   "t": 8.1,
    "tap": "card"
   },
   {
-   "t": 11.5,
+   "t": 13.5,
    "tap": "earth"
   }
  ],
@@ -27,27 +31,27 @@
    "name": "the-light"
   },
   {
-   "t": 5.7,
+   "t": 7.7,
    "name": "light-touched"
   },
   {
-   "t": 5.7,
+   "t": 7.7,
    "name": "card"
   },
   {
-   "t": 6.5,
+   "t": 8.5,
    "name": "opening"
   },
   {
-   "t": 10.0,
+   "t": 12.0,
    "name": "inside"
   },
   {
-   "t": 12.5,
+   "t": 14.5,
    "name": "back-to-card"
   },
   {
-   "t": 16.8,
+   "t": 18.8,
    "name": "back"
   }
  ],

@@ -1,0 +1,3 @@
+{ "_": "Dawn on 22 February, the sun already in the temple: its light wakes Amun, Ramesses and Re-Horakhty in turn and they dance, Ptah sleeps; a tap on Ramesses and he waves and plays, a tap on a phone and it flashes and the qanun answers; the light runs out, the iris closes small, the view out of the temple shows the next festival's sun coming up in the doorway, and its light comes in.", "size": [1179, 2556], "ppp": 3, "seconds": 32, "fps": 24, "events": [ { "t": 4.2, "tap": "gods" }, { "t": 7.6, "tap": "right" } ],
+  "film": { "from": 0.0, "to": 32.0, "every": 0.041666667, "fingers": true },
+  "shots": [0.2, 4.5, 7.7, 10.4, 11.4, 12.6, 16.0, 22.0], "audio": true }

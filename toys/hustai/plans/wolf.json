@@ -1,0 +1,4 @@
+{ "_": "A finger held on the ground is a wolf: dragged toward the herd, the mares ring the foals and the stallion runs at it; let go, it slinks back to the woods.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 24,
+  "events": [{"t": 1.0, "drag": ["near", "ring"], "to": 5.5}],
+  "film": { "from": 0.0, "to": 12.0, "every": 0.041666667, "fingers": true },
+  "shots": [0.9, 2.0, 3.5, 5.0, 7.0, 10.0], "audio": true }

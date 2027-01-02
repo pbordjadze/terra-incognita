@@ -1,0 +1,4 @@
+{ "_": "The demo (toy-kit info.rs): tapped, its ghost finger circles over the near hand, winding the cord, then flicks it at the tub; a tap closes it.",
+  "size": [1179, 2556], "ppp": 3, "seconds": 9, "fps": 20,
+  "events": [ { "t": 1.0, "show": "demo" }, { "t": 8.0, "tap": [195, 120], "inert": true } ],
+  "shots": [{ "t": 0.9, "name": "mark" }, { "t": 2.5, "name": "ghost" }, { "t": 5.5, "name": "answer" }, { "t": 8.5, "name": "closed" }] }
