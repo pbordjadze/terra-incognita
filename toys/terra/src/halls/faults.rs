@@ -29,6 +29,8 @@ pub struct Watch {
     reduce_motion: bool,
     /// How much of the picture each wing's Earth was.
     shares: [f64; 4],
+    /// How many Earths were dissolving in over the oldest.
+    coming: usize,
     /// Seconds of frames since anything last moved the Earth (a finger, a flight, a toy open).
     free: f64,
     pub faults: Vec<String>,
@@ -58,6 +60,7 @@ impl Terra {
             at: (0..n).map(|i| self.life.at(i)).collect(),
             reduce_motion: self.reduce_motion,
             shares: self.life.halls.shares(self.t),
+            coming: self.life.halls.coming(),
             free,
             faults: out,
         };
@@ -111,13 +114,15 @@ impl Terra {
         } else {
             vec![(h.kind, 1.0)]
         };
-        // nothing pops: each Earth comes and goes no faster than a dissolve (Reduce Motion's are at once)
+        // nothing pops: each Earth comes and goes no faster than the dissolves coming in over it, together
+        // (Reduce Motion's are at once)
         let now = h.shares(t);
         let w = &self.watch;
         let elapsed = w.t.map_or(0.0, |l| (t - l).abs());
+        let coming = w.coming.max(h.coming()).max(1) as f64;
         if w.t.is_some() && !self.reduce_motion && !w.reduce_motion {
             for (k, (a, b)) in Kind::ALL.iter().zip(w.shares.iter().zip(now)) {
-                if (b - a).abs() > 1.6 / CHANGE * elapsed + POP {
+                if (b - a).abs() > 1.6 / CHANGE * elapsed * coming + POP {
                     out.push(format!(
                         "{k:?}'s Earth went from {a:.2} to {b:.2} of the picture in {elapsed:.3} s"
                     ));

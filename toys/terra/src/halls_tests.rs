@@ -220,3 +220,19 @@ fn everything_at_once_on_three_seeds() {
         everything_at_once(seed, 25.0);
     }
 }
+
+/// Monkey seed 5009: three Earths dissolving in at once (a burst of taps), then a long frame. The Earth under
+/// them goes as fast as the three dissolves together, which is no pop.
+#[test]
+fn earths_dissolving_in_together_then_a_long_frame_is_no_pop() {
+    let (mut terra, mut ctx) = terra();
+    let mut t = frames(&mut terra, &mut ctx, 1.0, 0.5);
+    for kind in [Kind::Look, Kind::Sound, Kind::Real] {
+        terra.hall(kind);
+        t += 1.0 / 60.0;
+        step(&mut terra, &mut ctx, t);
+    }
+    t = frames(&mut terra, &mut ctx, t, 0.05);
+    step(&mut terra, &mut ctx, t + 0.884);
+    frames(&mut terra, &mut ctx, t + 0.884, halls::CHANGE + 0.2);
+}

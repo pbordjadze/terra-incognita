@@ -233,6 +233,11 @@ impl Halls {
         share
     }
 
+    /// How many Earths are dissolving in over the oldest.
+    pub fn coming(&self) -> usize {
+        self.layers.len().saturating_sub(1)
+    }
+
     /// How much of the picture each wing's Earth is now (`Kind::ALL`'s order; Place's the kit's Earth).
     pub fn shares(&self, t: f64) -> [f64; 4] {
         let mut out = [0.0; 4];
