@@ -24,8 +24,8 @@ pub struct Watch {
     t: Option<f64>,
     at: Vec<[f64; 2]>,
     reduce_motion: bool,
-    /// When the last finger lifted (or the Earth came back from a toy).
-    free_since: f64,
+    /// Seconds of frames since anything last moved the Earth (a finger, a flight, a toy open).
+    free: f64,
     pub faults: Vec<String>,
 }
 
@@ -46,13 +46,13 @@ impl Terra {
     pub(crate) fn check_halls(&mut self) {
         let mut out = self.lights_faults();
         self.earths_faults(&mut out);
-        let free_since = self.hand_faults(&mut out);
+        let free = self.hand_faults(&mut out);
         let n = self.life.doors.len();
         self.watch = Watch {
             t: Some(self.t),
             at: (0..n).map(|i| self.life.at(i)).collect(),
             reduce_motion: self.reduce_motion,
-            free_since,
+            free,
             faults: out,
         };
     }
@@ -116,7 +116,7 @@ impl Terra {
         }
     }
 
-    /// The Earth's hand holds only the fingers down on it, and, let go, springs back. When it was last let go.
+    /// The Earth's hand holds only the fingers down on it, and, let go, springs back. The seconds it has been left alone.
     fn hand_faults(&self, out: &mut Vec<String>) -> f64 {
         let t = self.t;
         let held = self.globe.hand.fingers();
@@ -128,18 +128,23 @@ impl Terra {
                 self.state
             ));
         }
-        let free_since = if held > 0 || !atlas {
-            t
-        } else {
-            self.watch.free_since
-        };
+        // (from when nothing moves the Earth: no finger, no flight of Terra's or the hand's, no toy open)
+        let moving = held > 0 || !atlas || self.flight.is_some() || self.globe.hand.busy();
+        // (counted in the frames' own time: the app sent away and back is no time let go)
+        let dt = self.watch.t.map_or(0.0, |l| (t - l).clamp(0.0, 0.1));
+        let free = if moving { 0.0 } else { self.watch.free + dt };
         let (rest, zoom) = (self.globe.hand.rest_zoom, self.globe.camera.zoom);
-        if atlas && t - free_since > RESTED && self.flight.is_none() && zoom < rest - 1e-3 {
+
+        if atlas && free > RESTED && zoom < rest - 1e-3 {
             out.push(format!(
-                "let go {:.1} s ago, the Earth stays at zoom {zoom:.3}, under its rest {rest:.3}",
-                t - free_since
+                "let go {:.1} s ago, the Earth stays at zoom {zoom:.3}, under its rest {rest:.3} (hand busy {}, spinning {:?}, card {}, auto {:?})",
+                free,
+                self.globe.hand.busy(),
+                self.globe.hand.spinning(),
+                self.card.is_some(),
+                self.auto.map(|a| a.2),
             ));
         }
-        free_since
+        free
     }
 }
