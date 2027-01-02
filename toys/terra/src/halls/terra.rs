@@ -7,6 +7,10 @@ use toy_kit::sound::{pentatonic, Note};
 
 use crate::{State, Terra};
 
+/// How far out a pinch takes the Earth: on Place's night, well past the whole globe; on a wing's sheet, hardly.
+const PLACE_MIN_ZOOM: f64 = 0.6;
+const WING_MIN_ZOOM: f64 = 0.9;
+
 impl Terra {
     /// The switch, while the Earth is bare: no toy open, no card up.
     pub(crate) fn halls_offer(&self) -> Option<Halls> {
@@ -16,7 +20,9 @@ impl Terra {
 
     /// Into wing `kind`'s Earth: it dissolves in as every light travels to its place there.
     pub(crate) fn go_hall(&mut self, kind: Kind) {
-        if matches!(self.state, State::Atlas) {
+        if matches!(self.state, State::Atlas) && kind != self.life.halls.kind {
+            // (a fan's spokes are of one place, which a wing scatters)
+            self.life.close_fan();
             self.life.halls.go(kind, self.t, self.reduce_motion);
         }
     }
@@ -27,7 +33,13 @@ impl Terra {
     /// cartoon's xylophone), Sound a bell, Science a pure glass tone, Place the Earth's own; only lights in view,
     /// quietly, panned where they are.
     pub(crate) fn halls_step(&mut self, t: f64) {
-        self.life.halls.step(t, self.reduce_motion);
+        self.life.halls.step(t);
+        // (on a wing's sheet, the paper, the record, the cel, a pinch out never leaves the Earth small inside it)
+        self.globe.hand.min_zoom = if self.life.halls.kind == Kind::Place {
+            PLACE_MIN_ZOOM
+        } else {
+            WING_MIN_ZOOM
+        };
         let n = self.life.doors.len();
         let landed = self.life.halls.landing(t, n);
         let w = self.globe.view().width as f64 / self.globe.view().ppp;

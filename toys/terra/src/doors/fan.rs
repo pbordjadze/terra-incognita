@@ -22,7 +22,7 @@ pub struct Fan {
     zoom: f64,
     /// How open (0 to 1), and whether it is closing.
     open: f64,
-    closing: bool,
+    pub closing: bool,
 }
 
 impl Life {
@@ -36,12 +36,15 @@ impl Life {
         });
     }
 
-    /// The fan's place: its lights' middle now (a wing of the museum moves them).
+    /// The fan's place: its lights' middle, where they are going in the wing shown (a fan opened on a crowd
+    /// still travelling stands where it lands).
     fn fan_at(&self, f: &Fan) -> LonLat {
         let n = f.doors.len().max(1) as f64;
         let mut m = [0.0, 0.0, 0.0];
+        let w = crate::halls::wing(self.halls.kind);
         for &i in &f.doors {
-            let p = LonLat::new(self.at(i)[0], self.at(i)[1]).to_xyz();
+            let at = self.wings[i][w];
+            let p = LonLat::new(at[0], at[1]).to_xyz();
             m = [m[0] + p[0] / n, m[1] + p[1] / n, m[2] + p[2] / n];
         }
         LonLat::from_xyz(m)

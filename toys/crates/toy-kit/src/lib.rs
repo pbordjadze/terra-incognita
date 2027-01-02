@@ -379,6 +379,11 @@ pub trait Toy: 'static {
     }
     /// The reader picked wing `kind`'s Earth in the frame's switch.
     fn hall(&mut self, _kind: info::Kind) {}
+    /// What the toy's own rules of itself find wrong now (each a sentence), for the checks: the chaos monkey fails
+    /// a seed on any. A toy keeps what must hold of its state here (Terra's: its lights and the wings' Earths).
+    fn faults(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// The times in a toy that ended since the last call (`chrome::Visit`), forgetting them.
     fn take_visits(&mut self) -> Vec<chrome::Visit> {
         Vec::new()

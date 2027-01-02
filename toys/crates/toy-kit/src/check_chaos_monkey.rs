@@ -106,6 +106,8 @@ pub(super) struct Monkey<T: Toy> {
     pub(super) loudest: f32,
     /// `--deep`: the extras (`extras`), on a stream of their own so the stream above plays as it always did.
     pub(super) deep: Option<Rng>,
+    /// The frame's switch between the wings' Earths (`halls`): its own stream too.
+    halls_rng: Rng,
 }
 
 impl<T: Toy> Monkey<T> {
@@ -133,6 +135,7 @@ impl<T: Toy> Monkey<T> {
             sound: Vec::new(),
             loudest: 0.0,
             deep: None,
+            halls_rng: Rng(seed.wrapping_mul(0xA24B_AED4_963E_E407) ^ 0x4A11),
         }
     }
 
@@ -434,6 +437,32 @@ impl<T: Toy> Monkey<T> {
     /// The frame's controls, as a frame sends them (`chrome::In`, through `Host::send`): the sheet, its switches
     /// (now and then one past the end), the toy's buttons by an index that may have gone since the frame read
     /// them, back, close, a screen reader on or off, the reader's text size.
+    /// The frame's switch between the wings' Earths (`Chrome::halls`), as a reader plays it: a pick now and then,
+    /// a burst of fast taps along it, and now and then a tap that arrives just after the switch went away (the
+    /// frame's control still showing a frame late). Judged by the toy's own `faults`, every frame.
+    pub(super) fn halls(&mut self, dt: f64) {
+        use crate::chrome::In;
+        use crate::museum::Kind;
+        let r = &mut self.halls_rng;
+        let offered = self.host.toy.halls();
+        let (pick, burst, late) = (r.every(0.5, dt), r.every(0.12, dt), r.every(0.03, dt));
+        let taps = if burst { 2 + r.below(5) } else { pick as usize };
+        let mut sent = Vec::new();
+        for _ in 0..taps {
+            let kind = match &offered {
+                Some(h) if !h.wings.is_empty() => h.wings[r.below(h.wings.len())].kind,
+                _ => Kind::ALL[r.below(Kind::ALL.len())],
+            };
+            if offered.is_some() || late {
+                sent.push(kind);
+            }
+        }
+        for kind in sent {
+            self.act(format!("the frame's switch picks {kind:?}"));
+            self.host.send(In::Hall { kind });
+        }
+    }
+
     pub(super) fn frame_controls(&mut self, dt: f64) {
         use crate::chrome::In;
         let r = &mut self.frame_rng;
@@ -668,6 +697,9 @@ impl<T: Toy> Monkey<T> {
 
     /// What the toy says must be numbers: its places, its buttons, what it saves.
     pub(super) fn invariants(&mut self, deep: bool) {
+        for f in self.host.toy.faults() {
+            self.fail(f);
+        }
         let bad = |p: &[f64; 2]| !p[0].is_finite() || !p[1].is_finite();
         for (n, p) in self.host.anchors() {
             if bad(&p) {

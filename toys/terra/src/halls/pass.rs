@@ -27,8 +27,11 @@ pub struct Passes {
     /// Animation, Sound, Science, in that order.
     pipes: [wgpu::RenderPipeline; 3],
     tex_layout: wgpu::BindGroupLayout,
-    uniform: wgpu::Buffer,
-    hall_bind: wgpu::BindGroup,
+    hall_layout: wgpu::BindGroupLayout,
+    /// One uniform for each Earth drawn in a frame (two or more while they dissolve one into the next): a
+    /// queue's buffer writes all land before the frame's passes run, so passes sharing one would all draw
+    /// with the last one written.
+    slots: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
     tex_bind: Option<((u32, u32), wgpu::BindGroup)>,
 }
 
@@ -111,20 +114,6 @@ impl Passes {
                 label: Some("hall"),
                 entries: &[uniform_entry(0)],
             });
-        let uniform = gpu.buffer(&wgpu::BufferDescriptor {
-            label: Some("hall"),
-            size: std::mem::size_of::<HallUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let hall_bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("hall"),
-            layout: &hall_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniform.as_entire_binding(),
-            }],
-        });
         let layouts = [&globe.view_layout, &tex_layout, &hall_layout];
         let head = include_str!("hall.wgsl");
         let pipes = [
@@ -136,10 +125,32 @@ impl Passes {
         Passes {
             pipes,
             tex_layout,
-            uniform,
-            hall_bind,
+            hall_layout,
+            slots: Vec::new(),
             tex_bind: None,
         }
+    }
+
+    /// The uniform of the `slot`-th Earth drawn this frame, made the first time a frame draws that many.
+    fn slot(&mut self, gpu: &Gpu, slot: usize) -> &(wgpu::Buffer, wgpu::BindGroup) {
+        while self.slots.len() <= slot {
+            let uniform = gpu.buffer(&wgpu::BufferDescriptor {
+                label: Some("hall"),
+                size: std::mem::size_of::<HallUniform>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            let bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("hall"),
+                layout: &self.hall_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform.as_entire_binding(),
+                }],
+            });
+            self.slots.push((uniform, bind));
+        }
+        &self.slots[slot]
     }
 
     fn tex_bind(&mut self, gpu: &Gpu, globe: &Globe) {
@@ -177,6 +188,7 @@ impl Passes {
     }
 
     /// Wing `kind`'s Earth over what `enc` has drawn into `target` (the Place wing draws nothing here).
+    #[allow(clippy::too_many_arguments)] // a drawing call: each argument is one thing it draws with
     pub fn draw(
         &mut self,
         gpu: &Gpu,
@@ -184,6 +196,7 @@ impl Passes {
         globe: &Globe,
         kind: Kind,
         f: &Frame,
+        slot: usize,
         target: &wgpu::TextureView,
     ) {
         let i = match kind {
@@ -212,8 +225,9 @@ impl Passes {
             ],
             b: [cam.lon as f32, cam.lat as f32, cam.zoom as f32, 0.0],
         };
-        gpu.queue
-            .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
+        self.slot(gpu, slot);
+        let (uniform, hall_bind) = &self.slots[slot];
+        gpu.queue.write_buffer(uniform, 0, bytemuck::bytes_of(&u));
         let tex = &self.tex_bind.as_ref().expect("textures").1;
         let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("hall"),
@@ -234,7 +248,7 @@ impl Passes {
         rp.set_pipeline(&self.pipes[i]);
         rp.set_bind_group(0, globe.view_bind(), &[]);
         rp.set_bind_group(1, tex, &[]);
-        rp.set_bind_group(2, &self.hall_bind, &[]);
+        rp.set_bind_group(2, hall_bind, &[]);
         rp.draw(0..3, 0..1);
     }
 }

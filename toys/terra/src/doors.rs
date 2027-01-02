@@ -88,6 +88,8 @@ pub struct Life {
     pub halls: crate::halls::Halls,
     pub wings: Vec<[[f64; 2]; 4]>,
     now: Vec<[f64; 2]>,
+    /// Where each light set off from when the last wing was picked (`halls.picks` of them seen).
+    start: (u64, Vec<[f64; 2]>),
     /// Each light's card's words in every wing (`halls::words`).
     words: Vec<[[&'static str; 3]; 4]>,
     /// Who each toy is for (`play.rs`): its light shows it.
@@ -150,6 +152,7 @@ impl Life {
             fan: None,
             words,
             now: doors.iter().map(|d| d.at).collect(),
+            start: (0, doors.iter().map(|d| d.at).collect()),
             halls: Default::default(),
             wings,
             doors,
@@ -177,6 +180,7 @@ impl Life {
         self.company = self.doors.iter().map(|d| play::company(d.id)).collect();
         (self.wings, self.words) = in_every_wing(&self.doors);
         self.now = self.doors.iter().map(|d| d.at).collect();
+        self.start = (self.halls.picks, self.now.clone());
         self.pick_dozen();
     }
 
@@ -185,8 +189,14 @@ impl Life {
         self.fan_step(dt);
         self.dozen_step();
         let n = self.doors.len();
+        // (a clock run back first, so no light is put back to where it set off)
+        self.halls.keep_time(t);
+        // a new pick: every light sets off from where it is
+        if self.start.0 != self.halls.picks {
+            self.start = (self.halls.picks, self.now.clone());
+        }
         for (i, w) in self.wings.iter().enumerate() {
-            self.now[i] = self.halls.now(t, i, n, w);
+            self.now[i] = self.halls.now(t, i, n, self.start.1[i], w);
         }
         for (i, g) in self.glint_at.iter_mut().enumerate() {
             if t > *g + 1.4 {
@@ -224,10 +234,7 @@ impl Life {
 
     /// Light `i`'s card's words in the wing shown (its name, place and line in Place).
     pub fn words(&self, i: usize) -> [&'static str; 3] {
-        let w = toy_kit::info::Kind::ALL
-            .iter()
-            .position(|&k| k == self.halls.kind);
-        self.words[i][w.unwrap_or(3)]
+        self.words[i][crate::halls::wing(self.halls.kind)]
     }
 
     /// Where light `i` is on screen (points) and how far it faces the reader.
