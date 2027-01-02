@@ -85,8 +85,7 @@ pub(crate) fn scale_or(ppp: f64, fallback: f64) -> f64 {
     }
 }
 
-/// What a toy is given: the device, its data, the screen, the reader's settings, and a way back to
-/// the shell (a haptic tap).
+/// What a toy is given: the device, its data, the screen, the reader's settings, a way back (a haptic).
 pub struct Ctx {
     pub gpu: Gpu,
     pub assets: Box<dyn Assets>,
@@ -371,14 +370,16 @@ pub trait Toy: 'static {
     fn reaction(&self) -> Option<Reaction> {
         None
     }
-    /// The reader changed it in the frame's control.
-    fn react(&mut self, _r: Reaction) {}
+    fn react(&mut self, _r: Reaction) {} // the reader changed it in the frame's control
     /// The museum's wings as Earths of their own, while the frame should offer its switch between them (Terra's).
     fn halls(&self) -> Option<chrome::Halls> {
         None
     }
-    /// The reader picked wing `kind`'s Earth in the frame's switch.
-    fn hall(&mut self, _kind: info::Kind) {}
+    fn hall(&mut self, _kind: info::Kind) {} // the reader picked wing `kind`'s Earth in the frame's switch
+    /// What must hold of the toy that doesn't now, each a sentence: the chaos monkey fails a seed on any.
+    fn faults(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// The times in a toy that ended since the last call (`chrome::Visit`), forgetting them.
     fn take_visits(&mut self) -> Vec<chrome::Visit> {
         Vec::new()
@@ -408,8 +409,7 @@ pub trait Toy: 'static {
 }
 
 /// Words a toy places (`Toy::label`): a box in points (left, top, width, height), how shown it is (0..1),
-/// and its lines: the first a heading, the second quieter, the rest plain; dark ink (on a light ground)
-/// or light.
+/// and its lines: the first a heading, the second quieter, the rest plain; dark ink (light ground) or light.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Label {
     pub at: [f64; 4],

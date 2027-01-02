@@ -24,6 +24,8 @@ mod find_tests;
 mod finger_tests;
 mod flight;
 mod halls;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod halls_tests;
 mod keep;
 mod mixer;
 pub mod notes;
@@ -53,6 +55,7 @@ pub use opening::opening_zoom;
 /// The way back from a toy, in words (the screen reader's, the frame's back button).
 const BACK: &str = "Back to the Earth";
 
+#[derive(Debug)]
 enum State {
     /// The Earth and its lights, and a toy's card if one is up.
     Atlas,
@@ -122,6 +125,8 @@ pub struct Terra {
     downs: std::collections::HashMap<u64, ([f64; 2], f64, bool)>,
     /// A finger on the card: where it went down and when.
     card_finger: Option<(u64, [f64; 2], f64)>,
+    /// What must hold of the wings' Earths and the lights, as last checked (`halls/faults.rs`).
+    watch: halls::Watch,
     /// A finger on the Earth mark.
     earth_finger: Option<u64>,
     reduce_motion: bool,
@@ -310,6 +315,7 @@ impl Toy for Terra {
             t: 0.0,
             last_touch: -100.0,
             downs: Default::default(),
+            watch: Default::default(),
             card_finger: None,
             earth_finger: None,
             inside_fingers: Default::default(),
@@ -431,6 +437,11 @@ impl Toy for Terra {
                 ctx.moment(m);
             }
         }
+        self.check_halls();
+    }
+
+    fn faults(&self) -> Vec<String> {
+        self.watch.faults.clone()
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {

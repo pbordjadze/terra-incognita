@@ -387,6 +387,7 @@ fn run<T: Toy>(
         // (untimed: the sound is the audio thread's work, the frame's controls arrive between frames)
         k.listen(dt);
         k.frame_controls(dt);
+        k.halls(dt);
         // (the first seconds are the toy settling: its pipelines made, its caches filled)
         if sim > warm_up.min(1.0) {
             costs.push(cost);

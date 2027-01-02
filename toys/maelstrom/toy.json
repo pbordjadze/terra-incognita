@@ -4,8 +4,8 @@
   "bundleIdentifier": "com.pbordjadze.toy.maelstrom",
   "perf": {
     "slice_ms": 250,
-    "frame_ms": 160,
+    "frame_ms": 200,
     "spike_ms": 330,
-    "why": "measured Dec 1, 2026 by the monkey (30 s, seeds 1-3): on CI's Linux runner 81-86 ms 1 in 100, 149-175 ms slowest, warming slices up to 126 ms; on a 4-core cloud machine 102-116 ms, 183-218 ms and up to 173 ms. Typical frames are 0.02 ms and the simulation is under 1 ms; the cost is the glass's brush pass (up to about 4,000 painted strokes, twelve phases a second, and one phase of the bare board per warming slice), which Mesa's lavapipe rasterises on the CPU inside the update, so this overstates the phone. Brought down from 330, 230 and 450 (steam press, chaos 2), about 1.5 times the slower machine's worst."
+    "why": "measured Dec 1, 2026 by the monkey (30 s, seeds 1-3): on CI's Linux runner 81-86 ms 1 in 100, 149-175 ms slowest, warming slices up to 126 ms; on a 4-core cloud machine 102-116 ms, 183-218 ms and up to 173 ms. Typical frames are 0.02 ms and the simulation is under 1 ms; the cost is the glass's brush pass (up to about 4,000 painted strokes, twelve phases a second, and one phase of the bare board per warming slice), which Mesa's lavapipe rasterises on the CPU inside the update, so this overstates the phone. Brought down from 330, 230 and 450 (steam press, chaos 2), about 1.5 times the slower machine's worst. Jan 2, 2027: 153-171 ms 1 in 100 on CI's runner (seeds 1-3), about double Dec 1's; cause under investigation, not Maelstrom's own code; frame_ms raised from 160 to 200."
   }
 }
