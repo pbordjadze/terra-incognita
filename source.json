@@ -1,0 +1,77 @@
+{
+  "name": "Terra Forma (CI builds)",
+  "identifier": "com.pbordjadze.terraincognita.source",
+  "subtitle": "Automatic builds",
+  "iconURL": "https://raw.githubusercontent.com/pbordjadze/terra-incognita/sidestore/icon.png",
+  "website": "https://github.com/pbordjadze/terra-incognita",
+  "tintColor": "#C9A243",
+  "apps": [
+    {
+      "name": "Terra Forma",
+      "bundleIdentifier": "com.pbordjadze.terraincognita",
+      "developerName": "pbordjadze",
+      "subtitle": "A simulation",
+      "localizedDescription": "The whole Earth as satellites saw it this month, and on it a living light for each of the toys, each where its thing really happens: starlings in Somerset, fireflies in the Smokies, a river on the Beni, frost on a window at Oymyakon. Touch one and fall into it. Offline; every dataset credited.",
+      "iconURL": "https://raw.githubusercontent.com/pbordjadze/terra-incognita/sidestore/icon.png",
+      "tintColor": "#C9A243",
+      "category": "education",
+      "versions": [
+        {
+          "version": "1.0.2226",
+          "buildVersion": "2226",
+          "date": "2027-01-02T02:48:32Z",
+          "localizedDescription": "Merge PR 196: Liquid Glass for the museum switch, Show me, and Terra's icon",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-1226/terra.ipa",
+          "size": 52631149,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.2218",
+          "buildVersion": "2218",
+          "date": "2027-01-01T19:55:35Z",
+          "localizedDescription": "Trains 5 and 6: toys played by link, quick open and close, speed data, Battir, Go (#192)",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-1218/terra.ipa",
+          "size": 42402707,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.2185",
+          "buildVersion": "2185",
+          "date": "2026-12-31T22:13:06Z",
+          "localizedDescription": "Merge train 4 (PR 184): steady chaos seeds, CI judges a branch on its own changes, gifts and two reflex games",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-1185/terra.ipa",
+          "size": 40288433,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.2165",
+          "buildVersion": "2165",
+          "date": "2026-12-31T04:23:59Z",
+          "localizedDescription": "Merge pull request #187 from pbordjadze/claude/project-thread-r5ljcr-3",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-1165/terra.ipa",
+          "size": 36615884,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.1967",
+          "buildVersion": "1967",
+          "date": "2026-12-27T10:44:41Z",
+          "localizedDescription": "Merge PR 144: steam press walkthrough 5, four door plans find their light at every screen size",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-967/terra.ipa",
+          "size": 39021540,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "version": "1.0.2226",
+      "versionDate": "2027-01-02T02:48:32Z",
+      "versionDescription": "Merge PR 196: Liquid Glass for the museum switch, Show me, and Terra's icon",
+      "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-1226/terra.ipa",
+      "size": 52631149,
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
