@@ -225,7 +225,8 @@ impl Life {
 
     /// How close lights are to stay gathered however near the Earth comes (`NEIGHBOURS`; `ONE_CITY` in a wing).
     fn neighbours(&self) -> f64 {
-        if self.halls.kind == toy_kit::info::Kind::Place {
+        // (lights on their way part as they pass one another; a wing's city gathers once they are there)
+        if self.halls.kind == toy_kit::info::Kind::Place || !self.halls.settled() {
             NEIGHBOURS
         } else {
             ONE_CITY

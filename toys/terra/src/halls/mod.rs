@@ -174,6 +174,16 @@ impl Halls {
         self.kind != Kind::Place && !self.changing(t)
     }
 
+    /// Whether light `i` of `n` has reached its place in the wing shown, as of the last frame.
+    pub fn arrived(&self, i: usize, n: usize) -> bool {
+        self.along(self.last, i, n) >= 1.0
+    }
+
+    /// Whether the last change is over, as of the last frame.
+    pub fn settled(&self) -> bool {
+        !self.changing(self.last)
+    }
+
     pub fn changing(&self, t: f64) -> bool {
         t - self.t0 < CHANGE
     }

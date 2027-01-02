@@ -120,7 +120,9 @@ impl Life {
         if self.fan.as_ref().is_some_and(|f| f.doors.contains(&i)) {
             return false;
         }
-        if self.halls.kind != toy_kit::info::Kind::Place {
+        // (back to Place, each light dims to its speck as it lands, not all at once as the change begins)
+        if self.halls.kind != toy_kit::info::Kind::Place || !self.halls.arrived(i, self.doors.len())
+        {
             return false;
         }
         if self.company[i] != super::play::Company::Alone {
