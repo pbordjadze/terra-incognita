@@ -43,7 +43,9 @@ before design work. Keep design discussions and plans in that private repository
 - **Tools** (`tools/`): `tools/toys/` and `tools/kit/` (the toys and the kit), `tools/globe/` and `tools/ocean/` (the data above). Every one is listed in
   `docs/tools.md` or `docs/kit.md`: read them before building one.
 - **CI** (`.github/workflows/`): `toys.yml` (the toys and Terra: Linux checks of every plan, then on
-  `main` or with `[toys-ipa terra]` Terra's IPA on macOS, released as `terra-build-<n>`) and `lint.yml` (Linux, first; `ci/lint.sh`). It
+  `main` or with `[toys-ipa terra]` Terra's IPA on macOS, released as `terra-build-<n>`; on every push, whatever it
+  changed) and `lint.yml` (Linux, first; `ci/lint.sh`; only inside toys.yml and testflight.yml). Its last job,
+  `Checks passed`, fails if any other failed and is the one check `main`'s ruleset requires. It
   regenerates the SideStore source on the `sidestore` branch after a release (`ci/sidestore_publish.sh`,
   `ci/sidestore_apps.json`); CI owns that branch. Every macOS job builds with the one Xcode `ci/xcode.sh`
   names.
@@ -86,6 +88,11 @@ The same rules as the owner's other apps (painting-company's CLAUDE.md › Revie
   reads `git diff origin/main...HEAD` (the `/code-review` skill, or a subagent given the diff and the goal,
   not the maker's reasoning). Fix what it confirms; anything large or design-level goes to the owner. The
   merge commit's message lists what the review found and what was fixed.
+- **Auto-merge, once reviewed.** `main` takes a change only through a pull request whose head commit passed
+  `Checks passed` (a `[skip ci]` head never does; push once more without it). After the reviewer, turn on the
+  pull request's auto-merge as a merge commit, with the message above as its headline and body and no CI tag in
+  either: it merges itself when the checks pass, whether or not the session is still there. A push after that
+  waits for its own checks; a failed check leaves it open, auto-merge still on, for the fix.
 - **A fresh critic each build** for anything the owner will look at (a new toy or screen, visuals, measured
   performance): judged from screenshots or a clip only, not the code, with the log of earlier verdicts in
   `critics/LOG.md` on the branch. Done after 3 rounds, or two rounds running of only polish; the maker calls

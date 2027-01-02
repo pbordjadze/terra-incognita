@@ -25,11 +25,15 @@ name: Toys
 #           Chromium (tools/toys/web_open_check.cjs: failing if one never opens there), and the toys the change touched
 #           played there on WebGPU and WebGL2 (tools/toys/web_play_check.cjs); on main then pushed to the
 #           `web` branch, which the owner's site serves at an unlisted path. CI owns that branch.
+#   passed  `Checks passed`, last, on every push: fails when any job above failed or was cancelled (a skipped one is
+#           fine). It is the one check main's ruleset requires, so a pull request's auto-merge waits on it: a job that
+#           never runs for a change can't hold a merge, and no other workflow may name a job `Checks passed`.
+# It runs for every push, whatever it changed (a push that touches no toy is linted and planned, and plan skips the
+# rest), so every commit has the one required check; lint.yml runs only inside it (and testflight.yml).
 
 on:
   push:
     branches-ignore: ['ci-shots/**', 'sidestore', 'web', 'packs']
-    paths: ['toys/**', 'tools/toys/**', 'tools/kit/**', '.github/workflows/toys.yml', 'Globe/**', 'ci/xcode.sh', 'ci/rust.sh', 'rust-toolchain.toml']
   workflow_dispatch:
     inputs:
       toy:
@@ -458,3 +462,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           bash ci/sidestore_publish.sh build/source "SideStore source after toys build ${{ github.run_number }} (${{ join(fromJSON(needs.plan.outputs.ipa), ', ') }})"
+
+  passed:
+    # the one check main's ruleset requires (the header): always run, even when a job it waits on failed, because a
+    # skipped required check counts as passing
+    needs: [lint, plan, check, tour, web, apk, kit, ipa]
+    if: ${{ always() }}
+    name: Checks passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS" > /dev/null
