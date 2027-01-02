@@ -186,9 +186,9 @@ impl Lake {
     /// How much daylight there is, 0 (night) .. 1, through dawn and dusk.
     pub fn daylight(&self) -> f32 {
         let d = self.day.rem_euclid(1.0 + NIGHT);
+        // (dusk and dawn are the day's own first and last moments: the night is dark from end to end)
         if d > 1.0 {
-            let n = (d - 1.0) / NIGHT;
-            return (1.0 - (n * 8.0).min(1.0)).max(((n - 0.875) * 8.0).max(0.0));
+            return 0.0;
         }
         (self.sun().0 / 0.12).clamp(0.0, 1.0).max(0.0)
     }
@@ -445,6 +445,20 @@ impl Lake {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_light_never_jumps_through_a_day_and_a_night() {
+        let mut lake = Lake::new(390.0, 844.0, 7);
+        let mut light = |i: usize| {
+            lake.day = i as f32 / 6600.0;
+            lake.daylight()
+        };
+        // a sixtieth of a second at a time, through a day, a night and the next dawn
+        let jump = (1..9000)
+            .map(|i| (light(i) - light(i - 1)).abs())
+            .fold(0.0, f32::max);
+        assert!(jump < 0.02, "{jump}");
+    }
 
     #[test]
     fn a_shrink_to_less_than_a_point_and_back_keeps_the_swarm_in_place() {
