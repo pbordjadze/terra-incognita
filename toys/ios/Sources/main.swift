@@ -53,13 +53,16 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     var socket: URLSessionWebSocketTask?
     /// The switch between the museum's wings' Earths (Halls.swift), and the chrome's last word on it.
     let hallsSwitch = UISegmentedControl()
+    /// What holds it on the screen: on iOS 26 a clear toolbar, which sets it on the system's glass; the switch
+    /// itself before (Halls.swift).
+    lazy var hallsHost: UIView = hallsSwitch
     var hallsNow: Chrome.Halls?
     let edgePan = UIScreenEdgePanGestureRecognizer()
     var sheet: ToySheet?
 
     let label = UILabel()
     var labelNow: Chrome.Label?
-    /// (TOY_OPEN=rules, origins, switches or info, or several with commas, set by tools/toys/sim_launch.sh: opens
+    /// (TOY_OPEN=rules, origins, switches, info or back (the chrome's way back: Terra's card put away), or several with commas, set by tools/toys/sim_launch.sh: opens
     /// each once, the first TOY_OPEN_AFTER seconds in, the next TOY_OPEN_EVERY seconds after)
     var openAt: [(String, Double)] = []
     /// The toy's quiet line at the top (toy_title: Screw's song), in the system's text.
@@ -311,6 +314,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
             switch o.0 {
             case "rules", "switches": tell("rules")
             case "origins": tell("origins")
+            case "back": goBack()
             default: tell(["demo": ["t": CACurrentMediaTime()]])
             }
         }
@@ -554,7 +558,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
                 out.append(e)
             }
             if !togetherButton.isHidden { out.append(togetherButton) }
-            if !hallsSwitch.isHidden { out.append(hallsSwitch) }
+            if !hallsHost.isHidden { out.append(hallsSwitch) }
             if !reactButton.isHidden { out.append(reactButton) }
             if !infoButton.isHidden { out.append(infoButton) }
             return out
