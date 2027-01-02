@@ -434,9 +434,6 @@ impl<T: Toy> Monkey<T> {
         self.loudest = self.loudest.max(peak);
     }
 
-    /// The frame's controls, as a frame sends them (`chrome::In`, through `Host::send`): the sheet, its switches
-    /// (now and then one past the end), the toy's buttons by an index that may have gone since the frame read
-    /// them, back, close, a screen reader on or off, the reader's text size.
     /// The frame's switch between the wings' Earths (`Chrome::halls`), as a reader plays it: a pick now and then,
     /// a burst of fast taps along it, and now and then a tap that arrives just after the switch went away (the
     /// frame's control still showing a frame late). Judged by the toy's own `faults`, every frame.
@@ -463,6 +460,9 @@ impl<T: Toy> Monkey<T> {
         }
     }
 
+    /// The frame's controls, as a frame sends them (`chrome::In`, through `Host::send`): the sheet, its switches
+    /// (now and then one past the end), the toy's buttons by an index that may have gone since the frame read
+    /// them, back, close, a screen reader on or off, the reader's text size.
     pub(super) fn frame_controls(&mut self, dt: f64) {
         use crate::chrome::In;
         let r = &mut self.frame_rng;

@@ -10,11 +10,14 @@
 
 use toy_kit::info::Kind;
 
-use super::wing;
+use super::{wing, CHANGE};
 use crate::{State, Terra};
 
 /// Faster than this (degrees a second) a light is not travelling but jumping.
 const FASTEST: f64 = 240.0;
+/// The most an Earth may change in a frame past its dissolve: under taps faster than six dissolves, the one
+/// showing least is let go (`MOST_LAYERS`), by at most this much.
+const POP: f64 = 0.08;
 /// Seconds with no finger down after which the Earth must be back at its resting size.
 const RESTED: f64 = 2.5;
 
@@ -24,6 +27,8 @@ pub struct Watch {
     t: Option<f64>,
     at: Vec<[f64; 2]>,
     reduce_motion: bool,
+    /// How much of the picture each wing's Earth was.
+    shares: [f64; 4],
     /// Seconds of frames since anything last moved the Earth (a finger, a flight, a toy open).
     free: f64,
     pub faults: Vec<String>,
@@ -52,6 +57,7 @@ impl Terra {
             t: Some(self.t),
             at: (0..n).map(|i| self.life.at(i)).collect(),
             reduce_motion: self.reduce_motion,
+            shares: self.life.halls.shares(self.t),
             free,
             faults: out,
         };
@@ -105,6 +111,19 @@ impl Terra {
         } else {
             vec![(h.kind, 1.0)]
         };
+        // nothing pops: each Earth comes and goes no faster than a dissolve (Reduce Motion's are at once)
+        let now = h.shares(t);
+        let w = &self.watch;
+        let elapsed = w.t.map_or(0.0, |l| (t - l).abs());
+        if w.t.is_some() && !self.reduce_motion && !w.reduce_motion {
+            for (k, (a, b)) in Kind::ALL.iter().zip(w.shares.iter().zip(now)) {
+                if (b - a).abs() > 1.6 / CHANGE * elapsed + POP {
+                    out.push(format!(
+                        "{k:?}'s Earth went from {a:.2} to {b:.2} of the picture in {elapsed:.3} s"
+                    ));
+                }
+            }
+        }
         if !h.changing(t) && shown != whole {
             out.push(format!(
                 "{:?} alone should show now, but {shown:?} do",
@@ -131,7 +150,7 @@ impl Terra {
         // (from when nothing moves the Earth: no finger, no flight of Terra's or the hand's, no toy open)
         let moving = held > 0 || !atlas || self.flight.is_some() || self.globe.hand.busy();
         // (counted in the frames' own time: the app sent away and back is no time let go)
-        let dt = self.watch.t.map_or(0.0, |l| (t - l).clamp(0.0, 0.1));
+        let dt = self.watch.t.map_or(0.0, |l| (t - l).clamp(0.0, 0.05));
         let free = if moving { 0.0 } else { self.watch.free + dt };
         let (rest, zoom) = (self.globe.hand.rest_zoom, self.globe.camera.zoom);
 

@@ -35,11 +35,14 @@ impl Terra {
     pub(crate) fn halls_step(&mut self, t: f64) {
         self.life.halls.step(t);
         // (on a wing's sheet, the paper, the record, the cel, a pinch out never leaves the Earth small inside it)
-        self.globe.hand.min_zoom = if self.life.halls.kind == Kind::Place {
-            PLACE_MIN_ZOOM
-        } else {
-            WING_MIN_ZOOM
-        };
+        // (not under fingers mid-pinch: the Earth would snap to the new limit)
+        if self.globe.hand.fingers() == 0 {
+            self.globe.hand.min_zoom = if self.life.halls.kind == Kind::Place {
+                PLACE_MIN_ZOOM
+            } else {
+                WING_MIN_ZOOM
+            };
+        }
         let n = self.life.doors.len();
         let landed = self.life.halls.landing(t, n);
         let w = self.globe.view().width as f64 / self.globe.view().ppp;

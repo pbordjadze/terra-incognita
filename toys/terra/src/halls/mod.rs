@@ -125,7 +125,16 @@ impl Halls {
         self.t0 = t;
         self.layers.push((kind, t));
         if self.layers.len() > MOST_LAYERS {
-            self.layers.remove(0);
+            // the one showing least goes (never the newest), so what shows changes by no more than that
+            let share = self.shares_of(t);
+            let least = (0..self.layers.len() - 1)
+                .min_by(|&a, &b| share[a].total_cmp(&share[b]))
+                .unwrap_or(0);
+            self.layers.remove(least);
+            if least == 0 {
+                // (the oldest is whole beneath the rest: the next takes its place as the one beneath)
+                self.layers[0].1 = f64::NEG_INFINITY;
+            }
         }
     }
 
@@ -207,27 +216,38 @@ impl Halls {
         slerp(from, spots[wing(self.kind)], self.along(t, i, n))
     }
 
+    /// Each layer's share of the picture: its own dissolve, times what the ones over it leave (the oldest whole).
+    fn shares_of(&self, t: f64) -> Vec<f64> {
+        let n = self.layers.len();
+        let mut share = vec![0.0; n];
+        let mut left = 1.0;
+        for j in (0..n).rev() {
+            let a = if j == 0 {
+                1.0
+            } else {
+                ease((t - self.layers[j].1) / CHANGE)
+            };
+            share[j] = a * left;
+            left *= 1.0 - a;
+        }
+        share
+    }
+
+    /// How much of the picture each wing's Earth is now (`Kind::ALL`'s order; Place's the kit's Earth).
+    pub fn shares(&self, t: f64) -> [f64; 4] {
+        let mut out = [0.0; 4];
+        for (l, s) in self.layers.iter().zip(self.shares_of(t)) {
+            out[wing(l.0)] += s;
+        }
+        out
+    }
+
     /// How much of each Earth showing to draw over the ones beneath it, the oldest first, so that together they
     /// show each as much as the dissolves say (the newest `a` of it, the one beneath `a` of the rest, and so on);
     /// the Place wing's is the kit's Earth, beneath them all.
     pub fn alphas(&self, t: f64) -> Vec<(Kind, f64)> {
         let n = self.layers.len();
-        let a: Vec<f64> = (0..n)
-            .map(|j| {
-                if j == 0 {
-                    1.0
-                } else {
-                    ease((t - self.layers[j].1) / CHANGE)
-                }
-            })
-            .collect();
-        // each Earth's share of the picture: its own dissolve, times what the ones over it leave
-        let mut share = vec![0.0; n];
-        let mut left = 1.0;
-        for j in (0..n).rev() {
-            share[j] = a[j] * left;
-            left *= 1.0 - a[j];
-        }
+        let share = self.shares_of(t);
         // drawn oldest first, over the kit's Earth: each at the share it must end with, over what the ones
         // drawn after it leave of it
         let mut out = Vec::new();
